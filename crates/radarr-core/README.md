@@ -43,7 +43,7 @@ A caller that already has a `reqwest::Client` passes it with
 - [`Error::Http`]: the request could not be sent or its body could not be
   read, for example because of a refused connection or a TLS or DNS failure.
   The request URL is removed and the cause is kept as its source.
-- [`Error::Timeout`]: a configured timeout elapsed; its [`TimeoutKind`](error::TimeoutKind) says
+- [`Error::Timeout`]: a configured timeout elapsed; its [`TimeoutKind`] says
   whether connecting, waiting for the answer or reading the body ran out.
 - [`Error::Redirected`]: a 3xx response, which is never followed so the API
   key stays with the configured origin. Carries the status and the
@@ -64,7 +64,7 @@ A caller that already has a `reqwest::Client` passes it with
 - [`Error::Deserialization`]: a response body could not be decoded into the
   expected type, or a local JSON conversion of a request value failed. Names
   the typed method's route (`"raw request"` for [`RadarrClient::request`])
-  and keeps a [`DeserializationError`](error::DeserializationError) as its source: serde's category,
+  and keeps a [`DeserializationError`] as its source: serde's category,
   position and expected type, never a value from the body.
 - [`Error::Refused`]: a masked-secret guard rejected a write, naming keys
   and locations only. Changed-settings and host-config guards first read
@@ -96,7 +96,7 @@ the resource back before retrying.
 - [`client`] provides the ergonomic [`RadarrClient`], its query and result
   types, and I/O-free log-viewing helpers.
 - [`config`] defines the connection settings and, with the `config` feature,
-  their layered loader; [`env`](mod@env) supplies the environment it reads.
+  their layered loader; [`env`] supplies the environment it reads.
 - [`error`] defines [`Error`] and the types its variants carry.
 - [`models`] contains request and response data structures.
 - [`prelude`] re-exports [`RadarrClient`], [`Method`], [`Result`], [`Error`],
@@ -105,7 +105,7 @@ the resource back before retrying.
   reached through [`RadarrClient::providers`].
 - [`Redacted`] masks credentials with one set of rules and is how output is
   built; [`Redacted::redact_text`] masks free text, and the masked-secret
-  guards let [`ServerConfig::set`](client::ServerConfig::set) restore masked host secrets before a write.
+  guards let [`ServerConfig::set`] restore masked host secrets before a write.
 - [`SecretString`] (from `secrecy`) keeps the API key out of debug output and
   zeroes it on drop.
 - `testing`, with the `test-util` feature, provides `InMemory`, a transport
@@ -195,3 +195,48 @@ Set the API key via `RADARR_API_KEY`, `RADARR_API_KEY_FILE`, or `api_key` in
 ## License
 
 [MIT](https://github.com/seferino-fernandez/radarr-rs/blob/main/LICENSE)
+
+[`RadarrClient`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClient.html
+[`Error`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html
+[`RadarrClient::builder`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClient.html#method.builder
+[`RadarrClient::from_config`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClient.html#method.from_config
+[`Config`]: https://docs.rs/radarr-core/latest/radarr_core/config/struct.Config.html
+[`Request`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.Request.html
+[`RadarrClient::request`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClient.html#method.request
+[`models`]: https://docs.rs/radarr-core/latest/radarr_core/models/index.html
+[`prelude`]: https://docs.rs/radarr-core/latest/radarr_core/prelude/index.html
+[`RadarrClientBuilder::http_client`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClientBuilder.html#method.http_client
+[`Result`]: https://docs.rs/radarr-core/latest/radarr_core/error/type.Result.html
+[`Error::Http`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Http
+[`Error::Timeout`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Timeout
+[`TimeoutKind`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.TimeoutKind.html
+[`Error::Redirected`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Redirected
+[`Error::Authentication`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Authentication
+[`Error::Forbidden`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Forbidden
+[`Error::NotFound`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.NotFound
+[`Error::Api`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Api
+[`ApiError`]: https://docs.rs/radarr-core/latest/radarr_core/error/struct.ApiError.html
+[`Error::RateLimited`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.RateLimited
+[`Error::Deserialization`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Deserialization
+[`DeserializationError`]: https://docs.rs/radarr-core/latest/radarr_core/error/struct.DeserializationError.html
+[`Error::Refused`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Refused
+[`Error::InvalidInput`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.InvalidInput
+[`Error::PartialBulkDelete`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.PartialBulkDelete
+[`RadarrClientBuilder::build`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClientBuilder.html#method.build
+[`Error::MissingApiKey`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.MissingApiKey
+[`Error::Config`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Config
+[`ConfigError`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.ConfigError.html
+[`Error::public_message`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#method.public_message
+[`Error::outcome_unknown`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#method.outcome_unknown
+[`client`]: https://docs.rs/radarr-core/latest/radarr_core/client/index.html
+[`config`]: https://docs.rs/radarr-core/latest/radarr_core/config/index.html
+[`env`]: https://docs.rs/radarr-core/latest/radarr_core/env/index.html
+[`error`]: https://docs.rs/radarr-core/latest/radarr_core/error/index.html
+[`Method`]: https://docs.rs/radarr-core/latest/radarr_core/struct.Method.html
+[`SecretString`]: https://docs.rs/radarr-core/latest/radarr_core/type.SecretString.html
+[`providers`]: https://docs.rs/radarr-core/latest/radarr_core/providers/index.html
+[`RadarrClient::providers`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClient.html#method.providers
+[`Redacted`]: https://docs.rs/radarr-core/latest/radarr_core/struct.Redacted.html
+[`Redacted::redact_text`]: https://docs.rs/radarr-core/latest/radarr_core/struct.Redacted.html#method.redact_text
+[`ServerConfig::set`]: https://docs.rs/radarr-core/latest/radarr_core/client/config/struct.ServerConfig.html#method.set
+[`BaseUrl`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.BaseUrl.html

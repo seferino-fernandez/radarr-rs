@@ -96,3 +96,16 @@ Without either feature the crate depends on neither clap nor schemars.
 3. Add the routes it sends to `ROUTES` in `tests/it/route_coverage.rs` (a
    request-table row fails when it sends a route whose row does not name its
    operation), update the pinned route count, and bump `OPERATION_COUNT`.
+
+[`Operation`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/trait.Operation.html
+[`Spec`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/struct.Spec.html
+[`Policy`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/struct.Policy.html
+[`View`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/view/enum.View.html
+[`visit`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/fn.visit.html
+[`names`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/fn.names.html
+[`OPERATION_COUNT`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/constant.OPERATION_COUNT.html
+[`ops::providers`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/ops/providers/index.html
+[`ops::settings`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/ops/settings/index.html
+[`Spec::cli_section`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/struct.Spec.html#method.cli_section
+[`Spec::shortcut`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/struct.Spec.html#method.shortcut
+[`Policy::needs_confirmation`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/struct.Policy.html#method.needs_confirmation
