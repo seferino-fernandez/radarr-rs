@@ -1,0 +1,4 @@
+[
+  { "id": 3, "name": "Indexer A", "implementation": "Newznab", "enableRss": true },
+  { "id": 4, "name": "Indexer B", "implementation": "Torznab", "enableRss": false }
+]

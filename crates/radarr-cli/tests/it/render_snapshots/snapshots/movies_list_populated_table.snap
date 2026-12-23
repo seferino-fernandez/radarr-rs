@@ -1,0 +1,10 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+expression: shown
+---
++----+----------------+------+---------+-----------+----------+----------+
+| ID | Title          | Year | TMDB ID | Monitored | Has File | Status   |
++========================================================================+
+| 7  | Dune: Part Two | 2024 | 693134  | Yes       | No       | released |
++----+----------------+------+---------+-----------+----------+----------+
+␄

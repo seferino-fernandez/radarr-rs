@@ -1,0 +1,38 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "cutoff": 7,
+    "cutoffFormatScore": 100,
+    "formatItems": [
+      {
+        "format": 3,
+        "name": "HEVC",
+        "score": 50
+      }
+    ],
+    "id": 4,
+    "items": [
+      {
+        "allowed": true,
+        "id": 7,
+        "quality": {
+          "id": 7,
+          "name": "Bluray-1080p"
+        }
+      }
+    ],
+    "language": {
+      "id": 1,
+      "name": "English"
+    },
+    "minFormatScore": 0,
+    "minUpgradeFormatScore": 5,
+    "name": "HD-1080p",
+    "upgradeAllowed": true
+  }
+]
+␄

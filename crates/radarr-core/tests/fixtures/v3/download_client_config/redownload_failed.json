@@ -1,0 +1,7 @@
+{
+  "id": 1,
+  "enableCompletedDownloadHandling": true,
+  "checkForFinishedDownloadInterval": 1,
+  "autoRedownloadFailed": true,
+  "autoRedownloadFailedFromInteractiveSearch": false
+}

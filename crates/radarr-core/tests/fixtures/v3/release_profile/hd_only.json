@@ -1,0 +1,15 @@
+{
+  "id": 1,
+  "enabled": true,
+  "required": [
+    "1080p"
+  ],
+  "ignored": [
+    "CAM",
+    "TS"
+  ],
+  "indexerId": 0,
+  "tags": [
+    2
+  ]
+}

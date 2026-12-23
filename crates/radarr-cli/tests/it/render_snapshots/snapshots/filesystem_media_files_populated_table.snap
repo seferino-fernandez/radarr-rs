@@ -1,0 +1,13 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++-------+---------------+---------------------+
+| Name  | Relative Path | Path                |
++=============================================+
+| z.mkv | sub/z.mkv     | /incoming/sub/z.mkv |
+|-------+---------------+---------------------|
+| a.mp4 | a.mp4         | /incoming/a.mp4     |
++-------+---------------+---------------------+
+␄

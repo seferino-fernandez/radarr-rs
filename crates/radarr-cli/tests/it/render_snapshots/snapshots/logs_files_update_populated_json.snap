@@ -1,0 +1,12 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "filename": "radarr.update.txt",
+    "lastWriteTime": "2024-05-01T12:30:00Z"
+  }
+]
+␄

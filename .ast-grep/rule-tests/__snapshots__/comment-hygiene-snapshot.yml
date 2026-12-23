@@ -1,0 +1,26 @@
+id: comment-hygiene
+snapshots:
+  "// TODO: x\nfn a() {}":
+    labels:
+    - source: "// TODO: x"
+      style: primary
+      start: 0
+      end: 10
+  "// follow-up: split\nfn a() {}":
+    labels:
+    - source: "// follow-up: split"
+      style: primary
+      start: 0
+      end: 19
+  "// see #68\nfn a() {}":
+    labels:
+    - source: "// see #68"
+      style: primary
+      start: 0
+      end: 10
+  //! stage-one coverage:
+    labels:
+    - source: //! stage-one coverage
+      style: primary
+      start: 0
+      end: 22

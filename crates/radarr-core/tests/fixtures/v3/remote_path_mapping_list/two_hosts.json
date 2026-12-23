@@ -1,0 +1,14 @@
+[
+  {
+    "id": 8,
+    "host": "z-host",
+    "remotePath": "/remote",
+    "localPath": "/local"
+  },
+  {
+    "id": 1,
+    "host": "nas",
+    "remotePath": "/downloads",
+    "localPath": "/mnt/dl"
+  }
+]

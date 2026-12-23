@@ -1,0 +1,77 @@
+[
+  {
+    "id": 1,
+    "movieId": 7,
+    "sourceTitle": "Dune.Part.Two.2024.1080p",
+    "date": "2024-05-01T12:30:00Z",
+    "eventType": "downloadFolderImported",
+    "downloadId": "ABC123",
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "data": {
+      "importedPath": "/movies/Dune Part Two (2024)/Dune.mkv"
+    }
+  },
+  {
+    "id": 2,
+    "movieId": 7,
+    "sourceTitle": "Dune.Part.Two.2024.1080p",
+    "date": "2024-05-01T12:30:00Z",
+    "eventType": "downloadFolderImported",
+    "downloadId": "ABC123",
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "data": {
+      "importedPath": "/movies/Dune Part Two (2024)/Dune.mkv"
+    }
+  },
+  {
+    "id": 3,
+    "movieId": 7,
+    "sourceTitle": "Dune.Part.Two.2024.1080p",
+    "date": "2024-05-01T12:30:00Z",
+    "eventType": "downloadFolderImported",
+    "downloadId": "ABC123",
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "data": {
+      "importedPath": "/movies/Dune Part Two (2024)/Dune.mkv"
+    }
+  }
+]

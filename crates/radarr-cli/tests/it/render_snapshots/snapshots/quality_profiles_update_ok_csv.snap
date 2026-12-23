@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,name,upgradeAllowed,cutoff,minFormatScore,cutoffFormatScore,minUpgradeFormatScore
+4,HD-1080p,true,7,0,100,5
+␄

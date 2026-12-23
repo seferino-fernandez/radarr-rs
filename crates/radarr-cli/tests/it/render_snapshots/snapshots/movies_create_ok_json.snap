@@ -1,0 +1,12 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "id": 9,
+  "title": "The Matrix",
+  "tmdbId": 603,
+  "year": 1999
+}
+␄

@@ -1,0 +1,9 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,name
+2,French
+1,English
+␄

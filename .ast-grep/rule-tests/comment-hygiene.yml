@@ -1,0 +1,10 @@
+id: comment-hygiene
+valid:
+  - "// wiremock's path() ignores the query string\nfn a() {}"
+  - "/// The stage of a tracked download\nstruct S;"
+  - "/// Unmonitor a movie once a previously downloaded file is deleted\nfn b() {}"
+invalid:
+  - "// see #68\nfn a() {}"
+  - "//! stage-one coverage"
+  - "// follow-up: split\nfn a() {}"
+  - "// TODO: x\nfn a() {}"

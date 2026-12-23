@@ -1,0 +1,23 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "bypassIfAboveCustomFormatScore": false,
+    "bypassIfHighestQuality": true,
+    "enableTorrent": false,
+    "enableUsenet": true,
+    "id": 1,
+    "minimumCustomFormatScore": 100,
+    "order": 2147483647,
+    "preferredProtocol": "usenet",
+    "tags": [
+      2
+    ],
+    "torrentDelay": 60,
+    "usenetDelay": 15
+  }
+]
+␄

@@ -1,0 +1,152 @@
+# radarr-cli
+
+Terminal CLI for the Radarr API, built on [radarr-core](https://docs.rs/radarr-core).
+
+## Installation
+
+```bash
+brew install seferino-fernandez/tools/radarr   # macOS and Linux
+cargo binstall radarr-cli                      # prebuilt binary
+cargo install radarr-cli                       # from source
+```
+
+## Build
+
+```shell
+cargo build --release -p radarr-cli
+```
+
+The binary is written to `target/release/radarr`. Add it to your `PATH` or invoke it directly.
+
+## Commands
+
+The command tree is generated from the operation catalogue (`radarr-catalog`), so
+the CLI and the MCP server expose the same operations. Commands are noun-verb:
+a plural kebab-case group, then a verb.
+
+```shell
+radarr movies list
+radarr movies get 5
+radarr settings naming get
+radarr indexers test-all
+```
+
+- **Standard verbs:** `list`, `get`, `create`, `update`, `delete`, `bulk-edit`,
+  `bulk-delete`, `test`, `test-all`, `schema`.
+- **Domain verbs** name actions that are none of those, such as `lookup`,
+  `search`, `grab`, `restore`, `cancel`, `retry`, `reorder`, `rename-preview`,
+  `set-monitored` and the queued commands (`commands search-movies`,
+  `refresh`, `rescan`, `rename`, `rss-sync`, `run`).
+- **IDs:** the primary id is positional (`movies delete 5`); other ids are
+  `--<noun>-id` flags (`--movie-id`, `--quality-profile-id`), and many ids are a
+  comma-separated `--ids 5,9`.
+- **Groups need a verb:** `radarr backups` alone prints usage and exits 2.
+- **Settings:** Radarr's server configuration lives under `settings <section>
+  get|set` (`naming`, `media-management`, `indexer`, `download-client`,
+  `import-list`, `metadata`, `host`, `ui`), plus `settings naming examples`.
+  `config` is reserved for the client's own configuration.
+- **Shortcut:** `radarr status` runs `radarr system status`.
+- **Paging:** `movies list`, `history list --movie-id` and `blocklist list --movie-id`
+  show every record unless you pass `--page` or `--page-size`. Other paged lists
+  default to page 1 and size 50. The maximum page size is 1000. With `-o json`
+  or `-o csv`, a non-empty page writes a note to stderr when more records follow.
+- **JSON bodies:** `create`, `update`, `set` and the bulk writes that take a body
+  read it with `--file <PATH>`, or `--file -` for stdin. The body is read and
+  checked before any configuration is loaded or request sent, and an unusable
+  body exits 2 without quoting it. `update` and `set` replace the whole
+  resource: fetch it with `-o json`, edit it, send it back.
+
+```shell
+radarr movies lookup 'The Matrix'
+radarr movies create --tmdb-id 603 --quality-profile-id 1 --root-folder-path /movies --monitored
+radarr -o json settings naming get > naming.json
+radarr settings naming set --file naming.json
+```
+
+Provider secrets come back masked as `********`. To create a provider, start from
+`schema --implementation <X> -o json` and fill in the real secrets; to update one,
+leave `********` in place to keep the stored secret. A masked value Radarr would
+store is refused before any request.
+
+`radarr <group> <verb> --help` documents every flag; the main commands end
+their long help with examples.
+
+## Global options
+
+| Option                     | Meaning                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `-o/--output table\|json\|csv` | Output format, `table` by default; piping does not change it.            |
+| `--config <PATH>`          | Config file (`RADARR_CONFIG`).                                               |
+| `--base-url <URL>`         | Radarr base URL (`RADARR_BASE_URL`).                                         |
+| `--api-key <KEY>`          | API key (`RADARR_API_KEY`); prefer the variable or `RADARR_API_KEY_FILE`.    |
+| `-v/-q`                    | Log level; see Logging.                                                      |
+| `-y/--yes`                 | Run destructive commands without asking.                                     |
+
+Global options are accepted before or after the subcommand.
+
+## Destructive commands
+
+Commands whose catalogue policy is destructive (deletes, `movies bulk-edit`,
+`backups restore`, `settings host set`, `system restart`/`shutdown`,
+`commands run`, `manual-import commit`, ...) pass a confirmation gate before
+any request:
+
+- with `-y/--yes`, they run;
+- with a terminal on stdin, they ask on stderr, such as
+  `Delete movie 5 and its files? [y/N] `; anything but `y` or `yes` aborts
+  with exit 1 and sends nothing;
+- without a terminal, they refuse with exit 2 and a message naming `--yes`.
+
+## Output formats
+
+Every result is redacted once and written as its catalogue view says: a table
+of columns, a card of fields (`Field | Value`), a receipt, plain text, or JSON.
+Tables show booleans as `Yes`/`No`, never print JSON in a cell, are drawn at
+full width when stdout is not a terminal and cut to one line per row (`…`)
+inside one. CSV uses the wire keys as headers and keeps `true`/`false`. A view
+with no tabular form (`auto-tagging schema`, `custom-formats schema`,
+`quality-profiles schema`, `filesystem browse`, `parse title`) prints JSON;
+asking it for `-o table` or `-o csv` explicitly exits 2 before any request.
+`logs file`
+prints the log text as is, or JSON with `-o json`; it has no CSV form.
+`backups restore` and `backups upload-restore` write a reminder to restart
+Radarr to stderr after the result.
+
+```shell
+radarr -o json movies list | jq '.items[] | {id, title}'
+radarr -o csv movies list > movies.csv
+```
+
+Writes that return no resource print a receipt:
+`{"operation", "<noun>Ids", "count", "queued"}` in JSON, and the headers
+`Operation`, `<Noun> ID`, `Count`, `Queued` with one row per id in a table or
+CSV. `releases grab` keys its receipt by `releaseGuids` (`Release GUID`). A command-queuing write has `"queued": true` and exits 4; a provider
+`test`/`test-all` that fails, or `system health` with an error, exits 3 after
+printing its result.
+
+## Exit codes
+
+`radarr` exits 0 on success (output cut short by a closed pipe included), 1 on
+a runtime error, 2 on a usage error, 3 when a check it reports failed and 4
+when Radarr only queued the work. The [exit codes](https://github.com/seferino-fernandez/radarr-rs/blob/main/README.md#exit-codes)
+table in the repository README says which failures fall under each code.
+
+## Configuration
+
+Config file default location: `~/.config/radarr/config.toml`
+(override with `--config <PATH>` or `RADARR_CONFIG`).
+
+Resolution precedence (highest first): CLI flag, then `RADARR_*` env, then `RADARR_*_FILE` env, then `config.toml`, then built-in defaults.
+
+| Flag / Env                      | Description                                           |
+| ------------------------------- | ----------------------------------------------------- |
+| `--base-url` / `RADARR_BASE_URL` | Upstream API base URL.                                |
+| `--api-key` / `RADARR_API_KEY`   | API key sent as the `X-Api-Key` header.               |
+| `RADARR_API_KEY_FILE`            | Path to a file containing the API key.                |
+| `--config` / `RADARR_CONFIG`     | Path to `config.toml`.                                |
+| `RADARR_LOG_LEVEL`               | Log level without `-v`/`-q`: `trace`, `debug`, `info`, `warn`, `error`, `off`. |
+
+Prefer `RADARR_API_KEY` or config over `--api-key` to avoid exposing the key in
+process listings (e.g. `ps`).
+
+See [config.toml.example](https://github.com/seferino-fernandez/radarr-rs/blob/main/config.toml.example) for all fields and defaults.

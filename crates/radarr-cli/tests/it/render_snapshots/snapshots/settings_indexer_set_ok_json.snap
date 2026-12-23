@@ -1,0 +1,16 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "allowHardcodedSubs": false,
+  "availabilityDelay": 0,
+  "id": 1,
+  "maximumSize": 0,
+  "minimumAge": 10,
+  "retention": 0,
+  "rssSyncInterval": 15,
+  "whitelistedHardcodedSubs": ""
+}
+␄

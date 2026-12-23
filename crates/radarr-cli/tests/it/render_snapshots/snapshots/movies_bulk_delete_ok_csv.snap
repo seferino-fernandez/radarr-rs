@@ -1,0 +1,9 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+Operation,Movie ID,Count,Queued
+bulk-delete,7,2,false
+bulk-delete,3,2,false
+␄

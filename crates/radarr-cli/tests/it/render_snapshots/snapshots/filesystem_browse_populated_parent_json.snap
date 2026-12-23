@@ -1,0 +1,38 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "directories": [
+    {
+      "lastModified": "2026-01-02T03:04:05Z",
+      "name": "Zulu",
+      "path": "/Zulu/",
+      "size": 4096,
+      "type": "folder"
+    },
+    {
+      "name": "Alpha",
+      "path": "/Alpha/",
+      "type": "drive"
+    }
+  ],
+  "files": [
+    {
+      "lastModified": "2025-05-06T05:08:09Z",
+      "name": "z.mkv",
+      "path": "/z.mkv",
+      "size": 12345678901,
+      "type": "file"
+    },
+    {
+      "name": "a.mp4",
+      "path": "/a.mp4",
+      "size": 0,
+      "type": "file"
+    }
+  ],
+  "parent": "/"
+}
+␄

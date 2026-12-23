@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,name,status,result,trigger,queued,ended,message
+7,RefreshMovie,completed,successful,manual,2026-01-14T04:29:53Z,2026-01-14T04:30:00Z,Completed
+␄

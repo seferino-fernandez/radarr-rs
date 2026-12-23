@@ -1,0 +1,26 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "isValid": false,
+  "validationFailures": [
+    {
+      "errorMessage": "Invalid API key",
+      "isWarning": false,
+      "propertyName": "ApiKey",
+      "severity": "error"
+    },
+    {
+      "errorMessage": "Connection is slow",
+      "isWarning": true,
+      "propertyName": "",
+      "severity": "warning"
+    }
+  ]
+}
+␄
+exit 3
+radarr: the notification failed its test
+␄

@@ -1,0 +1,6 @@
+{
+  "id": 5,
+  "host": "nas.example.test",
+  "remotePath": "/downloads",
+  "localPath": "/mnt/dl2"
+}

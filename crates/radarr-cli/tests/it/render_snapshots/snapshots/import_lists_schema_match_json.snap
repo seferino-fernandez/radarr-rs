@@ -1,0 +1,31 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "configContract": "TraktPopularSettings",
+    "enableAuto": true,
+    "enabled": false,
+    "fields": [
+      {
+        "label": "Auth User",
+        "name": "authUser",
+        "order": 0,
+        "privacy": "normal",
+        "value": "visible-auth-user"
+      },
+      {
+        "label": "Access Token",
+        "name": "accessToken",
+        "order": 1,
+        "privacy": "apiKey",
+        "value": "********"
+      }
+    ],
+    "implementation": "TraktPopularImport",
+    "qualityProfileId": 4
+  }
+]
+␄

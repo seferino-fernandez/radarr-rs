@@ -1,0 +1,15 @@
+[
+  {
+    "id": 1,
+    "title": "WORKPRINT",
+    "weight": 1,
+    "minSize": 0.0,
+    "maxSize": 100.0
+  },
+  {
+    "id": 2,
+    "title": "Bluray-1080p",
+    "weight": 15,
+    "minSize": 5.0
+  }
+]

@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+appName,instanceName,version,buildTime,osName,osVersion,runtimeVersion,startupPath,appData,databaseType,authentication,urlBase,startTime
+Radarr,Radarr,5.2.6.8376,2024-05-01T00:00:00Z,ubuntu,22.04,8.0.4,/app/radarr/bin,/config,sqLite,forms,,2024-05-01T12:00:00Z
+␄

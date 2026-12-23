@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,movieId,path,size,releaseGroup,edition,dateAdded
+11,7,/movies/Dune Part Two (2024)/Dune.Part.Two.2024.mkv,8589934592,GRP,Theatrical,2024-05-01T12:30:00Z
+␄

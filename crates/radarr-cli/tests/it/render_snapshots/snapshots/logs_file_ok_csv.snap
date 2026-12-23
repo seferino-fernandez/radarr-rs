@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+expression: shown
+---
+␄
+exit 2
+radarr: `logs file` cannot write --output csv; it supports table, json
+␄

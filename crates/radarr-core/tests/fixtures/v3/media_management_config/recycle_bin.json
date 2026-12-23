@@ -1,0 +1,21 @@
+{
+  "id": 1,
+  "recycleBin": "/recycle",
+  "recycleBinCleanupDays": 7,
+  "downloadPropersAndRepacks": "preferAndUpgrade",
+  "createEmptyMovieFolders": false,
+  "deleteEmptyFolders": true,
+  "fileDate": "none",
+  "rescanAfterRefresh": "always",
+  "autoRenameFolders": false,
+  "setPermissionsLinux": false,
+  "chmodFolder": "755",
+  "chownGroup": "media",
+  "skipFreeSpaceCheckWhenImporting": false,
+  "minimumFreeSpaceWhenImporting": 100,
+  "copyUsingHardlinks": true,
+  "useScriptImport": false,
+  "scriptImportPath": null,
+  "importExtraFiles": true,
+  "extraFileExtensions": "srt,nfo"
+}

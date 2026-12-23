@@ -1,0 +1,37 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "age": 2,
+    "approved": false,
+    "customFormatScore": 50,
+    "guid": "https://nzb.example/details/abc123",
+    "indexer": "NZBgeek",
+    "indexerId": 7,
+    "protocol": "usenet",
+    "quality": {
+      "quality": {
+        "id": 7,
+        "modifier": "none",
+        "name": "Bluray-1080p",
+        "resolution": 1080,
+        "source": "bluray"
+      },
+      "revision": {
+        "isRepack": false,
+        "real": 0,
+        "version": 1
+      }
+    },
+    "rejected": true,
+    "rejections": [
+      "Quality is below cutoff"
+    ],
+    "size": 8589934592,
+    "title": "Dune.Part.Two.2024.1080p"
+  }
+]
+␄

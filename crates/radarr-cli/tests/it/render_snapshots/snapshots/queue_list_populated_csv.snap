@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,movieId,title,status,timeleft,downloadClient
+2,7,Dune.Part.Two.2024.1080p,downloading,00:12:34,qBittorrent
+␄

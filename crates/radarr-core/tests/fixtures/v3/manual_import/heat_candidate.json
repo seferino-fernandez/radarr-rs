@@ -1,0 +1,40 @@
+{
+  "id": 1,
+  "path": "/downloads/Heat.1995.1080p/Heat.1995.1080p.mkv",
+  "relativePath": "Heat.1995.1080p.mkv",
+  "folderName": "Heat.1995.1080p",
+  "name": "Heat.1995.1080p",
+  "size": 8589934592,
+  "movie": {
+    "id": 12,
+    "title": "Heat",
+    "tmdbId": 949
+  },
+  "quality": {
+    "quality": {
+      "id": 7,
+      "name": "Bluray-1080p",
+      "source": "bluray",
+      "resolution": 1080,
+      "modifier": "none"
+    },
+    "revision": {
+      "version": 1,
+      "real": 0,
+      "isRepack": false
+    }
+  },
+  "releaseGroup": "GRP",
+  "languages": [
+    {
+      "id": 1,
+      "name": "English"
+    }
+  ],
+  "qualityWeight": 1501,
+  "downloadId": "ABC123",
+  "customFormats": [],
+  "customFormatScore": 0,
+  "indexerFlags": 0,
+  "rejections": []
+}

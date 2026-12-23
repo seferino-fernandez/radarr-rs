@@ -1,0 +1,10 @@
+[
+  {
+    "implementation": "ZMetadata",
+    "configContract": "ZMetadataSettings"
+  },
+  {
+    "implementation": "XbmcMetadata",
+    "configContract": "XbmcMetadataSettings"
+  }
+]

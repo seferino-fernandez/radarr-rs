@@ -1,0 +1,9 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+Operation,Download Client ID,Count,Queued
+bulk-delete,2,2,false
+bulk-delete,1,2,false
+␄

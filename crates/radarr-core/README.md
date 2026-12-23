@@ -1,0 +1,197 @@
+# radarr-core
+
+Async Rust client library for the [Radarr](https://radarr.video) API (v3).
+
+It powers the `radarr-cli` terminal app and the `radarr-mcp` Model Context
+Protocol server.
+
+Choose [`RadarrClient`] for common operations with one crate-level [`Error`]
+type. Build one with [`RadarrClient::builder`], or with
+[`RadarrClient::from_config`] from a [`Config`] loaded from a file and the
+environment. Build a raw [`Request`] with [`RadarrClient::request`] when an
+endpoint has no typed method; request and response schemas live in
+[`models`]. [`prelude`] re-exports the names most programs need.
+
+## Installation
+
+```toml
+[dependencies]
+radarr-core = "0.1"
+```
+
+## Quick start
+
+```rust
+use radarr_core::{Method, RadarrClient, SecretString};
+
+let client = RadarrClient::builder()
+    .base_url("http://localhost:7878")
+    .api_key(SecretString::from("test-key"))
+    .build()?;
+
+let _request = client.request(Method::GET, ["api", "v3", "movie"]);
+# Ok::<(), radarr_core::Error>(())
+```
+
+A caller that already has a `reqwest::Client` passes it with
+[`RadarrClientBuilder::http_client`]; it must not follow redirects.
+
+## Errors and cancellation
+
+**Errors.** Every fallible [`RadarrClient`] operation returns [`Result`].
+
+- [`Error::Http`]: the request could not be sent or its body could not be
+  read, for example because of a refused connection or a TLS or DNS failure.
+  The request URL is removed and the cause is kept as its source.
+- [`Error::Timeout`]: a configured timeout elapsed; its [`TimeoutKind`](error::TimeoutKind) says
+  whether connecting, waiting for the answer or reading the body ran out.
+- [`Error::Redirected`]: a 3xx response, which is never followed so the API
+  key stays with the configured origin. Carries the status and the
+  `Location` target without its userinfo, query string or fragment; point
+  `base_url` at the final URL.
+- [`Error::Authentication`]: HTTP 401; check the API key.
+- [`Error::Forbidden`]: HTTP 403.
+- [`Error::NotFound`]: a typed by-id request returned HTTP 404, naming the
+  resource kind and requested id.
+- [`Error::Api`]: any other non-success HTTP status,
+  carrying an [`ApiError`]. Its `status()` and `message()` accessors return
+  the status and the response body, read up to 8 KiB, with the API key, URL
+  credentials and values under secret-named keys masked. Only this crate can
+  build one.
+- [`Error::RateLimited`]: HTTP 429, with a `Duration` in `retry_after`, read from
+  `Retry-After` as delta-seconds or an HTTP date (a past date gives zero),
+  falling back to 60 seconds when the header is missing or unreadable.
+- [`Error::Deserialization`]: a response body could not be decoded into the
+  expected type, or a local JSON conversion of a request value failed. Names
+  the typed method's route (`"raw request"` for [`RadarrClient::request`])
+  and keeps a [`DeserializationError`](error::DeserializationError) as its source: serde's category,
+  position and expected type, never a value from the body.
+- [`Error::Refused`]: a masked-secret guard rejected a write, naming keys
+  and locations only. Changed-settings and host-config guards first read
+  the stored resource.
+- [`Error::InvalidInput`]: input rejected locally before the request it
+  guards is sent, naming the field; some methods read the current resource
+  before rejecting the input.
+
+Method-specific errors, such as [`Error::PartialBulkDelete`], are documented
+on the method. [`RadarrClientBuilder::build`] documents
+[`Error::MissingApiKey`] and [`Error::Config`] (a [`ConfigError`]) from
+client construction.
+
+A variant's `Display` either includes its inner error or exposes it as
+`source()`, never both, so a cause chain prints each cause once.
+[`Error::public_message`] is the text to show a user or an MCP client: it
+keeps a transport failure's kind ("connection refused", "timed out") but
+never a URL, a raw body or serde text. [`Error::outcome_unknown`] is true
+when a failed request may still have reached Radarr (a request or transfer
+timeout, or a transport failure after connecting).
+
+**Cancellation.** Every async method is cancel-safe in the same way:
+dropping its future abandons local response handling. A read can be
+retried. A mutating request may already have been applied by Radarr, so read
+the resource back before retrying.
+
+## Modules
+
+- [`client`] provides the ergonomic [`RadarrClient`], its query and result
+  types, and I/O-free log-viewing helpers.
+- [`config`] defines the connection settings and, with the `config` feature,
+  their layered loader; [`env`](mod@env) supplies the environment it reads.
+- [`error`] defines [`Error`] and the types its variants carry.
+- [`models`] contains request and response data structures.
+- [`prelude`] re-exports [`RadarrClient`], [`Method`], [`Result`], [`Error`],
+  [`models`] and [`SecretString`] for a glob import.
+- [`providers`] provides typed operations shared by the five provider kinds,
+  reached through [`RadarrClient::providers`].
+- [`Redacted`] masks credentials with one set of rules and is how output is
+  built; [`Redacted::redact_text`] masks free text, and the masked-secret
+  guards let [`ServerConfig::set`](client::ServerConfig::set) restore masked host secrets before a write.
+- [`SecretString`] (from `secrecy`) keeps the API key out of debug output and
+  zeroes it on drop.
+- `testing`, with the `test-util` feature, provides `InMemory`, a transport
+  that records each request and answers from canned responses keyed by method
+  and route template, for tests without a server. Build a client on it with
+  `RadarrClient::builder().transport(..)`.
+
+## Structure
+
+- **`RadarrClient`** is the only request path.
+  - Every operation goes through a borrowed handle, one per domain in
+    `src/client/<domain>.rs`: `client.movies()`, `movie_files()`,
+    `collections()`, `queue()`, `history()`, `blocklist()`, `wanted()`,
+    `calendar()`, `releases()`, `parse()`, `manual_import()`, `tags()`,
+    `auto_tagging()`, `quality_profiles()`, `quality_definitions()`,
+    `custom_formats()`, `delay_profiles()`, `release_profiles()`,
+    `languages()`, `indexer_flags()`, `root_folders()`,
+    `remote_path_mappings()`, `exclusions()`, `import_list_movies()`,
+    `config()`, `filesystem()`, `system()`, `commands()`, `backups()` and
+    `logs()`. For example, `client.movies().get(MovieId::try_from(7)?).await?`
+    reads one movie. Ids are the `models` id newtypes and flags are enums such
+    as `DeleteFiles` and `ForceSave`.
+  - Plain CRUD sets (tags, auto-tagging rules, quality, delay and release
+    profiles, custom formats, root folders, remote path mappings and
+    exclusions) share the generic `Resources<R>` handle
+    (`client.resources::<R>()`); root folders have no `update`.
+  - The configuration singletons share one handle keyed by section type:
+    `client.config().get::<Naming>()` and `client.config().set::<Naming>(cfg)`,
+    with the sections in `radarr_core::client::config`.
+  - Provider operations go through `client.providers::<K>()` in
+    `src/providers.rs`, with `K` from
+    `radarr_core::providers::{Indexer, DownloadClient, ImportList, Notification, Metadata}`.
+    For example, `client.providers::<Indexer>().list().await?` lists indexers.
+    Bulk edit and delete are available only for indexers, download clients and
+    import lists.
+  - Every method builds a request description (method, route template such
+    as `/api/v3/movie/{id}`, path segments, query pairs in order and JSON
+    body) without any I/O, then sends it through one private transport
+    (`src/client/transport.rs`),
+    which owns the API key (`X-Api-Key`), User-Agent, the validated
+    [`BaseUrl`], timeouts, rate limiting (HTTP 429 and `Retry-After`, as
+    seconds or an HTTP date), error mapping and decoding. Each send runs in a
+    `radarr_request` tracing span carrying the method and route, with one
+    debug event giving the status or error and `elapsed_ms`; the URL, query
+    and body are never logged.
+  - An endpoint without a typed method is reached through a raw `Request`:
+    `client.request(Method::GET, ["api", "v3", "movie"])`, then `.segment()`,
+    `.query()`, `.json()` and `.send()`, or `.write_to(writer)` to stream a
+    download. Each path segment is percent-encoded, so `"a/b"` is one segment.
+    It shares all of the transport's behaviour; a `.` or `..` path segment is
+    `Error::InvalidInput`.
+- **`models`**: request and response types, re-exported as
+  `radarr_core::models`. Every model keeps fields it doesn't know in a flattened
+  `extra` map, so a GET-then-PUT round trip doesn't drop them.
+- **`Config`**: layered loading, in order: CLI flag, then `RADARR_*` env,
+  then `RADARR_*_FILE` secret files, then `config.toml`, then defaults. Loading sits behind
+  the default `config` feature, which pulls in `toml` and `dirs`; without it a
+  `Config` is built by hand. The API key is a `secrecy::SecretString`.
+- **`Error`**: one non-exhaustive crate-level error type covering transport
+  failures and timeouts, 401/403, other API failures, typed by-id `NotFound`,
+  masked-secret guard `Refused` (key names only), `Deserialization` naming the
+  route without body values, rate limiting (HTTP 429) with a `Duration`,
+  typed `Config` errors, and `InvalidInput` naming the field.
+
+## Example
+
+```rust,no_run
+use radarr_core::{Config, ConfigOverrides, RadarrClient};
+
+# async fn run() -> radarr_core::Result<()> {
+let config = Config::load(ConfigOverrides::default())?;
+let client = RadarrClient::from_config(&config)?;
+
+let status = client.system().status().await?;
+println!("{:?}", status.version);
+
+for movie in client.movies().list(Default::default()).await? {
+    println!("{:?}", movie.title);
+}
+# Ok(())
+# }
+```
+
+Set the API key via `RADARR_API_KEY`, `RADARR_API_KEY_FILE`, or `api_key` in
+`config.toml`.
+
+## License
+
+[MIT](https://github.com/seferino-fernandez/radarr-rs/blob/main/LICENSE)

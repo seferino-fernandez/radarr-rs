@@ -1,0 +1,46 @@
+# Radarr client configuration for the radarr CLI and the radarr-mcp server.
+#
+# Copy to ~/.config/radarr/config.toml, or point --config / RADARR_CONFIG at it.
+# Precedence: CLI flag > RADARR_* env > RADARR_*_FILE env > this file > defaults
+# Each key below names its environment variable. An unknown key is an error.
+
+# Radarr's base URL, http or https, without a username or password; a path
+# prefix such as /radarr is kept. Env: RADARR_BASE_URL
+base_url = "http://localhost:7878"
+
+# API key, sent as the X-Api-Key header. Env: RADARR_API_KEY
+# api_key = "your-api-key"
+
+# File holding only the API key, trimmed on read. Set api_key or api_key_file,
+# not both. Env: RADARR_API_KEY_FILE
+# api_key_file = "/run/secrets/radarr-api-key"
+
+[log]
+# trace, debug, info, warn or error; the binary picks its own default.
+# Env: RADARR_LOG_LEVEL
+# level = "info"
+
+[http]
+# Seconds allowed for an ordinary request. Env: RADARR_HTTP_TIMEOUT_SECS
+# timeout_secs = 30
+
+# Seconds allowed for a download, an upload or a log-file read.
+# Env: RADARR_HTTP_TRANSFER_TIMEOUT_SECS
+# transfer_timeout_secs = 300
+
+[mcp]
+# Read by radarr-mcp only.
+
+# Expose and run only read-only tools; --read-only also sets it.
+# Env: RADARR_MCP_READ_ONLY
+# read_only = false
+
+# Largest serialized tool result in bytes; a larger one is replaced with a
+# response_too_large tool error. Env: RADARR_MCP_MAX_RESPONSE_BYTES
+# max_response_bytes = 65536
+
+# Confirmation before destructive tools: auto (ask clients that support form
+# elicitation, run directly otherwise), require (ask, and refuse clients that
+# cannot answer) or off.
+# Env: RADARR_MCP_CONFIRM_DESTRUCTIVE
+# confirm_destructive = "auto"

@@ -1,0 +1,77 @@
+---
+source: crates/radarr-mcp/src/tools/inventory_tests.rs
+expression: inventory(&advertised(settings).await)
+---
+radarr_browse_filesystem | filesystem browse | Browse filesystem | ro=true destructive=false idempotent=true open=false | allow_folders_without_trailing_slashes,include_files,path | -
+radarr_get_api_info | system api-info | Get API info | ro=true destructive=false idempotent=true open=false | - | -
+radarr_get_auto_tagging | auto-tagging get | Get auto-tagging rule | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_auto_tagging_schema | auto-tagging schema | Get auto-tagging schema | ro=true destructive=false idempotent=true open=false | - | -
+radarr_get_collection | collections get | Get collection | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_command | commands get | Get command | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_config | - | Get config | ro=true destructive=false idempotent=true open=false | section | section
+radarr_get_custom_format | custom-formats get | Get custom format | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_custom_format_schema | custom-formats schema | Get custom format schema | ro=true destructive=false idempotent=true open=false | - | -
+radarr_get_delay_profile | delay-profiles get | Get delay profile | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_exclusion | exclusions get | Get exclusion | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_filesystem_type | filesystem type | Get filesystem type | ro=true destructive=false idempotent=true open=false | path | path
+radarr_get_log_file | logs file | Get log file | ro=true destructive=false idempotent=true open=false | filename,source,tail | -
+radarr_get_movie | movies get | Get movie | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_movie_file | movie-files get | Get movie file | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_naming_config_examples | settings naming examples | Get naming config examples | ro=true destructive=false idempotent=true open=false | colon_replacement_format,id,movie_folder_format,rename_movies,replace_illegal_characters,resource_name,standard_movie_format | -
+radarr_get_provider | - | Get provider | ro=true destructive=false idempotent=true open=false | id,kind | kind,id
+radarr_get_provider_schema | - | Get provider schema | ro=true destructive=false idempotent=true open=false | implementation,kind,verbose | kind
+radarr_get_quality_definition | quality-definitions get | Get quality definition | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_quality_definition_limits | quality-definitions limits | Get quality definition limits | ro=true destructive=false idempotent=true open=false | - | -
+radarr_get_quality_profile | quality-profiles get | Get quality profile | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_quality_profile_schema | quality-profiles schema | Get quality profile schema | ro=true destructive=false idempotent=true open=false | - | -
+radarr_get_queue_status | queue status | Get queue status | ro=true destructive=false idempotent=true open=false | - | -
+radarr_get_release_profile | release-profiles get | Get release profile | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_remote_path_mapping | remote-path-mappings get | Get remote path mapping | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_root_folder | root-folders get | Get root folder | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_system_status | system status | Get system status | ro=true destructive=false idempotent=true open=false | - | -
+radarr_get_tag | tags get | Get tag | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_tag_details | tags get-details | Get tag details | ro=true destructive=false idempotent=true open=false | id | id
+radarr_get_task | system task | Get task | ro=true destructive=false idempotent=true open=false | id | id
+radarr_list_auto_tagging | auto-tagging list | List auto-tagging rules | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_backups | backups list | List backups | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_blocklist | blocklist list | List blocklist | ro=true destructive=false idempotent=true open=false | movie_id,page,page_size,verbose | -
+radarr_list_calendar | calendar list | List calendar | ro=true destructive=false idempotent=true open=false | end,start,tags,unmonitored,verbose | -
+radarr_list_collections | collections list | List collections | ro=true destructive=false idempotent=true open=false | tmdb_id,verbose | -
+radarr_list_commands | commands list | List commands | ro=true destructive=false idempotent=true open=false | name,status,trigger | -
+radarr_list_custom_formats | custom-formats list | List custom formats | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_delay_profiles | delay-profiles list | List delay profiles | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_disk_space | system disk-space | List disk space | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_exclusions | exclusions list | List exclusions | ro=true destructive=false idempotent=true open=false | all,page,page_size,verbose | -
+radarr_list_filesystem_media_files | filesystem media-files | List filesystem media files | ro=true destructive=false idempotent=true open=false | path | path
+radarr_list_health_checks | system health | List health checks | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_history | history list | List history | ro=true destructive=false idempotent=true open=false | download_id,event_type,movie_id,page,page_size,verbose | -
+radarr_list_import_list_movies | import-list-movies list | List import list movies | ro=true destructive=false idempotent=true open=false | popular,recommendations,trending,verbose | -
+radarr_list_indexer_flags | indexer-flags list | List indexer flags | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_languages | languages list | List languages | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_log_files | logs files | List log files | ro=true destructive=false idempotent=true open=false | source | -
+radarr_list_logs | logs list | List logs | ro=true destructive=false idempotent=true open=false | level,page,page_size | -
+radarr_list_manual_import | manual-import list | List manual import | ro=true destructive=false idempotent=true open=false | download_id,filter_existing_files,folder,movie_id | -
+radarr_list_movie_alternative_titles | movies alternative-titles | List movie alternative titles | ro=true destructive=false idempotent=true open=false | movie_id,movie_metadata_id | -
+radarr_list_movie_credits | movies credits | List movie credits | ro=true destructive=false idempotent=true open=false | movie_id,movie_metadata_id | -
+radarr_list_movie_extra_files | movies extra-files | List movie extra files | ro=true destructive=false idempotent=true open=false | movie_id | movie_id
+radarr_list_movie_files | movie-files list | List movie files | ro=true destructive=false idempotent=true open=false | movie_file_ids,movie_ids,verbose | -
+radarr_list_movies | movies list | List movies | ro=true destructive=false idempotent=true open=false | language_id,page,page_size,tmdb_id,verbose | -
+radarr_list_providers | - | List providers | ro=true destructive=false idempotent=true open=false | kind,verbose | kind
+radarr_list_quality_definitions | quality-definitions list | List quality definitions | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_quality_profiles | quality-profiles list | List quality profiles | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_queue | queue list | List queue | ro=true destructive=false idempotent=true open=false | include_unknown_movie_items,movie_ids,page,page_size,protocol,status,verbose | -
+radarr_list_release_profiles | release-profiles list | List release profiles | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_remote_path_mappings | remote-path-mappings list | List remote path mappings | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_root_folders | root-folders list | List root folders | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_tag_details | tags list-details | List tag details | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_tags | tags list | List tags | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_tasks | system tasks | List tasks | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_updates | system updates | List updates | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_wanted_cutoff | wanted cutoff | List wanted cutoff | ro=true destructive=false idempotent=true open=false | monitored,page,page_size,verbose | -
+radarr_list_wanted_missing | wanted missing | List wanted missing | ro=true destructive=false idempotent=true open=false | monitored,page,page_size,verbose | -
+radarr_lookup_movie | movies lookup | Look up movies | ro=true destructive=false idempotent=true open=true | term,verbose | term
+radarr_parse_title | parse title | Parse release title | ro=true destructive=false idempotent=true open=false | title | title
+radarr_ping_server | system ping | Ping server | ro=true destructive=false idempotent=true open=false | - | -
+radarr_preview_movie_rename | movies rename-preview | Preview movie rename | ro=true destructive=false idempotent=true open=false | movie_ids | movie_ids
+radarr_reprocess_manual_import | manual-import reprocess | Reprocess manual import | ro=true destructive=false idempotent=true open=false | files | files
+radarr_search_releases | releases search | Search releases | ro=true destructive=false idempotent=true open=true | movie_id,verbose | movie_id

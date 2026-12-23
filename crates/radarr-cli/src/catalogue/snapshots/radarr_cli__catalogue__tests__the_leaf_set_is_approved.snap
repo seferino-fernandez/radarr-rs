@@ -1,0 +1,207 @@
+---
+source: crates/radarr-cli/src/catalogue/tests.rs
+assertion_line: 301
+expression: "listing.join(\"\\n\")"
+---
+radarr auto-tagging create
+radarr auto-tagging delete
+radarr auto-tagging get
+radarr auto-tagging list
+radarr auto-tagging schema
+radarr auto-tagging update
+radarr backups delete
+radarr backups list
+radarr backups restore
+radarr backups upload-restore
+radarr blocklist clear
+radarr blocklist delete
+radarr blocklist list
+radarr calendar list
+radarr collections bulk-edit
+radarr collections get
+radarr collections list
+radarr collections update
+radarr commands cancel
+radarr commands get
+radarr commands list
+radarr commands refresh
+radarr commands rename
+radarr commands rescan
+radarr commands rss-sync
+radarr commands run
+radarr commands search-cutoff
+radarr commands search-missing
+radarr commands search-movies
+radarr completions
+radarr custom-formats bulk-delete
+radarr custom-formats bulk-edit
+radarr custom-formats create
+radarr custom-formats delete
+radarr custom-formats get
+radarr custom-formats list
+radarr custom-formats schema
+radarr custom-formats update
+radarr delay-profiles create
+radarr delay-profiles delete
+radarr delay-profiles get
+radarr delay-profiles list
+radarr delay-profiles reorder
+radarr delay-profiles update
+radarr download-clients bulk-delete
+radarr download-clients bulk-edit
+radarr download-clients create
+radarr download-clients delete
+radarr download-clients get
+radarr download-clients list
+radarr download-clients schema
+radarr download-clients test
+radarr download-clients test-all
+radarr download-clients update
+radarr exclusions bulk-create
+radarr exclusions bulk-delete
+radarr exclusions create
+radarr exclusions delete
+radarr exclusions get
+radarr exclusions list
+radarr exclusions update
+radarr filesystem browse
+radarr filesystem media-files
+radarr filesystem type
+radarr history list
+radarr history retry
+radarr import-list-movies create
+radarr import-list-movies list
+radarr import-lists bulk-delete
+radarr import-lists bulk-edit
+radarr import-lists create
+radarr import-lists delete
+radarr import-lists get
+radarr import-lists list
+radarr import-lists schema
+radarr import-lists test
+radarr import-lists test-all
+radarr import-lists update
+radarr indexer-flags list
+radarr indexers bulk-delete
+radarr indexers bulk-edit
+radarr indexers create
+radarr indexers delete
+radarr indexers get
+radarr indexers list
+radarr indexers schema
+radarr indexers test
+radarr indexers test-all
+radarr indexers update
+radarr languages list
+radarr logs file
+radarr logs files
+radarr logs list
+radarr man
+radarr manual-import commit
+radarr manual-import list
+radarr manual-import reprocess
+radarr metadata create
+radarr metadata delete
+radarr metadata get
+radarr metadata list
+radarr metadata schema
+radarr metadata test
+radarr metadata test-all
+radarr metadata update
+radarr movie-files bulk-delete
+radarr movie-files bulk-edit
+radarr movie-files delete
+radarr movie-files get
+radarr movie-files list
+radarr movie-files update
+radarr movies alternative-titles
+radarr movies bulk-delete
+radarr movies bulk-edit
+radarr movies create
+radarr movies credits
+radarr movies delete
+radarr movies extra-files
+radarr movies get
+radarr movies import
+radarr movies list
+radarr movies lookup
+radarr movies rename-preview
+radarr movies set-monitored
+radarr movies update
+radarr notifications create
+radarr notifications delete
+radarr notifications get
+radarr notifications list
+radarr notifications schema
+radarr notifications test
+radarr notifications test-all
+radarr notifications update
+radarr parse title
+radarr quality-definitions bulk-edit
+radarr quality-definitions get
+radarr quality-definitions limits
+radarr quality-definitions list
+radarr quality-definitions update
+radarr quality-profiles create
+radarr quality-profiles delete
+radarr quality-profiles get
+radarr quality-profiles list
+radarr quality-profiles schema
+radarr quality-profiles update
+radarr queue delete
+radarr queue grab
+radarr queue list
+radarr queue status
+radarr release-profiles create
+radarr release-profiles delete
+radarr release-profiles get
+radarr release-profiles list
+radarr release-profiles update
+radarr releases grab
+radarr releases search
+radarr remote-path-mappings create
+radarr remote-path-mappings delete
+radarr remote-path-mappings get
+radarr remote-path-mappings list
+radarr remote-path-mappings update
+radarr root-folders create
+radarr root-folders delete
+radarr root-folders get
+radarr root-folders list
+radarr settings download-client get
+radarr settings download-client set
+radarr settings host get
+radarr settings host set
+radarr settings import-list get
+radarr settings import-list set
+radarr settings indexer get
+radarr settings indexer set
+radarr settings media-management get
+radarr settings media-management set
+radarr settings metadata get
+radarr settings metadata set
+radarr settings naming examples
+radarr settings naming get
+radarr settings naming set
+radarr settings ui get
+radarr settings ui set
+radarr status
+radarr system api-info
+radarr system disk-space
+radarr system health
+radarr system ping
+radarr system restart
+radarr system shutdown
+radarr system status
+radarr system task
+radarr system tasks
+radarr system updates
+radarr tags create
+radarr tags delete
+radarr tags get
+radarr tags get-details
+radarr tags list
+radarr tags list-details
+radarr tags update
+radarr wanted cutoff
+radarr wanted missing

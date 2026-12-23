@@ -1,0 +1,4 @@
+[
+  { "id": 7, "name": "Trakt Popular", "implementation": "TraktPopularImport", "enabled": true },
+  { "id": 8, "name": "Trakt Lists", "implementation": "TraktListImport", "enabled": false }
+]

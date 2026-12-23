@@ -1,0 +1,9 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+expression: shown
+---
+{
+  "count": 0,
+  "items": []
+}
+␄

@@ -1,0 +1,14 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "id": 1,
+    "movieMetadataId": 7,
+    "sourceType": "tmdb",
+    "title": "Duna: Parte Dos"
+  }
+]
+␄

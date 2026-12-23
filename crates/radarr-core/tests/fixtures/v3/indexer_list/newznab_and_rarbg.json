@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "name": "Newznab",
+    "implementation": "Newznab",
+    "protocol": "usenet"
+  },
+  {
+    "id": 2,
+    "name": "Rarbg",
+    "implementation": "Torznab",
+    "protocol": "torrent"
+  }
+]

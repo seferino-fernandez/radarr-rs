@@ -1,0 +1,14 @@
+[
+  {
+    "id": 8,
+    "name": "Z list",
+    "implementation": "TMDbListImport",
+    "enabled": false
+  },
+  {
+    "id": 1,
+    "name": "IMDb Top 250",
+    "implementation": "IMDbListImport",
+    "enabled": true
+  }
+]

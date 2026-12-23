@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,title,year,tmdbId,monitored,hasFile,status
+7,Dune: Part Two,2024,693134,true,false,released
+␄

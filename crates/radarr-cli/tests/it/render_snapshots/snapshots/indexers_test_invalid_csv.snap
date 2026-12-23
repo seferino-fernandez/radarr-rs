@@ -1,0 +1,12 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+propertyName,errorMessage,severity,isWarning
+ApiKey,Invalid API key,error,false
+,Connection is slow,warning,true
+␄
+exit 3
+radarr: the indexer failed its test
+␄

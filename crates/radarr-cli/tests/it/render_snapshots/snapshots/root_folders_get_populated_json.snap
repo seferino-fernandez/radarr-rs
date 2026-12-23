@@ -1,0 +1,18 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "accessible": true,
+  "freeSpace": 1099511627776,
+  "id": 3,
+  "path": "/movies",
+  "unmappedFolders": [
+    {
+      "name": "Heat (1995)",
+      "path": "/movies/Heat (1995)"
+    }
+  ]
+}
+␄

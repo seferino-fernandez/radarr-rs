@@ -1,0 +1,31 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "configContract": "SabnzbdSettings",
+  "enable": true,
+  "fields": [
+    {
+      "label": "Host",
+      "name": "host",
+      "order": 0,
+      "privacy": "normal",
+      "value": "sab.example"
+    },
+    {
+      "label": "Password",
+      "name": "password",
+      "order": 1,
+      "privacy": "password",
+      "value": "********"
+    }
+  ],
+  "id": 2,
+  "implementation": "Sabnzbd",
+  "name": "SABnzbd (saved)",
+  "priority": 1,
+  "protocol": "usenet"
+}
+␄

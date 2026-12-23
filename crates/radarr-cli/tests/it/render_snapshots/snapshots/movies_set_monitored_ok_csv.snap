@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,title,year,tmdbId,imdbId,status,monitored,hasFile,qualityProfileId,minimumAvailability,path,sizeOnDisk,added
+7,Dune: Part Two,2024,693134,tt15239678,released,true,false,4,released,/movies/Dune Part Two (2024),,2024-03-01T10:20:30Z
+␄

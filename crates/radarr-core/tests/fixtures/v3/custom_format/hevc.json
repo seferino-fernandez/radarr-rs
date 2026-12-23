@@ -1,0 +1,19 @@
+{
+  "id": 3,
+  "name": "HEVC",
+  "includeCustomFormatWhenRenaming": false,
+  "specifications": [
+    {
+      "name": "HEVC",
+      "implementation": "ReleaseTitleSpecification",
+      "negate": false,
+      "required": true,
+      "fields": [
+        {
+          "name": "value",
+          "value": "[xh]265"
+        }
+      ]
+    }
+  ]
+}

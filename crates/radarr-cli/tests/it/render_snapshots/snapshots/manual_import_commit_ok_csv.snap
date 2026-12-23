@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+Operation,Command ID,Count,Queued
+import,9,1,true
+␄
+exit 4
+radarr: import queued as command 9; follow it with `radarr commands get 9`
+␄

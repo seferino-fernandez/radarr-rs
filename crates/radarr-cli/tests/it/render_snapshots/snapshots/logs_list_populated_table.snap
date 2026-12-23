@@ -1,0 +1,12 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----------------------+-------+---------------------+--------------------------------------+
+| Time                 | Level | Logger              | Message                              |
++===========================================================================================+
+| 2024-05-01T12:30:00Z | Warn  | ImportDecisionMaker | No files found, waiting for download |
++----------------------+-------+---------------------+--------------------------------------+
+Showing 1-1 of 1 · page 1/1
+␄

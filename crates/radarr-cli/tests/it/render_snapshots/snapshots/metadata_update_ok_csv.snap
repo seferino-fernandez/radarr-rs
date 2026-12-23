@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,name,implementation,configContract,tags
+5,Emby (Legacy) (saved),MediaBrowserMetadata,MediaBrowserMetadataSettings,
+␄

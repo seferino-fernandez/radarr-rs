@@ -1,0 +1,20 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "enabled": true,
+  "id": 1,
+  "ignored": [
+    "CAM",
+    "TS"
+  ],
+  "required": [
+    "1080p"
+  ],
+  "tags": [
+    2
+  ]
+}
+␄

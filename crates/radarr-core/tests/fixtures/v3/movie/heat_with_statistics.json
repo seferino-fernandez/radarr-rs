@@ -1,0 +1,22 @@
+{
+  "id": 1,
+  "title": "Heat",
+  "tmdbId": 949,
+  "year": 1995,
+  "statistics": {
+    "movieFileCount": 1,
+    "sizeOnDisk": 15032385536,
+    "releaseGroups": [
+      "FraMeSToR"
+    ],
+    "movieFileQualities": [
+      {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "none"
+      }
+    ]
+  }
+}

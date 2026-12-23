@@ -1,0 +1,17 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++------------+---------------+
+| Field      | Value         |
++============================+
+| ID         | 3             |
+|------------+---------------|
+| Path       | /movies       |
+|------------+---------------|
+| Accessible | Yes           |
+|------------+---------------|
+| Free Space | 1099511627776 |
++------------+---------------+
+␄

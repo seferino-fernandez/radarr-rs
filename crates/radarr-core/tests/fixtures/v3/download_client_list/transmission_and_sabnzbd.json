@@ -1,0 +1,14 @@
+[
+  {
+    "id": 8,
+    "name": "z-client",
+    "implementation": "Transmission",
+    "protocol": "torrent"
+  },
+  {
+    "id": 1,
+    "name": "sab",
+    "implementation": "Sabnzbd",
+    "protocol": "usenet"
+  }
+]

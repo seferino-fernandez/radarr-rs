@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,title,year,tmdbId,imdbId,status,monitored,hasFile,qualityProfileId,minimumAvailability,path,sizeOnDisk,added
+9,The Matrix,1999,603,,,,,,,,,
+␄

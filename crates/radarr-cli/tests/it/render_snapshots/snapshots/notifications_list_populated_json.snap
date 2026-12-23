@@ -1,0 +1,40 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "configContract": "PushoverSettings",
+    "fields": [
+      {
+        "label": "API Key",
+        "name": "apiKey",
+        "order": 0,
+        "privacy": "apiKey",
+        "value": "********"
+      },
+      {
+        "label": "User Key",
+        "name": "userKey",
+        "order": 1,
+        "privacy": "userName",
+        "value": "visible-user-key"
+      },
+      {
+        "label": "Priority",
+        "name": "priority",
+        "order": 2,
+        "privacy": "normal",
+        "value": 0
+      }
+    ],
+    "id": 4,
+    "implementation": "Pushover",
+    "name": "Pushover",
+    "onDownload": true,
+    "onGrab": true,
+    "onUpgrade": false
+  }
+]
+␄

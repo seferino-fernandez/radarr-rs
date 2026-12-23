@@ -1,0 +1,132 @@
+//! The server's log filter and subscriber: `RUST_LOG`, else `-v`/`-q`,
+//! else the configured level, else `info`.
+
+use tracing::Subscriber;
+use tracing::level_filters::LevelFilter;
+use tracing_subscriber::EnvFilter;
+use tracing_subscriber::fmt::MakeWriter;
+
+/// The filter a server logs through, and the configured level it ignored.
+pub(crate) struct Logging {
+    filter: EnvFilter,
+    invalid: Option<String>,
+}
+
+impl Logging {
+    /// The filter for `rust_log` (the `RUST_LOG` value), else the `-v`/`-q`
+    /// level `explicit`, else the `configured` level, else `info`.
+    pub(crate) fn new(
+        rust_log: Option<&str>,
+        explicit: Option<LevelFilter>,
+        configured: Option<&str>,
+    ) -> Self {
+        let (level, invalid) = default_level(explicit, configured);
+        let filter = rust_log
+            .and_then(|directives| EnvFilter::try_new(directives).ok())
+            .unwrap_or_else(|| {
+                EnvFilter::new(format!(
+                    "radarr_core={level},radarr_mcp={level},rmcp={level}"
+                ))
+            });
+        Self {
+            filter,
+            invalid: invalid.map(str::to_owned),
+        }
+    }
+
+    /// A subscriber writing every event the filter passes to `writer`, and
+    /// the invalid configured level to report once it is installed.
+    pub(crate) fn subscriber<W>(self, writer: W) -> (impl Subscriber + Send + Sync, Option<String>)
+    where
+        W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,
+    {
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(writer)
+            .with_env_filter(self.filter)
+            .finish();
+        (subscriber, self.invalid)
+    }
+}
+
+/// Logs the start of a server, after warning about an `invalid` configured
+/// level.
+pub(crate) fn announce(invalid: Option<&str>, read_only: bool) {
+    if let Some(invalid) = invalid {
+        tracing::warn!(
+            level = invalid,
+            "invalid log.level in the configuration; using info"
+        );
+    }
+    tracing::info!(read_only, "radarr-mcp starting");
+}
+
+/// The level when `RUST_LOG` is unset, and the configured level when it is
+/// invalid and so was ignored.
+fn default_level(
+    explicit: Option<LevelFilter>,
+    configured: Option<&str>,
+) -> (LevelFilter, Option<&str>) {
+    if let Some(level) = explicit {
+        return (level, None);
+    }
+    match configured.map(|text| (text, text.trim().parse::<LevelFilter>())) {
+        None => (LevelFilter::INFO, None),
+        Some((_text, Ok(level))) => (level, None),
+        Some((text, Err(_invalid))) => (LevelFilter::INFO, Some(text)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tracing::level_filters::LevelFilter;
+
+    use super::{Logging, default_level};
+    use crate::log_capture::startup_log;
+
+    #[test]
+    fn verbosity_beats_the_configured_level_which_beats_info() {
+        assert_eq!(
+            default_level(Some(LevelFilter::TRACE), Some("warn")),
+            (LevelFilter::TRACE, None)
+        );
+        assert_eq!(default_level(None, Some("warn")), (LevelFilter::WARN, None));
+        assert_eq!(
+            default_level(None, Some(" DEBUG ")),
+            (LevelFilter::DEBUG, None)
+        );
+        assert_eq!(default_level(None, None), (LevelFilter::INFO, None));
+    }
+
+    #[test]
+    fn an_invalid_configured_level_falls_back_to_info_and_is_reported() {
+        assert_eq!(
+            default_level(None, Some("loud")),
+            (LevelFilter::INFO, Some("loud"))
+        );
+        assert_eq!(
+            default_level(Some(LevelFilter::ERROR), Some("loud")),
+            (LevelFilter::ERROR, None)
+        );
+    }
+
+    #[test]
+    fn rust_log_wins_over_every_level() {
+        let log = startup_log(
+            Logging::new(Some("warn"), Some(LevelFilter::TRACE), None),
+            false,
+        );
+        assert!(!log.contains("starting"), "{log}");
+    }
+
+    #[test]
+    fn an_unparsable_rust_log_falls_back_to_the_levels() {
+        let log = startup_log(Logging::new(Some("=[bad"), None, Some("info")), false);
+        assert!(log.contains("radarr-mcp starting"), "{log}");
+    }
+
+    #[test]
+    fn a_quiet_level_hides_the_start() {
+        let log = startup_log(Logging::new(None, Some(LevelFilter::ERROR), None), false);
+        assert_eq!(log, "");
+    }
+}

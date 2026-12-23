@@ -1,0 +1,6 @@
+{
+  "id": 1,
+  "host": "sab.example",
+  "remotePath": "/downloads/complete/",
+  "localPath": "/mnt/downloads/"
+}

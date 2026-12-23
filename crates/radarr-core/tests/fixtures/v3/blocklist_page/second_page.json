@@ -1,0 +1,15 @@
+{
+  "page": 2,
+  "pageSize": 10,
+  "totalRecords": 2,
+  "records": [
+    {
+      "id": 11,
+      "movieId": 5
+    },
+    {
+      "id": 12,
+      "movieId": 5
+    }
+  ]
+}

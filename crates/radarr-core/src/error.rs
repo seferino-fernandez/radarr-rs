@@ -1,0 +1,853 @@
+//! Error types for the `radarr-core` crate.
+//!
+//! All fallible operations return [`Error`](enum@Error) through the crate-level
+//! [`crate::Result`] alias.
+
+use std::borrow::Cow;
+use std::fmt;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use serde_json::error::Category;
+use thiserror::Error;
+
+use crate::redact::REDACTION_MASK;
+
+/// Retry-after used for a 429 whose `Retry-After` header is missing or is not
+/// delta-seconds.
+pub(crate) const DEFAULT_RETRY_AFTER_SECS: u64 = 60;
+
+/// Kept text for a serde data error whose wording could carry body values.
+const UNMATCHED_DATA_MESSAGE: &str =
+    "response contained data that does not match the expected type";
+
+/// An unsuccessful response from Radarr: its status and its error body,
+/// capped and with secrets masked.
+///
+/// Only `radarr-core` builds one, so every message has been through that
+/// capping and masking:
+///
+/// ```compile_fail
+/// let api = radarr_core::ApiError {
+///     status: 500,
+///     message: String::new(),
+/// };
+/// ```
+///
+/// `Display` gives Radarr's own message when the body carries one (its
+/// `message`, `detail` or `error.message`, or `title` on a 404), and
+/// otherwise the masked body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApiError {
+    status: u16,
+    message: String,
+}
+
+impl ApiError {
+    /// Wraps a `message` that is already capped and masked.
+    pub(crate) fn new(status: u16, message: String) -> Self {
+        Self { status, message }
+    }
+
+    /// Returns the HTTP status code of the response.
+    pub fn status(&self) -> u16 {
+        self.status
+    }
+
+    /// Returns the error body, capped and with secrets masked.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for ApiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let status = self.status;
+        if let Some(message) = json_message(status, &self.message) {
+            return write!(f, "API error ({status}): {message}");
+        }
+        if self.message.trim().is_empty() {
+            return write!(f, "API error ({status})");
+        }
+        write!(f, "API error ({status}): {}", self.message)
+    }
+}
+
+/// Radarr's own message in a JSON error `body`: `message`, `detail`,
+/// `error.message`, or (on 404 only) `title`.
+fn json_message(status: u16, body: &str) -> Option<String> {
+    let parsed = serde_json::from_str::<serde_json::Value>(body).ok()?;
+    text(parsed.get("message"))
+        .or_else(|| text(parsed.get("detail")))
+        .or_else(|| text(parsed.get("error").and_then(|error| error.get("message"))))
+        // Radarr's not-found problem+json carries `title` ("Not Found") and no
+        // `detail`. Scoped to 404 so a 400 validation body (whose useful info is
+        // in `errors`) is shown whole.
+        .or_else(|| text(parsed.get("title")).filter(|_| status == 404))
+        .map(str::to_owned)
+}
+
+fn text(value: Option<&serde_json::Value>) -> Option<&str> {
+    value.and_then(serde_json::Value::as_str)
+}
+
+/// Formats the display message for an [`Error::Redirected`] variant.
+fn display_redirected(status: u16, location: Option<&str>) -> String {
+    match location {
+        Some(location) => format!(
+            "Radarr redirected the request (HTTP {status}) to {location}; \
+             set base_url to the final URL"
+        ),
+        None => redirected_without_location(status),
+    }
+}
+
+fn redirected_without_location(status: u16) -> String {
+    format!("Radarr redirected the request (HTTP {status}); set base_url to the final URL")
+}
+
+/// Which limit an [`Error::Timeout`] hit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TimeoutKind {
+    /// Opening the connection took longer than 10 seconds.
+    Connect,
+    /// An ordinary request ran past
+    /// [`HttpConfig::timeout`](crate::config::HttpConfig::timeout).
+    Request,
+    /// A download, upload or log-file read ran past
+    /// [`HttpConfig::transfer_timeout`](crate::config::HttpConfig::transfer_timeout).
+    Transfer,
+}
+
+impl fmt::Display for TimeoutKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Connect => "timed out connecting to Radarr",
+            Self::Request => "timed out waiting for Radarr to answer",
+            Self::Transfer => "timed out transferring data to or from Radarr",
+        })
+    }
+}
+
+/// An invalid or conflicting configuration setting.
+///
+/// No message quotes a configured value: a base URL or a TOML line can carry
+/// the API key.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum ConfigError {
+    /// The base URL cannot be used to reach Radarr.
+    #[error("invalid base URL: {reason}")]
+    InvalidBaseUrl {
+        /// Why the URL was rejected.
+        reason: &'static str,
+    },
+
+    /// The API key holds characters an HTTP header cannot carry.
+    #[error("the API key contains characters that cannot be sent in an HTTP header")]
+    ApiKeyNotHeaderSafe,
+
+    /// `config.toml` sets both `api_key` and `api_key_file`.
+    #[error("set either api_key or api_key_file, not both")]
+    ConflictingApiKeySources,
+
+    /// The API key layer that wins is set but blank.
+    #[error("{layer} is empty")]
+    BlankApiKey {
+        /// The layer that supplied the blank key.
+        layer: &'static str,
+    },
+
+    /// `config.toml` is not valid TOML for the expected shape.
+    #[error("invalid TOML at line {line}, column {column}: {message}")]
+    InvalidToml {
+        /// One-based line of the error, or zero when unknown.
+        line: usize,
+        /// One-based column of the error, or zero when unknown.
+        column: usize,
+        /// The configuration diagnostic, without the source excerpt or quoted values.
+        message: String,
+    },
+
+    /// A `RADARR_*` variable is set to a value that cannot be used.
+    #[error("invalid {name}: {reason}")]
+    InvalidEnv {
+        /// The variable.
+        name: &'static str,
+        /// What the value must look like, or why it was rejected.
+        reason: &'static str,
+    },
+
+    /// A table that a binary reads from `config.toml`, such as `[mcp]`, does
+    /// not fit that binary's settings.
+    #[error("invalid [{table}] table in the config file: {message}")]
+    InvalidExtension {
+        /// The table's name.
+        table: &'static str,
+        /// The parser's message, without quoted values.
+        message: String,
+    },
+
+    /// A secret file named by a variable or key cannot be read.
+    #[error("cannot read {name} {}", path.display())]
+    SecretFile {
+        /// The variable or key naming the file.
+        name: &'static str,
+        /// The file that could not be read.
+        path: PathBuf,
+        /// The read failure.
+        source: std::io::Error,
+    },
+}
+
+/// Why a JSON body could not be decoded, without any value from the body.
+///
+/// Keeps serde's error category, the line and column, and what was expected;
+/// a quoted string, number, field or variant name from the body is dropped,
+/// and a custom decoder message is replaced with a fixed one.
+///
+/// ```
+/// use radarr_core::error::DeserializationError;
+///
+/// let source = serde_json::from_str::<u32>(r#""hunter2""#).unwrap_err();
+/// let error = DeserializationError::from(source);
+/// assert_eq!(
+///     error.to_string(),
+///     "invalid type: string, expected u32 at line 1 column 9"
+/// );
+/// assert!(!format!("{error:?}").contains("hunter2"));
+/// ```
+#[derive(Debug, Clone)]
+pub struct DeserializationError {
+    category: Category,
+    message: String,
+    line: usize,
+    column: usize,
+}
+
+impl DeserializationError {
+    /// Returns serde's classification of the failure.
+    pub fn category(&self) -> Category {
+        self.category
+    }
+
+    /// Returns the one-based line where decoding failed, or zero when unknown.
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    /// Returns the column where decoding failed, or zero when unknown.
+    pub fn column(&self) -> usize {
+        self.column
+    }
+
+    /// The kept message, without the position.
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// The same error with its kept message replaced by `message`.
+    pub(crate) fn with_message(&self, message: String) -> Self {
+        Self {
+            message,
+            ..self.clone()
+        }
+    }
+}
+
+impl From<serde_json::Error> for DeserializationError {
+    fn from(error: serde_json::Error) -> Self {
+        let full = error.to_string();
+        let position = format!(" at line {} column {}", error.line(), error.column());
+        let message = full.strip_suffix(&position).unwrap_or(&full);
+        let message = match error.classify() {
+            Category::Io | Category::Syntax | Category::Eof => message.to_owned(),
+            Category::Data => {
+                redact_data_message(message).unwrap_or_else(|| UNMATCHED_DATA_MESSAGE.to_owned())
+            }
+        };
+        Self {
+            category: error.classify(),
+            message,
+            line: error.line(),
+            column: error.column(),
+        }
+    }
+}
+
+impl fmt::Display for DeserializationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)?;
+        if self.line > 0 {
+            write!(f, " at line {} column {}", self.line, self.column)?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for DeserializationError {}
+
+/// Rewrites serde's standard data-error texts without the values they quote,
+/// returning `None` for any other text.
+pub(crate) fn redact_data_message(message: &str) -> Option<String> {
+    for prefix in ["invalid type: ", "invalid value: "] {
+        if let Some(rest) = message.strip_prefix(prefix) {
+            let (unexpected, expected) = rest.rsplit_once(", expected ")?;
+            let kind = unexpected
+                .split(['"', '`'])
+                .next()
+                .unwrap_or_default()
+                .trim();
+            return Some(format!("{prefix}{kind}, expected {expected}"));
+        }
+    }
+    for (prefix, empty) in [
+        ("unknown variant ", ", there are no variants"),
+        ("unknown field ", ", there are no fields"),
+    ] {
+        if message.starts_with(prefix) {
+            // With no candidates, any `, expected ` in the message is part of
+            // the name taken from the body.
+            if message.ends_with(empty) {
+                return Some(format!("{prefix}{REDACTION_MASK}{empty}"));
+            }
+            let (_, expected) = message.rsplit_once(", expected ")?;
+            return Some(format!("{prefix}{REDACTION_MASK}, expected {expected}"));
+        }
+    }
+    ["missing field ", "duplicate field ", "invalid length "]
+        .iter()
+        .any(|prefix| message.starts_with(prefix))
+        .then(|| message.to_owned())
+}
+
+/// Errors returned by `radarr-core`.
+///
+/// A variant's `Display` either includes its inner error or exposes it as
+/// [`source()`](std::error::Error::source), never both, so a chain printer
+/// such as anyhow's `{:#}` prints each cause once.
+///
+/// [`Error::public_message`] is the text to show a CLI user or an MCP client,
+/// and [`Error::outcome_unknown`] says whether a failed mutating request may
+/// still have been applied.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum Error {
+    /// Underlying HTTP transport failure (connect, TLS, a dropped connection).
+    ///
+    /// The request URL is removed. Built from a `reqwest::Error`, which routes
+    /// timeouts to [`Error::Timeout`].
+    #[error("HTTP transport error")]
+    Http(#[source] reqwest::Error),
+
+    /// A configured timeout elapsed.
+    #[error("{kind}")]
+    Timeout {
+        /// The limit that was hit.
+        kind: TimeoutKind,
+    },
+
+    /// Radarr answered with a 3xx redirect, which is never followed.
+    ///
+    /// Not following it keeps the API key from being sent to another origin.
+    /// The base URL usually points at a reverse proxy path or scheme that
+    /// Radarr does not serve directly.
+    #[error("{}", display_redirected(*status, location.as_deref()))]
+    Redirected {
+        /// HTTP redirect status code.
+        status: u16,
+        /// Redirect target from the `Location` header, resolved against the
+        /// request URL, with its userinfo, query string and fragment removed.
+        location: Option<String>,
+    },
+
+    /// Radarr rejected the API key with HTTP 401.
+    #[error(
+        "authentication failed; check RADARR_API_KEY, RADARR_API_KEY_FILE, \
+         --api-key, or api_key in config.toml"
+    )]
+    Authentication,
+
+    /// Radarr refused the request with HTTP 403.
+    #[error("Radarr refused access to this resource (HTTP 403)")]
+    Forbidden,
+
+    /// A typed by-id request found no resource.
+    #[error("{kind} {id} not found.")]
+    NotFound {
+        /// Sentence-case resource noun.
+        kind: &'static str,
+        /// Requested resource id.
+        id: String,
+    },
+
+    /// The API returned a non-success status not covered by another variant.
+    #[error("{0}")]
+    Api(ApiError),
+
+    /// The API returned HTTP 429.
+    ///
+    /// Honor `retry_after` before retrying.
+    #[error("rate limited; retry after {}s", retry_after.as_secs())]
+    RateLimited {
+        /// Duration to wait before retrying.
+        retry_after: Duration,
+    },
+
+    /// A caller-provided argument was rejected before the request it guards was sent.
+    ///
+    /// Some methods read the current resource first, so a request may already
+    /// have been made when this is returned.
+    #[error("invalid input for {field}: {message}")]
+    InvalidInput {
+        /// The rejected argument or field.
+        field: &'static str,
+        /// What is wrong with it.
+        message: String,
+    },
+
+    /// A response body, or a local JSON conversion of a resource, did not
+    /// have the expected shape.
+    #[error("could not decode the response from {endpoint}")]
+    Deserialization {
+        /// The route of the typed method (`"/api/v3/tag"`), or
+        /// `"raw request"` for [`RadarrClient::request`](crate::RadarrClient::request).
+        endpoint: &'static str,
+        /// What failed and where, without values from the body.
+        #[source]
+        source: DeserializationError,
+    },
+
+    /// Configuration is invalid.
+    #[error(transparent)]
+    Config(#[from] ConfigError),
+
+    /// Local I/O failure (e.g. reading the configuration file).
+    #[error("I/O error")]
+    Io(#[from] std::io::Error),
+
+    /// No API key was provided by any source.
+    #[error(
+        "no API key configured; set RADARR_API_KEY, RADARR_API_KEY_FILE, \
+         --api-key, or api_key in config.toml"
+    )]
+    MissingApiKey,
+
+    /// A bulk delete sent in several requests failed after some of them succeeded.
+    #[error("bulk delete failed after deleting ids {deleted_ids:?}")]
+    PartialBulkDelete {
+        /// Ids whose delete requests already succeeded, in send order.
+        deleted_ids: Vec<i32>,
+        /// The error from the request that failed.
+        #[source]
+        source: Box<Error>,
+    },
+
+    /// A masked-secret guard refused to write `********` back over a stored
+    /// secret.
+    ///
+    /// Radarr returns provider and host-config secrets masked, so writing a
+    /// resource back unchanged would replace the secret with the mask.
+    #[error("{message}")]
+    Refused {
+        /// Explanation naming keys and locations, never secret values.
+        message: String,
+        /// Keys or locations in the order named by the message.
+        keys: Vec<String>,
+    },
+}
+
+const _: () = {
+    const fn assert<T: Send + Sync + 'static>() {}
+    assert::<Error>();
+};
+
+impl From<reqwest::Error> for Error {
+    fn from(error: reqwest::Error) -> Self {
+        let error = error.without_url();
+        if !error.is_timeout() {
+            return Self::Http(error);
+        }
+        let kind = if error.is_connect() {
+            TimeoutKind::Connect
+        } else if error.is_body() || error.is_decode() {
+            TimeoutKind::Transfer
+        } else {
+            TimeoutKind::Request
+        };
+        Self::Timeout { kind }
+    }
+}
+
+impl Error {
+    /// Returns true for [`Error::NotFound`] and for [`Error::Api`] carrying HTTP 404.
+    ///
+    /// Every other variant, [`Error::PartialBulkDelete`] included, returns
+    /// false.
+    pub fn is_not_found(&self) -> bool {
+        matches!(self, Error::NotFound { .. })
+            || matches!(self, Error::Api(api) if api.status() == 404)
+    }
+
+    /// Returns true when a failed request may still have reached Radarr.
+    ///
+    /// That is a request or transfer timeout, or a transport failure after
+    /// the connection was made: no usable answer came back. Read a resource
+    /// back before retrying a mutating request that failed this way.
+    pub fn outcome_unknown(&self) -> bool {
+        match self {
+            Self::Timeout { kind } => matches!(kind, TimeoutKind::Request | TimeoutKind::Transfer),
+            Self::Http(error) => !error.is_connect() && !error.is_builder(),
+            Self::Redirected { .. }
+            | Self::Authentication
+            | Self::Forbidden
+            | Self::NotFound { .. }
+            | Self::Api(_)
+            | Self::RateLimited { .. }
+            | Self::InvalidInput { .. }
+            | Self::Deserialization { .. }
+            | Self::Config(_)
+            | Self::Io(_)
+            | Self::MissingApiKey
+            | Self::PartialBulkDelete { .. }
+            | Self::Refused { .. } => false,
+        }
+    }
+
+    /// Returns text safe to show a CLI user or an MCP client.
+    ///
+    /// It never holds a URL, a response body beyond the masked [`ApiError`]
+    /// message, or serde text, and it leaves out the error's
+    /// [`source()`](std::error::Error::source). A transport failure keeps its
+    /// cause kind, such as "connection refused", "timed out", "TLS handshake
+    /// failed" or "DNS lookup failed".
+    pub fn public_message(&self) -> Cow<'_, str> {
+        match self {
+            Self::Http(error) => match transport_cause(error) {
+                Some(cause) => Cow::Owned(format!("HTTP transport error: {cause}")),
+                None => Cow::Borrowed("HTTP transport error"),
+            },
+            Self::Redirected { status, .. } => Cow::Owned(redirected_without_location(*status)),
+            Self::Io(error) => Cow::Owned(format!("I/O error ({})", error.kind())),
+            Self::Timeout { .. }
+            | Self::Authentication
+            | Self::Forbidden
+            | Self::NotFound { .. }
+            | Self::Api(_)
+            | Self::RateLimited { .. }
+            | Self::InvalidInput { .. }
+            | Self::Deserialization { .. }
+            | Self::Config(_)
+            | Self::MissingApiKey
+            | Self::PartialBulkDelete { .. }
+            | Self::Refused { .. } => Cow::Owned(self.to_string()),
+        }
+    }
+}
+
+/// The kind of transport failure behind `error`, read from its cause chain.
+fn transport_cause(error: &reqwest::Error) -> Option<&'static str> {
+    if error.is_timeout() {
+        return Some("timed out");
+    }
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(current) = cause {
+        if let Some(io) = current.downcast_ref::<std::io::Error>() {
+            if io.kind() == std::io::ErrorKind::ConnectionRefused {
+                return Some("connection refused");
+            }
+            if io.kind() == std::io::ErrorKind::TimedOut {
+                return Some("timed out");
+            }
+        }
+        let text = current.to_string().to_ascii_lowercase();
+        if text.contains("dns error") || text.contains("failed to lookup address") {
+            return Some("DNS lookup failed");
+        }
+        if text.contains("certificate") || text.contains("tls") || text.contains("handshake") {
+            return Some("TLS handshake failed");
+        }
+        if text.contains("connection refused") {
+            return Some("connection refused");
+        }
+        cause = current.source();
+    }
+    None
+}
+
+/// The [`Result`](std::result::Result) of every fallible operation, with the
+/// crate's [`Error`](enum@Error).
+pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use reqwest::StatusCode;
+
+    use super::{ConfigError, DeserializationError, Error, TimeoutKind};
+    use crate::client::error_body::ErrorBodyRedactor;
+    use secrecy::SecretString;
+
+    const KEY: &str = "error-test-key-51c3";
+
+    /// The [`Error::Api`] the transport builds for `status` and `body`.
+    fn api_error(status: u16, body: &str) -> Error {
+        let status = StatusCode::from_u16(status).expect("a valid status code");
+        ErrorBodyRedactor::new(SecretString::from(KEY)).api_error(status, body.as_bytes())
+    }
+
+    #[test]
+    fn api_error_extracts_json_message() {
+        let err = api_error(404, r#"{"message":"not found"}"#);
+        assert_eq!(err.to_string(), "API error (404): not found");
+    }
+
+    #[test]
+    fn api_error_falls_back_to_raw_body() {
+        let err = api_error(500, "boom");
+        assert_eq!(err.to_string(), "API error (500): boom");
+    }
+
+    #[test]
+    fn api_error_falls_back_to_the_masked_body() {
+        let err = api_error(500, &format!("boom key={KEY} at http://u:p@h/?token=t1"));
+        assert_eq!(
+            err.to_string(),
+            "API error (500): boom key=******** at http://********@h/?token=********"
+        );
+    }
+
+    #[test]
+    fn api_error_masks_a_secret_beside_the_message_it_shows() {
+        let err = api_error(400, r#"{"message":"bad","password":"hunter2"}"#);
+        assert_eq!(err.to_string(), "API error (400): bad");
+        let Error::Api(api) = &err else {
+            panic!("expected Error::Api, got {err:?}");
+        };
+        assert_eq!(api.message(), r#"{"message":"bad","password":"********"}"#);
+    }
+
+    #[test]
+    fn api_error_uses_title_for_404() {
+        let err = api_error(404, r#"{"title":"Not Found","status":404}"#);
+        assert_eq!(err.to_string(), "API error (404): Not Found");
+    }
+
+    #[test]
+    fn api_error_message_wins_over_title_for_404() {
+        let err = api_error(404, r#"{"message":"gone","title":"Not Found"}"#);
+        assert_eq!(err.to_string(), "API error (404): gone");
+    }
+
+    #[test]
+    fn api_error_400_preserves_validation_body() {
+        let body = r#"{"title":"One or more validation errors occurred.","errors":{"name":["x"]}}"#;
+        let err = api_error(400, body);
+        assert_eq!(err.to_string(), format!("API error (400): {body}"));
+    }
+
+    #[test]
+    fn api_error_empty_body_has_no_trailing_colon() {
+        let err = api_error(500, "   ");
+        assert_eq!(err.to_string(), "API error (500)");
+    }
+
+    /// Asserts `err` keeps its cause as `source` and leaves it out of its own
+    /// `Display`, so a `{err:#}` chain prints the cause once.
+    fn assert_cause_only_in_source(err: &Error) {
+        let source = std::error::Error::source(err).expect("the cause is kept as source");
+        let display = err.to_string();
+        let cause = source.to_string();
+        assert!(
+            !display.contains(&cause),
+            "Display {display:?} repeats its source {cause:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn http_error_leaves_its_cause_to_source() {
+        let err = Error::from(connection_refused().await);
+        assert_eq!(err.to_string(), "HTTP transport error");
+        assert_cause_only_in_source(&err);
+    }
+
+    #[test]
+    fn deserialization_error_leaves_its_cause_to_source() {
+        let cause = serde_json::from_slice::<serde_json::Value>(b"{\"id\": }")
+            .expect_err("the body is not JSON");
+        let err = Error::Deserialization {
+            endpoint: "/api/v3/tag",
+            source: cause.into(),
+        };
+        assert_eq!(
+            err.to_string(),
+            "could not decode the response from /api/v3/tag"
+        );
+        assert_cause_only_in_source(&err);
+    }
+
+    #[test]
+    fn secret_file_config_error_leaves_the_os_error_to_source() {
+        let err = Error::Config(ConfigError::SecretFile {
+            name: "RADARR_API_KEY_FILE",
+            path: "/run/secrets/radarr".into(),
+            source: std::io::Error::other("disk on fire"),
+        });
+        assert_eq!(
+            err.to_string(),
+            "cannot read RADARR_API_KEY_FILE /run/secrets/radarr"
+        );
+        assert_cause_only_in_source(&err);
+    }
+
+    #[test]
+    fn deserialization_error_keeps_the_expected_type_but_not_the_value() {
+        let cause = serde_json::from_str::<u32>(r#""secret-value""#).expect_err("not a u32");
+        let err = DeserializationError::from(cause);
+        assert_eq!(
+            err.to_string(),
+            "invalid type: string, expected u32 at line 1 column 14"
+        );
+        assert_eq!(err.category(), serde_json::error::Category::Data);
+        assert_eq!((err.line(), err.column()), (1, 14));
+    }
+
+    #[test]
+    fn deserialization_error_masks_an_unknown_variant_name() {
+        #[derive(Debug, serde::Deserialize)]
+        enum Kind {
+            Alpha,
+        }
+        let cause = serde_json::from_str::<Kind>(r#""secret-value""#).expect_err("no such variant");
+        assert_eq!(
+            DeserializationError::from(cause).to_string(),
+            "unknown variant ********, expected `Alpha` at line 1 column 14"
+        );
+    }
+
+    #[test]
+    fn deserialization_error_replaces_a_custom_message() {
+        let cause = <serde_json::Error as serde::de::Error>::custom("secret-value");
+        assert_eq!(
+            DeserializationError::from(cause).to_string(),
+            "response contained data that does not match the expected type"
+        );
+    }
+
+    /// A transport error from a request to a port nothing listens on.
+    async fn connection_refused() -> reqwest::Error {
+        // Bind then drop a listener so the port is free and nothing accepts on it.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|listener| listener.local_addr())
+            .expect("bind a local port")
+            .port();
+        reqwest::Client::new()
+            .get(format!(
+                "http://127.0.0.1:{port}/api/v3/system/status?apikey=k"
+            ))
+            .send()
+            .await
+            .expect_err("nothing listens on the closed port")
+    }
+
+    #[tokio::test]
+    async fn public_message_names_a_refused_connection_without_the_url() {
+        let err = Error::from(connection_refused().await);
+        let message = err.public_message();
+        assert!(message.contains("connection refused"), "{message}");
+        assert!(!message.contains("http://"), "{message}");
+        assert!(!format!("{err:?}").contains("http://"), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn a_refused_connection_has_a_known_outcome() {
+        assert!(!Error::from(connection_refused().await).outcome_unknown());
+    }
+
+    #[test]
+    fn outcome_is_unknown_only_after_the_request_may_have_reached_radarr() {
+        let timeout = |kind| Error::Timeout { kind };
+        assert!(timeout(TimeoutKind::Request).outcome_unknown());
+        assert!(timeout(TimeoutKind::Transfer).outcome_unknown());
+        assert!(!timeout(TimeoutKind::Connect).outcome_unknown());
+        assert!(!Error::Authentication.outcome_unknown());
+        assert!(!api_error(500, "boom").outcome_unknown());
+    }
+
+    #[test]
+    fn public_message_drops_the_redirect_location_and_serde_text() {
+        let redirected = Error::Redirected {
+            status: 301,
+            location: Some("https://proxy.example/radarr/".into()),
+        };
+        assert_eq!(
+            redirected.public_message(),
+            "Radarr redirected the request (HTTP 301); set base_url to the final URL"
+        );
+        let cause = serde_json::from_str::<u32>(r#""secret-value""#).expect_err("not a u32");
+        let decode = Error::Deserialization {
+            endpoint: "/api/v3/tag",
+            source: cause.into(),
+        };
+        assert_eq!(
+            decode.public_message(),
+            "could not decode the response from /api/v3/tag"
+        );
+    }
+
+    #[test]
+    fn public_message_uses_the_masked_api_message() {
+        let err = api_error(500, &format!(r#"{{"message":"bad key {KEY}"}}"#));
+        assert_eq!(err.public_message(), "API error (500): bad key ********");
+    }
+
+    #[test]
+    fn public_message_names_the_timeout() {
+        let err = Error::Timeout {
+            kind: TimeoutKind::Request,
+        };
+        assert_eq!(
+            err.public_message(),
+            "timed out waiting for Radarr to answer"
+        );
+    }
+
+    #[test]
+    fn io_error_leaves_its_cause_to_source() {
+        let cause = std::fs::read_to_string("/nonexistent/radarr-core-error-test")
+            .expect_err("the file does not exist");
+        let err = Error::from(cause);
+        assert_eq!(err.to_string(), "I/O error");
+        assert_cause_only_in_source(&err);
+    }
+
+    #[test]
+    fn partial_bulk_delete_names_the_deleted_ids_and_leaves_the_cause_to_source() {
+        let err = Error::PartialBulkDelete {
+            deleted_ids: vec![1, 2],
+            source: Box::new(api_error(500, "boom")),
+        };
+        assert_eq!(
+            err.to_string(),
+            "bulk delete failed after deleting ids [1, 2]"
+        );
+        let source = std::error::Error::source(&err).map(ToString::to_string);
+        assert_eq!(source.as_deref(), Some("API error (500): boom"));
+        assert_cause_only_in_source(&err);
+    }
+
+    #[test]
+    fn partial_bulk_delete_is_not_a_not_found_even_when_the_cause_is() {
+        let err = Error::PartialBulkDelete {
+            deleted_ids: vec![1],
+            source: Box::new(api_error(404, "")),
+        };
+        assert!(!err.is_not_found());
+    }
+
+    #[test]
+    fn is_not_found_only_for_404() {
+        assert!(api_error(404, "").is_not_found());
+        assert!(!api_error(500, "").is_not_found());
+    }
+}

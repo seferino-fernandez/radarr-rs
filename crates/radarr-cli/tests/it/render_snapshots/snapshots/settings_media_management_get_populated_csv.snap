@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+autoRenameFolders,chmodFolder,chownGroup,copyUsingHardlinks,createEmptyMovieFolders,deleteEmptyFolders,downloadPropersAndRepacks,extraFileExtensions,fileDate,id,importExtraFiles,minimumFreeSpaceWhenImporting,recycleBin,recycleBinCleanupDays,rescanAfterRefresh,setPermissionsLinux,skipFreeSpaceCheckWhenImporting,useScriptImport
+false,755,media,true,false,true,preferAndUpgrade,"srt,nfo",none,1,true,100,/recycle,7,always,false,false,false
+␄

@@ -1,0 +1,270 @@
+//! The tool table: every tool, its schemas and its handler come from the
+//! operation catalogue's MCP faces, built once per handler.
+
+use std::any::TypeId;
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use radarr_catalog::mcp::{McpOperation, NoArgs};
+use radarr_catalog::{Visitor, visit};
+use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input};
+use rmcp::handler::server::wrapper::Parameters;
+use rmcp::model::{CallToolResult, JsonObject, Tool, ToolAnnotations};
+use schemars::JsonSchema;
+use serde_json::Value;
+
+use super::arguments::decode;
+use super::error::ToolError;
+use super::handler::AppTools;
+use super::json::Json;
+use super::schema::{close_object_map, output_schema};
+
+/// A tool call whose arguments are decoded, ready to run.
+pub(super) type ToolFuture<'a> = Pin<Box<dyn Future<Output = CallToolResult> + Send + 'a>>;
+
+/// Decodes a call's arguments into the call that runs it, or the
+/// `invalid_arguments` message of arguments that do not decode.
+pub(super) type Prepare = for<'a> fn(&'a AppTools, &JsonObject) -> Result<ToolFuture<'a>, String>;
+
+/// One tool: its advertised definition and the facts every call checks.
+pub(crate) struct Entry {
+    /// The tool as advertised, its input schema closed.
+    pub(crate) tool: Tool,
+    /// The argument names its input schema declares, in schema order.
+    pub(crate) declared_keys: Box<[Box<str>]>,
+    /// Whether a call asks the client to confirm first: its policy is
+    /// destructive.
+    pub(crate) needs_confirm: bool,
+    /// Whether its policy only reads.
+    pub(crate) read_only: bool,
+    /// Decodes its arguments and builds the call.
+    pub(crate) prepare: Prepare,
+    /// The tool that lists what this tool reads or changes by id, named in a
+    /// not-found error.
+    pub(crate) list_tool: Option<&'static str>,
+}
+
+/// The entry table and the advertised tool lists.
+pub(crate) struct Catalog {
+    pub(crate) entries: HashMap<&'static str, Entry>,
+    /// Every tool, sorted by name, as `tools/list` advertises it.
+    pub(crate) all_tools: Arc<[Tool]>,
+    /// The read-only tools, sorted by name.
+    pub(crate) read_only_tools: Arc<[Tool]>,
+}
+
+impl Catalog {
+    /// Builds one entry per catalogue operation with an MCP face, closing
+    /// each input schema once.
+    pub(crate) fn new() -> Self {
+        let tools = tools();
+        let names: Vec<&'static str> = tools.iter().map(|(name, _entry)| *name).collect();
+        let entries: HashMap<&'static str, Entry> = tools
+            .into_iter()
+            .map(|(name, mut entry)| {
+                entry.list_tool = list_tool(name, &names);
+                (name, entry)
+            })
+            .collect();
+        let mut all_tools: Vec<Tool> = entries.values().map(|entry| entry.tool.clone()).collect();
+        all_tools.sort_by(|left, right| left.name.cmp(&right.name));
+        let read_only_tools = all_tools
+            .iter()
+            .filter(|tool| {
+                entries
+                    .get(tool.name.as_ref())
+                    .is_some_and(|entry| entry.read_only)
+            })
+            .cloned()
+            .collect();
+        Self {
+            entries,
+            all_tools: all_tools.into(),
+            read_only_tools,
+        }
+    }
+}
+
+/// Every catalogue operation the MCP server exposes, in catalogue order.
+fn tools() -> Vec<(&'static str, Entry)> {
+    struct Entries(Vec<(&'static str, Entry)>);
+    impl Visitor for Entries {
+        fn mcp<O: McpOperation>(&mut self) {
+            if let Some(entry) = entry::<O>() {
+                self.0.push(entry);
+            }
+        }
+    }
+    let mut entries = Entries(Vec::new());
+    visit(&mut entries);
+    entries.0
+}
+
+/// The entry of operation `O`, when it has an MCP face.
+///
+/// The title is set both at the top level and in the annotations, because
+/// clients read either one.
+fn entry<O: McpOperation>() -> Option<(&'static str, Entry)> {
+    let face = O::SPEC.mcp?;
+    let policy = O::SPEC.policy;
+    let mut input = input_schema::<O::Args>();
+    close_object_map(Arc::make_mut(&mut input));
+    let declared_keys = input
+        .get("properties")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|properties| properties.keys().map(|key| key.as_str().into()))
+        .collect();
+    let tool = Tool::new_with_raw(face.tool, Some(face.description.get()), input)
+        .with_title(face.title)
+        .with_raw_output_schema(output_schema::<O::Result>())
+        .with_annotations(ToolAnnotations::from_raw(
+            Some(face.title.to_owned()),
+            Some(policy.read_only),
+            policy.destructive,
+            Some(policy.idempotent),
+            Some(policy.open_world),
+        ));
+    Some((
+        face.tool,
+        Entry {
+            tool,
+            declared_keys,
+            needs_confirm: policy.needs_confirmation(),
+            read_only: policy.read_only,
+            prepare: prepare::<O>,
+            list_tool: None,
+        },
+    ))
+}
+
+/// The input schema of a tool with arguments `A`; a tool without input
+/// advertises the empty object schema.
+#[expect(
+    clippy::expect_used,
+    reason = "every catalogue argument type has an object root, checked by the catalogue's schema test"
+)]
+fn input_schema<A: JsonSchema + 'static>() -> Arc<JsonObject> {
+    if TypeId::of::<A>() == TypeId::of::<NoArgs>() {
+        schema_for_empty_input()
+    } else {
+        schema_for_input::<Parameters<A>>().expect("tool input schema has an object root")
+    }
+}
+
+/// Decodes the arguments of operation `O` and builds the call that runs it.
+fn prepare<'a, O: McpOperation>(
+    tools: &'a AppTools,
+    arguments: &JsonObject,
+) -> Result<ToolFuture<'a>, String> {
+    let args = decode::<O::Args>(arguments)?;
+    Ok(Box::pin(async move {
+        match O::handle_tool(&tools.client, args).await {
+            Ok(result) => Json(result).into_result(),
+            Err(failure) => ToolError::from_failure(&failure, tools.client.secrets()).into_result(),
+        }
+    }))
+}
+
+/// The list tool for the noun of tool `name` (`radarr_<verb>_<noun>`), when
+/// one is registered: `radarr_get_movie_file` lists with
+/// `radarr_list_movie_files`, `radarr_delete_delay_profile` with
+/// `radarr_list_delay_profiles`.
+fn list_tool(name: &str, names: &[&'static str]) -> Option<&'static str> {
+    let (_verb, noun) = name.strip_prefix("radarr_")?.split_once('_')?;
+    let candidates = [
+        format!("radarr_list_{noun}s"),
+        noun.strip_suffix('y')
+            .map_or_else(String::new, |stem| format!("radarr_list_{stem}ies")),
+        format!("radarr_list_{noun}"),
+    ];
+    candidates
+        .iter()
+        .find_map(|candidate| names.iter().find(|known| **known == candidate.as_str()))
+        .copied()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Catalog, list_tool};
+
+    #[test]
+    fn exactly_the_destructive_tools_need_confirmation() {
+        let catalog = Catalog::new();
+        for (name, entry) in &catalog.entries {
+            let hints = entry.tool.annotations.as_ref().unwrap();
+            assert_eq!(
+                entry.needs_confirm,
+                hints.destructive_hint == Some(true),
+                "{name}"
+            );
+            assert_eq!(
+                entry.read_only,
+                hints.read_only_hint == Some(true),
+                "{name}"
+            );
+        }
+        assert!(catalog.entries["radarr_delete_movie"].needs_confirm);
+        assert!(!catalog.entries["radarr_list_tags"].needs_confirm);
+    }
+
+    #[test]
+    fn declared_keys_follow_the_input_schema() {
+        let catalog = Catalog::new();
+        let keys = |name: &str| -> Vec<String> {
+            catalog.entries[name]
+                .declared_keys
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        };
+        assert_eq!(keys("radarr_get_movie"), ["id"]);
+        assert_eq!(keys("radarr_list_tags"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn every_entry_names_the_list_tool_of_its_noun_when_one_exists() {
+        let catalog = Catalog::new();
+        assert_eq!(
+            catalog.entries["radarr_get_movie"].list_tool,
+            Some("radarr_list_movies")
+        );
+        assert_eq!(
+            catalog.entries["radarr_delete_provider"].list_tool,
+            Some("radarr_list_providers")
+        );
+        assert_eq!(catalog.entries["radarr_ping_server"].list_tool, None);
+    }
+
+    #[test]
+    fn a_tool_names_the_list_tool_of_its_noun() {
+        let names = [
+            "radarr_list_movies",
+            "radarr_list_movie_files",
+            "radarr_list_delay_profiles",
+            "radarr_list_history",
+            "radarr_list_quality_definitions",
+            "radarr_list_entries",
+        ];
+        for (tool, list) in [
+            ("radarr_get_movie", Some("radarr_list_movies")),
+            ("radarr_delete_movie_file", Some("radarr_list_movie_files")),
+            (
+                "radarr_update_delay_profile",
+                Some("radarr_list_delay_profiles"),
+            ),
+            (
+                "radarr_get_quality_definition",
+                Some("radarr_list_quality_definitions"),
+            ),
+            ("radarr_retry_history", Some("radarr_list_history")),
+            ("radarr_get_entry", Some("radarr_list_entries")),
+            ("radarr_delete_tag", None),
+            ("radarr_ping", None),
+        ] {
+            assert_eq!(list_tool(tool, &names), list, "{tool}");
+        }
+    }
+}

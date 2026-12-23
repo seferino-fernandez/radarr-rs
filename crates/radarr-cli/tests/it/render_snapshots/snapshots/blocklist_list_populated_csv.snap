@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,movieId,date,sourceTitle,message
+3,7,2024-03-01T12:30:00Z,Dune.Part.Two.2024.CAM,Download failed
+␄

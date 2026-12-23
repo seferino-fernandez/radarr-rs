@@ -1,0 +1,23 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++------------+---------+
+| Field      | Value   |
++======================+
+| ID         | 1       |
+|------------+---------|
+| Name       |         |
+|------------+---------|
+| Enabled    | Yes     |
+|------------+---------|
+| Required   | 1080p   |
+|------------+---------|
+| Ignored    | CAM, TS |
+|------------+---------|
+| Indexer ID |         |
+|------------+---------|
+| Tags       | 2       |
++------------+---------+
+␄

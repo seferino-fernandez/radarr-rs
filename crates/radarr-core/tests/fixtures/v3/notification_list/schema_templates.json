@@ -1,0 +1,10 @@
+[
+  {
+    "implementation": "Discord",
+    "configContract": "DiscordSettings"
+  },
+  {
+    "implementation": "Webhook",
+    "configContract": "WebhookSettings"
+  }
+]

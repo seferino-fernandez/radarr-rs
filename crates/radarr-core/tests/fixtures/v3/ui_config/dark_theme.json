@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "firstDayOfWeek": 1,
+  "calendarWeekColumnHeader": "ddd M/D",
+  "movieRuntimeFormat": "hoursMinutes",
+  "shortDateFormat": "MMM D YYYY",
+  "longDateFormat": "dddd, MMMM D YYYY",
+  "timeFormat": "HH:mm",
+  "showRelativeDates": true,
+  "enableColorImpairedMode": false,
+  "movieInfoLanguage": 1,
+  "uiLanguage": 1,
+  "theme": "dark"
+}

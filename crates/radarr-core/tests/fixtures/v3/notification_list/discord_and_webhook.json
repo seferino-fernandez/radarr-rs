@@ -1,0 +1,12 @@
+[
+  {
+    "id": 1,
+    "name": "Discord",
+    "implementation": "Discord"
+  },
+  {
+    "id": 2,
+    "name": "Webhook",
+    "implementation": "Webhook"
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "guid": "https://nzb.example/details/abc123",
+  "title": "Dune.Part.Two.2024.1080p",
+  "indexerId": 7,
+  "indexer": "NZBgeek",
+  "protocol": "usenet",
+  "quality": {
+    "quality": {
+      "id": 7,
+      "name": "Bluray-1080p",
+      "source": "bluray",
+      "resolution": 1080,
+      "modifier": "none"
+    },
+    "revision": {
+      "version": 1,
+      "real": 0,
+      "isRepack": false
+    }
+  },
+  "size": 8589934592,
+  "age": 2,
+  "seeders": null,
+  "approved": false,
+  "rejected": true,
+  "rejections": [
+    "Quality is below cutoff"
+  ],
+  "customFormatScore": 50
+}

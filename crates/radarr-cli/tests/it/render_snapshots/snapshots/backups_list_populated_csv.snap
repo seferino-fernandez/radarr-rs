@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,name,type,size,time
+1,radarr_backup_v5.0.0_2024.05.01.zip,scheduled,10485760,2024-05-01T12:30:00Z
+␄

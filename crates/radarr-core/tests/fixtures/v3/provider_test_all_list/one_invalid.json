@@ -1,0 +1,12 @@
+[
+  {
+    "id": 8,
+    "isValid": false,
+    "validationFailures": []
+  },
+  {
+    "id": 1,
+    "isValid": true,
+    "validationFailures": []
+  }
+]

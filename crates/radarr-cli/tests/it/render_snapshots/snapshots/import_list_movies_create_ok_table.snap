@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----+------------+------+---------+-----------+----------+--------+
+| ID | Title      | Year | TMDB ID | Monitored | Has File | Status |
++==================================================================+
+| 9  | The Matrix | 1999 | 603     |           |          |        |
++----+------------+------+---------+-----------+----------+--------+
+␄

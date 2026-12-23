@@ -1,0 +1,45 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "customFormatScore": 50,
+    "dateAdded": "2024-05-01T12:30:00Z",
+    "edition": "Theatrical",
+    "id": 11,
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "DTS",
+      "videoCodec": "x265"
+    },
+    "movieId": 7,
+    "path": "/movies/Dune Part Two (2024)/Dune.Part.Two.2024.mkv",
+    "quality": {
+      "quality": {
+        "id": 7,
+        "modifier": "none",
+        "name": "Bluray-1080p",
+        "resolution": 1080,
+        "source": "bluray"
+      },
+      "revision": {
+        "isRepack": false,
+        "real": 0,
+        "version": 1
+      }
+    },
+    "qualityCutoffNotMet": false,
+    "relativePath": "Dune.Part.Two.2024.mkv",
+    "releaseGroup": "GRP",
+    "size": 8589934592
+  }
+]
+␄

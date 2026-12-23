@@ -1,0 +1,23 @@
+{
+  "id": 3,
+  "movieId": 7,
+  "sourceTitle": "Dune.Part.Two.2024.CAM",
+  "date": "2024-03-01T12:30:00Z",
+  "protocol": "torrent",
+  "indexer": "Cinema Tracker",
+  "message": "Download failed",
+  "quality": {
+    "quality": {
+      "id": 7,
+      "name": "Bluray-1080p",
+      "source": "bluray",
+      "resolution": 1080,
+      "modifier": "none"
+    },
+    "revision": {
+      "version": 1,
+      "real": 0,
+      "isRepack": false
+    }
+  }
+}

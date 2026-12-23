@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++------------+--------+----------------------+-----------+-------------+--------+
+| Version    | Branch | Released             | Installed | Installable | Latest |
++===============================================================================+
+| 5.2.6.8376 | master | 2024-05-01T12:30:00Z | No        | Yes         | Yes    |
++------------+--------+----------------------+-----------+-------------+--------+
+␄

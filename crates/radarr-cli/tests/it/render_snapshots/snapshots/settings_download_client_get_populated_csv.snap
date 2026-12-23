@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+autoRedownloadFailed,autoRedownloadFailedFromInteractiveSearch,checkForFinishedDownloadInterval,enableCompletedDownloadHandling,id
+true,false,1,true,1
+␄

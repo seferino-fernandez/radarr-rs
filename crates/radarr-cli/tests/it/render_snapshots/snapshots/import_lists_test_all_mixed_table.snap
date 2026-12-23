@@ -1,0 +1,16 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----+-----------------+-------+
+| ID | Name            | Valid |
++==============================+
+| 5  | Fifth provider  | No    |
+|----+-----------------+-------|
+| 2  | Second provider | Yes   |
++----+-----------------+-------+
+␄
+exit 3
+radarr: 1 of 2 import list tests failed
+␄

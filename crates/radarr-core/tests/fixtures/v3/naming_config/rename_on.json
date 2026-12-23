@@ -1,0 +1,5 @@
+{
+  "id": 1,
+  "renameMovies": true,
+  "standardMovieFormat": "{Movie Title} ({Release Year})"
+}

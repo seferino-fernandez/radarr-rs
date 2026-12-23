@@ -1,0 +1,15 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "operation": "bulk-delete",
+  "exclusionIds": [
+    9,
+    4
+  ],
+  "count": 2,
+  "queued": false
+}
+␄

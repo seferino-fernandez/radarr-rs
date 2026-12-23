@@ -1,0 +1,38 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "appData": "/config",
+  "appName": "Radarr",
+  "authentication": "forms",
+  "branch": "master",
+  "buildTime": "2024-05-01T00:00:00Z",
+  "databaseType": "sqLite",
+  "databaseVersion": "3.45.1",
+  "instanceName": "Radarr",
+  "isAdmin": false,
+  "isDebug": false,
+  "isDocker": true,
+  "isLinux": true,
+  "isNetCore": true,
+  "isOsx": false,
+  "isProduction": true,
+  "isUserInteractive": false,
+  "isWindows": false,
+  "migrationVersion": 238,
+  "mode": "console",
+  "osName": "ubuntu",
+  "osVersion": "22.04",
+  "packageAuthor": "hotio",
+  "packageUpdateMechanism": "docker",
+  "packageVersion": "5.2.6.8376",
+  "runtimeName": ".NET",
+  "runtimeVersion": "8.0.4",
+  "startTime": "2024-05-01T12:00:00Z",
+  "startupPath": "/app/radarr/bin",
+  "urlBase": "",
+  "version": "5.2.6.8376"
+}
+␄

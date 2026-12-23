@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++---------+-------+---------------+---------------+
+| Path    | Label | Free          | Total         |
++=================================================+
+| /movies | Media | 1099511627776 | 2199023255552 |
++---------+-------+---------------+---------------+
+␄

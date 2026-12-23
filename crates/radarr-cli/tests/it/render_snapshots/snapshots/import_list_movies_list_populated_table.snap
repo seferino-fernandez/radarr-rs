@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++-----------------+------+---------+------------+----------+-----------------+
+| Title           | Year | TMDB ID | In Library | Excluded | Import List IDs |
++============================================================================+
+| The Dark Knight | 2008 | 155     | Yes        | No       | 1, 3            |
++-----------------+------+---------+------------+----------+-----------------+
+␄

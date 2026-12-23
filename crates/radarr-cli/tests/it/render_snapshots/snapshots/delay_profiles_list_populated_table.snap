@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----+------------+--------------------+--------------+---------------+------+
+| ID | Order      | Preferred Protocol | Usenet Delay | Torrent Delay | Tags |
++============================================================================+
+| 1  | 2147483647 | usenet             | 15           | 60            | 2    |
++----+------------+--------------------+--------------+---------------+------+
+␄

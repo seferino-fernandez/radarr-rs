@@ -1,0 +1,54 @@
+[
+  {
+    "id": 0,
+    "title": "The Dark Knight",
+    "sortTitle": "dark knight",
+    "status": "released",
+    "year": 2008,
+    "tmdbId": 155,
+    "imdbId": "tt0468569",
+    "runtime": 152,
+    "isExcluded": false,
+    "isExisting": true,
+    "isTrending": false,
+    "isPopular": true,
+    "isRecommendation": true,
+    "lists": [
+      1,
+      3
+    ],
+    "collection": {
+      "id": 0,
+      "title": "The Dark Knight Collection",
+      "tmdbId": 263,
+      "monitored": false,
+      "movies": [
+        {
+          "id": 0,
+          "tmdbId": 272,
+          "title": "Batman Begins",
+          "year": 2005,
+          "collectionTmdbId": 263,
+          "alternativeTitles": [
+            {
+              "id": 0,
+              "sourceType": "tmdb",
+              "title": "Batman 5"
+            }
+          ],
+          "translations": [
+            {
+              "id": 0,
+              "title": "Batman Begins",
+              "language": {
+                "id": 1,
+                "name": "English"
+              }
+            }
+          ],
+          "isRecentMovie": false
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,9 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+␄
+exit 2
+radarr: `auto-tagging schema` cannot write --output csv; it supports json
+␄

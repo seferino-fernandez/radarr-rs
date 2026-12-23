@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+movieId,movieFileId,existingPath,newPath
+7,11,/movies/Dune.mkv,/movies/Dune (2024).mkv
+␄

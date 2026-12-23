@@ -1,0 +1,10 @@
+id: comment-hygiene
+language: Rust
+severity: error
+message: Comments state the present-tense why; put ticket and plan references in the commit message.
+note: Remove issue or PR numbers, stage or phase language, follow-up notes and TODO/FIXME/XXX markers from the comment.
+rule:
+  any:
+    - kind: line_comment
+    - kind: block_comment
+  regex: '(?i)#[0-9]+|\b(stage|phase)[ -]?(one|two|three|[0-9]+)\b|\blater stages?\b|\bfollow-?up\b|\b(TODO|FIXME|XXX)\b'

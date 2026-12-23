@@ -1,0 +1,18 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "id": 2,
+    "name": "Halfleech",
+    "nameLower": "halfleech"
+  },
+  {
+    "id": 1,
+    "name": "Freeleech",
+    "nameLower": "freeleech"
+  }
+]
+␄

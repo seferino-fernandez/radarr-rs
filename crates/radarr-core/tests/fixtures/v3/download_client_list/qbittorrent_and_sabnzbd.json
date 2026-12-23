@@ -1,0 +1,4 @@
+[
+  { "id": 5, "name": "qBit", "implementation": "QBittorrent", "enable": true },
+  { "id": 6, "name": "SABnzbd", "implementation": "Sabnzbd", "enable": false }
+]

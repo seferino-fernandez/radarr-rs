@@ -1,0 +1,10 @@
+[
+  {
+    "implementation": "ZListImport",
+    "configContract": "ZListSettings"
+  },
+  {
+    "implementation": "TMDbListImport",
+    "configContract": "TMDbListSettings"
+  }
+]

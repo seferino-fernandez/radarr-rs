@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+guid,indexerId,title,size,quality,approved
+https://nzb.example/details/abc123,7,Dune.Part.Two.2024.1080p,8589934592,Bluray-1080p,false
+␄

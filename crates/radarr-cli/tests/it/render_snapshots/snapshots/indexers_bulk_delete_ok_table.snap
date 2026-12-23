@@ -1,0 +1,13 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++-------------+------------+-------+--------+
+| Operation   | Indexer ID | Count | Queued |
++===========================================+
+| bulk-delete | 2          | 2     | No     |
+|-------------+------------+-------+--------|
+| bulk-delete | 1          | 2     | No     |
++-------------+------------+-------+--------+
+␄

@@ -1,0 +1,29 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "configContract": "MediaBrowserMetadataSettings",
+  "enable": true,
+  "fields": [
+    {
+      "label": "Movie Metadata",
+      "name": "movieMetadata",
+      "order": 0,
+      "privacy": "normal",
+      "value": true
+    },
+    {
+      "label": "Password",
+      "name": "password",
+      "order": 1,
+      "privacy": "password",
+      "value": "********"
+    }
+  ],
+  "id": 5,
+  "implementation": "MediaBrowserMetadata",
+  "name": "Emby (Legacy)"
+}
+␄

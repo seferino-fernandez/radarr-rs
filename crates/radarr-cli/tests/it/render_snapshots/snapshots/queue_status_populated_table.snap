@@ -1,0 +1,19 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----------+-------+
+| Field    | Value |
++==================+
+| Total    | 7     |
+|----------+-------|
+| Count    | 5     |
+|----------+-------|
+| Unknown  | 2     |
+|----------+-------|
+| Errors   | Yes   |
+|----------+-------|
+| Warnings | No    |
++----------+-------+
+␄

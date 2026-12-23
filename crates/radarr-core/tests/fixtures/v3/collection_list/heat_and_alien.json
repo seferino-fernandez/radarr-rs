@@ -1,0 +1,14 @@
+[
+  {
+    "id": 5,
+    "title": "Heat Collection",
+    "tmdbId": 949,
+    "monitored": true
+  },
+  {
+    "id": 9,
+    "title": "Alien Collection",
+    "tmdbId": 8091,
+    "monitored": false
+  }
+]

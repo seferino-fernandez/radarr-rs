@@ -1,0 +1,12 @@
+[
+  {
+    "implementation": "Newznab",
+    "configContract": "NewznabSettings",
+    "protocol": "usenet"
+  },
+  {
+    "implementation": "Torznab",
+    "configContract": "TorznabSettings",
+    "protocol": "torrent"
+  }
+]

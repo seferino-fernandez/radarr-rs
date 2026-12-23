@@ -1,0 +1,12 @@
+{
+  "id": 7,
+  "title": "Bluray-1080p",
+  "quality": {
+    "id": 7,
+    "name": "Bluray-1080p"
+  },
+  "weight": 7,
+  "minSize": 10.5,
+  "maxSize": null,
+  "preferredSize": 95.0
+}

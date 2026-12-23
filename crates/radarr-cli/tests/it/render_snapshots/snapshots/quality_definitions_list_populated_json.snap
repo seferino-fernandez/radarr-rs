@@ -1,0 +1,19 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "id": 7,
+    "minSize": 10.5,
+    "preferredSize": 95.0,
+    "quality": {
+      "id": 7,
+      "name": "Bluray-1080p"
+    },
+    "title": "Bluray-1080p",
+    "weight": 7
+  }
+]
+␄

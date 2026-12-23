@@ -1,0 +1,48 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "customFormatScore": 0,
+    "customFormats": [],
+    "downloadId": "ABC123",
+    "folderName": "Heat.1995.1080p",
+    "id": 1,
+    "indexerFlags": 0,
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "movie": {
+      "id": 12,
+      "title": "Heat",
+      "tmdbId": 949
+    },
+    "name": "Heat.1995.1080p",
+    "path": "/downloads/Heat.1995.1080p/Heat.1995.1080p.mkv",
+    "quality": {
+      "quality": {
+        "id": 7,
+        "modifier": "none",
+        "name": "Bluray-1080p",
+        "resolution": 1080,
+        "source": "bluray"
+      },
+      "revision": {
+        "isRepack": false,
+        "real": 0,
+        "version": 1
+      }
+    },
+    "qualityWeight": 1501,
+    "rejections": [],
+    "relativePath": "Heat.1995.1080p.mkv",
+    "releaseGroup": "GRP",
+    "size": 8589934592
+  }
+]
+␄

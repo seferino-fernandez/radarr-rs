@@ -1,0 +1,13 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "count": 0,
+  "items": [],
+  "page": 1,
+  "page_size": 20,
+  "total_records": 0
+}
+␄

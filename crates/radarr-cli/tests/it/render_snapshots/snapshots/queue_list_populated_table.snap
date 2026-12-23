@@ -1,0 +1,12 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----+----------+--------------------------+-------------+-----------+-------------+
+| ID | Movie ID | Title                    | Status      | Time Left | Client      |
++==================================================================================+
+| 2  | 7        | Dune.Part.Two.2024.1080p | downloading | 00:12:34  | qBittorrent |
++----+----------+--------------------------+-------------+-----------+-------------+
+Showing 1-1 of 1 · page 1/1
+␄

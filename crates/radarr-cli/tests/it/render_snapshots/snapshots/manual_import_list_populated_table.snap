@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----+---------------------+-------+--------------+------------+
+| ID | Path                | Movie | Quality      | Size       |
++==============================================================+
+| 1  | Heat.1995.1080p.mkv | Heat  | Bluray-1080p | 8589934592 |
++----+---------------------+-------+--------------+------------+
+␄

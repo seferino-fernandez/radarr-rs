@@ -1,0 +1,17 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "operation": "run",
+  "commandIds": [
+    9
+  ],
+  "count": 1,
+  "queued": true
+}
+␄
+exit 4
+radarr: run queued as command 9; follow it with `radarr commands get 9`
+␄

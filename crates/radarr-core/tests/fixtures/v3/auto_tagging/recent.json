@@ -1,0 +1,23 @@
+{
+  "id": 1,
+  "name": "Recent",
+  "removeTagsAutomatically": true,
+  "tags": [
+    2,
+    5
+  ],
+  "specifications": [
+    {
+      "name": "Year",
+      "implementation": "YearSpecification",
+      "negate": false,
+      "required": true,
+      "fields": [
+        {
+          "name": "min",
+          "value": 2020
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": 7,
+  "name": "RefreshMovie",
+  "commandName": "Refresh Movie",
+  "message": "Completed",
+  "body": {
+    "sendUpdatesToClient": true,
+    "updateScheduledTask": true,
+    "completionMessage": "Completed",
+    "requiresDiskAccess": false,
+    "isExclusive": false,
+    "isTypeExclusive": false,
+    "isLongRunning": false,
+    "name": "RefreshMovie",
+    "trigger": "manual",
+    "suppressMessages": false
+  },
+  "priority": "normal",
+  "status": "completed",
+  "result": "successful",
+  "queued": "2026-01-14T04:29:53Z",
+  "started": "2026-01-14T04:29:53Z",
+  "ended": "2026-01-14T04:30:00Z",
+  "duration": "00:00:07.0412345",
+  "trigger": "manual",
+  "stateChangeTime": "2026-01-14T04:29:53Z",
+  "sendUpdatesToClient": true,
+  "updateScheduledTask": true,
+  "lastExecutionTime": "2026-01-14T04:30:00Z"
+}

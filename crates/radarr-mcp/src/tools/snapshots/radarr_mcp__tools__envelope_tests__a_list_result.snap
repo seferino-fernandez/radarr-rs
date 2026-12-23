@@ -1,0 +1,23 @@
+---
+source: crates/radarr-mcp/src/tools/envelope_tests.rs
+expression: result
+---
+{
+  "content": [
+    {
+      "text": "{\"count\":1,\"items\":[{\"id\":7,\"label\":\"test\"}]}",
+      "type": "text"
+    }
+  ],
+  "isError": false,
+  "resultType": "complete",
+  "structuredContent": {
+    "count": 1,
+    "items": [
+      {
+        "id": 7,
+        "label": "test"
+      }
+    ]
+  }
+}

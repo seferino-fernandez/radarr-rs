@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+id,order,preferredProtocol,usenetDelay,torrentDelay,tags
+1,2147483647,usenet,15,60,2
+␄

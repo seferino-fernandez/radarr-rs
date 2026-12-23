@@ -1,0 +1,30 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+[
+  {
+    "id": 5,
+    "isValid": false,
+    "name": "Fifth provider",
+    "validationFailures": [
+      {
+        "errorMessage": "Unable to connect",
+        "isWarning": false,
+        "propertyName": "Host",
+        "severity": "error"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "isValid": true,
+    "name": "Second provider",
+    "validationFailures": []
+  }
+]
+␄
+exit 3
+radarr: 1 of 2 import list tests failed
+␄

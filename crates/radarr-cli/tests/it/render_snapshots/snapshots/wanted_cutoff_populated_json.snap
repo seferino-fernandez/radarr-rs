@@ -1,0 +1,42 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+{
+  "count": 1,
+  "items": [
+    {
+      "added": "2024-03-01T10:20:30Z",
+      "digitalRelease": "2024-04-16T00:00:00Z",
+      "genres": [
+        "Science Fiction",
+        "Adventure"
+      ],
+      "hasFile": false,
+      "id": 7,
+      "imdbId": "tt15239678",
+      "inCinemas": "2024-02-27T00:00:00Z",
+      "minimumAvailability": "released",
+      "monitored": true,
+      "originalTitle": "Dune: Part Two",
+      "overview": "Paul Atreides joins the Fremen on Arrakis.",
+      "path": "/movies/Dune Part Two (2024)",
+      "qualityProfileId": 4,
+      "runtime": 167,
+      "sortTitle": "dune part two",
+      "status": "released",
+      "tags": [
+        2,
+        5
+      ],
+      "title": "Dune: Part Two",
+      "tmdbId": 693134,
+      "year": 2024
+    }
+  ],
+  "page": 1,
+  "page_size": 20,
+  "total_records": 1
+}
+␄

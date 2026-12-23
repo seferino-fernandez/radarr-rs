@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----+--------------+----------+----------------+----------+
+| ID | Title        | Min Size | Preferred Size | Max Size |
++==========================================================+
+| 7  | Bluray-1080p | 10.5     | 95.0           |          |
++----+--------------+----------+----------------+----------+
+␄

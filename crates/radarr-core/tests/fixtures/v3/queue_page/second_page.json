@@ -1,0 +1,19 @@
+{
+  "page": 2,
+  "pageSize": 10,
+  "totalRecords": 2,
+  "records": [
+    {
+      "id": 7,
+      "movieId": 5,
+      "title": "Heat",
+      "status": "downloading"
+    },
+    {
+      "id": 8,
+      "movieId": 5,
+      "title": "Heat.1080p",
+      "status": "paused"
+    }
+  ]
+}

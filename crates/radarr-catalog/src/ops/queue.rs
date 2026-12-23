@@ -1,0 +1,308 @@
+//! The download queue.
+
+use radarr_core::RadarrClient;
+use radarr_core::client::{Paging, QueueQuery, QueueRemoval};
+#[cfg(any(feature = "cli", feature = "mcp"))]
+use radarr_core::models::{DownloadProtocol, MovieId, QueueStatus};
+use radarr_core::models::{QueueItemId, QueueResource, QueueStatusResource};
+
+#[cfg(feature = "cli")]
+use crate::cli::{NoArgs as CliNoArgs, PageArgs};
+use crate::macros::{args, cli, mcp};
+#[cfg(feature = "mcp")]
+use crate::mcp::{Full, NoArgs as McpNoArgs, PageNumber, PageSize, Shown, paging};
+#[cfg(feature = "mcp")]
+use crate::views::QueueItemSummary;
+use crate::{Items, Operation, Policy, Receipt, Spec, views};
+
+const GROUP: &str = "queue";
+
+/// What [`List`] reads: filters and the page.
+#[derive(Clone, Debug, Default)]
+pub struct ListQueue {
+    /// Filters Radarr applies.
+    pub query: QueueQuery,
+    /// The page.
+    pub paging: Paging,
+}
+
+/// What [`Delete`] removes, and how.
+#[derive(Clone, Debug)]
+pub struct RemoveQueueItems {
+    /// The queue items.
+    pub ids: Vec<QueueItemId>,
+    /// What happens to the downloads.
+    pub removal: QueueRemoval,
+}
+
+/// CLI arguments of `queue list`.
+#[cfg(feature = "cli")]
+#[derive(Clone, Debug, clap::Args)]
+pub struct CliListQueueArgs {
+    /// Only downloads of these movies.
+    #[arg(long, value_delimiter = ',')]
+    pub movie_ids: Vec<MovieId>,
+    /// Only downloads in these states.
+    #[arg(long, value_delimiter = ',')]
+    pub status: Vec<QueueStatus>,
+    /// Only usenet or only torrent downloads.
+    #[arg(long)]
+    pub protocol: Option<DownloadProtocol>,
+    /// Include downloads Radarr cannot match to a movie.
+    #[arg(long)]
+    pub include_unknown_movie_items: bool,
+    /// The page.
+    #[command(flatten)]
+    pub page: PageArgs,
+}
+
+/// MCP arguments of `radarr_list_queue`.
+#[cfg(feature = "mcp")]
+#[derive(Clone, Debug, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct McpListQueueArgs {
+    /// Only downloads of these movies.
+    #[serde(default)]
+    pub movie_ids: Vec<MovieId>,
+    /// Only downloads in these states.
+    #[serde(default)]
+    pub status: Vec<QueueStatus>,
+    /// Only usenet or only torrent downloads.
+    pub protocol: Option<DownloadProtocol>,
+    /// Include downloads Radarr cannot match to a movie.
+    #[serde(default)]
+    pub include_unknown_movie_items: bool,
+    /// Page to return.
+    #[serde(default)]
+    pub page: PageNumber,
+    /// Queue items per page.
+    #[serde(default)]
+    pub page_size: PageSize,
+    /// Return whole queue items instead of the compact view.
+    #[serde(default)]
+    pub verbose: bool,
+}
+
+args! {
+    /// Arguments removing queue items.
+    pub struct RemoveQueueItemsArgs {
+        /// Queue item ids.
+        #[cfg_attr(feature = "cli", arg(long, required = true, value_delimiter = ','))]
+        #[cfg_attr(feature = "mcp", schemars(length(min = 1)))]
+        pub ids: Vec<QueueItemId>,
+        /// Delete the downloads from the download client too; `true` when omitted.
+        #[cfg_attr(feature = "cli", arg(long))]
+        pub remove_from_client: Option<bool>,
+        /// Blocklist the releases, so they are not grabbed again.
+        #[cfg_attr(feature = "cli", arg(long))]
+        #[cfg_attr(feature = "mcp", serde(default))]
+        pub blocklist: bool,
+        /// Do not search for replacements.
+        #[cfg_attr(feature = "cli", arg(long))]
+        #[cfg_attr(feature = "mcp", serde(default))]
+        pub skip_redownload: bool,
+        /// Move the downloads to the post-import category; only applies while they stay in the client.
+        #[cfg_attr(feature = "cli", arg(long))]
+        pub change_category: Option<bool>,
+    }
+}
+
+args! {
+    /// Arguments naming queue items.
+    pub struct QueueItemIdsArgs {
+        /// Queue item ids.
+        #[cfg_attr(feature = "cli", arg(long, required = true, value_delimiter = ','))]
+        #[cfg_attr(feature = "mcp", schemars(length(min = 1)))]
+        pub ids: Vec<QueueItemId>,
+    }
+}
+
+/// Lists the download queue.
+#[derive(Debug)]
+pub struct List;
+
+impl Operation for List {
+    type Params = ListQueue;
+    type Output = Items<QueueResource>;
+    const SPEC: Spec = Spec::new(
+        "list_queue",
+        "List queue",
+        "List the download queue",
+        Policy::READ,
+        views::QUEUE_PAGE,
+    )
+    .cli(GROUP, "list")
+    .mcp(
+        "radarr_list_queue",
+        "List the download queue, one page at a time, as compact summaries unless verbose.",
+    );
+
+    async fn call(
+        client: &RadarrClient,
+        params: ListQueue,
+    ) -> radarr_core::Result<Items<QueueResource>> {
+        let page = client.queue().list(params.paging, params.query).await?;
+        Ok(Items::from_page(page))
+    }
+}
+
+cli!(List, CliListQueueArgs, |args| Ok(ListQueue {
+    query: QueueQuery {
+        movie_ids: args.movie_ids.clone(),
+        status: args.status.clone(),
+        protocol: args.protocol.clone(),
+        include_unknown_movie_items: args.include_unknown_movie_items.then_some(true),
+        ..QueueQuery::default()
+    },
+    paging: args.page.paging(),
+}));
+mcp!(
+    List, McpListQueueArgs => Items<Shown<QueueItemSummary, QueueResource>>,
+    |args| Ok((
+        ListQueue {
+            query: QueueQuery {
+                movie_ids: args.movie_ids,
+                status: args.status,
+                protocol: args.protocol,
+                include_unknown_movie_items: args.include_unknown_movie_items.then_some(true),
+                ..QueueQuery::default()
+            },
+            paging: paging(args.page, args.page_size),
+        },
+        args.verbose,
+    )),
+    |output, verbose: bool| output.map(|item| Shown::of(item, verbose)),
+);
+
+/// Shows the queue's counts.
+#[derive(Debug)]
+pub struct Status;
+
+impl Operation for Status {
+    type Params = ();
+    type Output = QueueStatusResource;
+    const SPEC: Spec = Spec::new(
+        "get_queue_status",
+        "Get queue status",
+        "Show how many downloads are queued and whether any have errors or warnings",
+        Policy::READ,
+        views::QUEUE_STATUS,
+    )
+    .cli(GROUP, "status")
+    .mcp(
+        "radarr_get_queue_status",
+        "Get the queue's counts and whether any download has errors or warnings.",
+    );
+
+    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<QueueStatusResource> {
+        client.queue().status().await
+    }
+}
+
+cli!(Status, CliNoArgs, |_args| Ok(()));
+mcp!(
+    Status, McpNoArgs => Full<QueueStatusResource>,
+    |_args| Ok(((), ())),
+    |output, _shape: ()| Full(output),
+);
+
+/// Removes items from the queue.
+#[derive(Debug)]
+pub struct Delete;
+
+impl Operation for Delete {
+    type Params = RemoveQueueItems;
+    type Output = Receipt;
+    const SPEC: Spec = Spec::new(
+        "remove_queue_items",
+        "Remove queue items",
+        "Remove downloads from the queue, optionally blocklisting them",
+        Policy::DELETE,
+        views::RECEIPT,
+    )
+    .cli(GROUP, "delete")
+    .mcp(
+        "radarr_remove_queue_items",
+        "Remove downloads from the queue by id, deleting them from the download client unless remove_from_client is false; blocklist keeps the releases from being grabbed again.",
+    );
+
+    async fn call(client: &RadarrClient, remove: RemoveQueueItems) -> radarr_core::Result<Receipt> {
+        match remove.ids.as_slice() {
+            [] => return Err(no_ids("remove")),
+            [id] => client.queue().delete(*id, remove.removal).await?,
+            _ => {
+                client
+                    .queue()
+                    .bulk_delete(remove.ids.clone(), remove.removal)
+                    .await?;
+            }
+        }
+        Ok(Receipt::ids("delete", "queueItemIds", remove.ids))
+    }
+}
+
+#[cfg(any(feature = "cli", feature = "mcp"))]
+impl From<RemoveQueueItemsArgs> for RemoveQueueItems {
+    fn from(args: RemoveQueueItemsArgs) -> Self {
+        Self {
+            ids: args.ids,
+            removal: QueueRemoval {
+                remove_from_client: args.remove_from_client.unwrap_or(true),
+                blocklist: args.blocklist,
+                skip_redownload: args.skip_redownload,
+                change_category: args.change_category,
+            },
+        }
+    }
+}
+
+cli!(Delete, RemoveQueueItemsArgs, |args| Ok(args.clone().into()));
+mcp!(
+    Delete, RemoveQueueItemsArgs => Receipt,
+    |args| Ok((args.into(), ())),
+    |output, _shape: ()| output,
+);
+
+/// Forces pending queue items to download now.
+#[derive(Debug)]
+pub struct Grab;
+
+impl Operation for Grab {
+    type Params = Vec<QueueItemId>;
+    type Output = Receipt;
+    const SPEC: Spec = Spec::new(
+        "grab_queue_items",
+        "Grab queue items",
+        "Send pending or delayed queue items to the download client now",
+        Policy::EXTERNAL_ACTION,
+        views::RECEIPT,
+    )
+    .cli(GROUP, "grab")
+    .mcp(
+        "radarr_grab_queue_items",
+        "Send pending or delayed queue items to the download client now, by id.",
+    );
+
+    async fn call(client: &RadarrClient, ids: Vec<QueueItemId>) -> radarr_core::Result<Receipt> {
+        match ids.as_slice() {
+            [] => return Err(no_ids("grab")),
+            [id] => client.queue().grab(*id).await?,
+            _ => client.queue().bulk_grab(ids.clone()).await?,
+        }
+        Ok(Receipt::ids("grab", "queueItemIds", ids))
+    }
+}
+
+cli!(Grab, QueueItemIdsArgs, |args| Ok(args.ids.clone()));
+mcp!(
+    Grab, QueueItemIdsArgs => Receipt,
+    |args| Ok((args.ids, ())),
+    |output, _shape: ()| output,
+);
+
+fn no_ids(verb: &str) -> radarr_core::Error {
+    radarr_core::Error::InvalidInput {
+        field: "ids",
+        message: format!("name at least one queue item to {verb}"),
+    }
+}

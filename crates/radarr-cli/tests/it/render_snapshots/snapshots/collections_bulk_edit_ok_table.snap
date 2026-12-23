@@ -1,0 +1,11 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
++----+-----------------+---------+-----------+---------+
+| ID | Title           | TMDB ID | Monitored | Missing |
++======================================================+
+| 6  | Dune Collection | 726871  | Yes       |         |
++----+-----------------+---------+-----------+---------+
+␄

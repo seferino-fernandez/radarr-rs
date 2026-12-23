@@ -1,0 +1,317 @@
+//! Tool calls through the MCP protocol, served in-process over an in-memory
+//! pipe to an in-memory Radarr: read-only enforcement, and every tool running
+//! its body.
+
+use radarr_core::Method;
+use radarr_core::testing::Canned;
+use serde_json::{Value, json};
+
+use super::connection::{McpConnection, default_settings};
+use super::handler::Settings;
+use super::test_support::{Radarr, fixture};
+
+/// A client of tools served on `server`, read-only when `read_only`, that
+/// can answer confirmation forms when `eliciting`.
+async fn connect(server: &Radarr, read_only: bool, eliciting: bool) -> McpConnection {
+    let settings = Settings {
+        read_only,
+        ..default_settings()
+    };
+    McpConnection::start(server, settings, eliciting).await
+}
+
+fn assert_refused(response: &Value) {
+    assert!(
+        response.get("error").is_none(),
+        "expected tool error: {response}"
+    );
+    let text = response["result"]["content"][0]["text"]
+        .as_str()
+        .expect("a text block");
+    assert!(
+        text.starts_with("read_only:"),
+        "expected read_only: refusal: {response}"
+    );
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(text.contains("server runs in read-only mode"), "{text}");
+    assert!(text.contains("modifies radarr"), "{text}");
+    assert!(
+        response["result"].get("inputRequests").is_none(),
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn list_is_filtered_from_complete_served_annotations() {
+    let server = Radarr::expecting_no_requests();
+    let all = connect(&server, false, false).await.list().await;
+    assert_ne!(all, [] as [Value; 0]);
+    assert_eq!(connect(&server, false, false).await.list().await, all);
+    let expected: Vec<_> = all
+        .iter()
+        .filter(|tool| tool["annotations"]["readOnlyHint"] == true)
+        .cloned()
+        .collect();
+    assert_ne!(expected, [] as [Value; 0]);
+    assert!(expected.len() < all.len());
+    let listed = connect(&server, true, false).await.list().await;
+    assert!(
+        listed
+            .iter()
+            .all(|tool| tool["annotations"]["readOnlyHint"] == true)
+    );
+    assert_eq!(listed.len(), expected.len());
+    assert_eq!(listed, expected);
+    server.assert_no_requests();
+}
+
+#[tokio::test]
+async fn write_refusal_precedes_validation_and_sends_zero_requests() {
+    let server = Radarr::expecting_no_requests();
+    let mut client = connect(&server, true, false).await;
+    assert_refused(
+        &client
+            .call("radarr_create_tag", &json!({"label": "test"}))
+            .await,
+    );
+    assert_refused(
+        &client
+            .call("radarr_create_tag", &json!({"unknown": true}))
+            .await,
+    );
+    assert_refused(
+        &client
+            .call("radarr_clear_blocklist", &json!({"unknown": true}))
+            .await,
+    );
+    server.assert_no_requests();
+}
+
+#[tokio::test]
+async fn destructive_refusal_precedes_confirmation() {
+    let server = Radarr::expecting_no_requests();
+    let normal = connect(&server, false, true)
+        .await
+        .call("radarr_delete_tag", &json!({"id": 7}))
+        .await;
+    assert!(normal["result"].get("inputRequests").is_some(), "{normal}");
+    let refused = connect(&server, true, true)
+        .await
+        .call("radarr_delete_tag", &json!({"id": 7}))
+        .await;
+    assert_refused(&refused);
+    server.assert_no_requests();
+}
+
+#[tokio::test]
+async fn a_client_without_elicitation_runs_a_destructive_tool_unprompted() {
+    let server = Radarr::new();
+    server
+        .expect(Method::DELETE, "/api/v3/tag/7")
+        .times(1)
+        .reply(Canned::ok());
+    let response = connect(&server, false, false)
+        .await
+        .call("radarr_delete_tag", &json!({"id": 7}))
+        .await;
+    assert!(
+        response["result"].get("inputRequests").is_none(),
+        "{response}"
+    );
+    assert_ne!(response["result"]["isError"], true, "{response}");
+    server.verify();
+}
+
+#[tokio::test]
+async fn read_only_tool_and_unknown_name_behave_as_before() {
+    let server = Radarr::new();
+    server
+        .expect(Method::GET, "/api/v3/tag")
+        .times(2)
+        .reply(Canned::json(&fixture("tag_list/one")));
+    let mut normal = connect(&server, false, false).await;
+    let mut read_only = connect(&server, true, false).await;
+    let baseline = normal.call("radarr_list_tags", &json!({})).await;
+    let result = read_only.call("radarr_list_tags", &json!({})).await;
+    assert_ne!(result["result"]["isError"], true, "{result}");
+    let text = result["result"]["content"][0]["text"]
+        .as_str()
+        .expect("a text block");
+    assert_eq!(
+        serde_json::from_str::<Value>(text).expect("JSON text"),
+        json!({"count": 1, "items": [{"id": 7, "label": "test"}]})
+    );
+    assert_eq!(result, baseline);
+    let unknown = normal.call("no_such_tool", &json!({})).await;
+    assert!(unknown.get("error").is_some(), "{unknown}");
+    assert_eq!(read_only.call("no_such_tool", &json!({})).await, unknown);
+    assert_eq!(server.requests().len(), 2);
+}
+
+/// A JSON value `schema` accepts: the first enum value or alternative, the
+/// minimum of a number, one element of an array, and an object's required
+/// properties.
+fn sample(schema: &Value, defs: &Value) -> Value {
+    if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
+        let name = reference.rsplit('/').next().unwrap_or_default();
+        return sample(defs.get(name).unwrap_or(&Value::Null), defs);
+    }
+    if let Some(value) = schema.get("const") {
+        return value.clone();
+    }
+    if let Some(first) = schema.get("enum").and_then(|values| values.get(0)) {
+        return first.clone();
+    }
+    for key in ["anyOf", "oneOf", "allOf"] {
+        if let Some(option) = schema
+            .get(key)
+            .and_then(Value::as_array)
+            .and_then(|options| {
+                options
+                    .iter()
+                    .find(|option| option.get("type") != Some(&json!("null")))
+            })
+        {
+            return sample(option, defs);
+        }
+    }
+    let kind = match schema.get("type") {
+        Some(Value::Array(kinds)) => kinds.iter().find(|kind| *kind != "null").cloned(),
+        other => other.cloned(),
+    };
+    match kind.as_ref().and_then(Value::as_str) {
+        Some("integer" | "number") => schema.get("minimum").cloned().unwrap_or(json!(1)),
+        Some("string") => json!("x"),
+        Some("boolean") => json!(false),
+        Some("array") => json!([sample(schema.get("items").unwrap_or(&json!({})), defs)]),
+        Some("object") => {
+            let mut object = serde_json::Map::new();
+            let required = schema.get("required").and_then(Value::as_array);
+            for name in required.into_iter().flatten().filter_map(Value::as_str) {
+                let property = schema
+                    .get("properties")
+                    .and_then(|properties| properties.get(name))
+                    .unwrap_or(&Value::Null);
+                object.insert(name.to_owned(), sample(property, defs));
+            }
+            Value::Object(object)
+        }
+        _ => json!({}),
+    }
+}
+
+/// Every tool runs its own body: called with arguments its schema accepts
+/// against a Radarr that answers every request, it returns content and never
+/// an argument error.
+#[tokio::test]
+async fn every_tool_runs_its_body_with_schema_sample_arguments() {
+    let server = Radarr::new();
+    server.fallback(Canned::json(&json!([])));
+    let mut client = connect(&server, false, false).await;
+    let mut failures = Vec::new();
+    for tool in client.list().await {
+        let name = tool["name"].as_str().expect("a tool name");
+        let schema = &tool["inputSchema"];
+        let arguments = sample(schema, &schema["$defs"]);
+        let response = client.call(name, &arguments).await;
+        let result = &response["result"];
+        let text = result["content"][0]["text"].as_str().unwrap_or_default();
+        if response.get("error").is_some()
+            || result["content"].as_array().is_none_or(Vec::is_empty)
+            || text.starts_with("invalid_arguments")
+        {
+            failures.push(format!("{name} {arguments}: {response}"));
+        }
+    }
+    assert_eq!(failures, [] as [String; 0], "{failures:#?}");
+}
+
+#[tokio::test]
+async fn legacy_2025_06_18_elicitation_sends_form_and_handles_declines_and_errors() {
+    let server = Radarr::expecting_no_requests();
+    let mut client =
+        McpConnection::start_with_protocol(&server, default_settings(), "2025-06-18", true).await;
+
+    for (reply, expected_fragment) in [
+        (
+            json!({"result": {"action": "decline"}}),
+            "the client declined",
+        ),
+        (
+            json!({"result": {"action": "cancel"}}),
+            "the client cancelled",
+        ),
+        (
+            json!({"result": {"action": "accept", "content": {"confirm": false}}}),
+            "did not confirm",
+        ),
+        (json!({"result": {"action": "accept"}}), "did not confirm"),
+        (
+            json!({"error": {"code": -32601, "message": "method not found"}}),
+            "confirmation elicitation failed",
+        ),
+    ] {
+        let (response, elicitations) = client
+            .call_handling_elicitations("radarr_delete_tag", &json!({"id": 7}), |_| reply.clone())
+            .await;
+        assert_eq!(elicitations.len(), 1, "{reply}");
+        let params = &elicitations[0]["params"];
+        assert!(
+            params["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("radarr_delete_tag"),
+            "{params}"
+        );
+        assert_eq!(
+            params["requestedSchema"]["required"],
+            json!(["confirm"]),
+            "{params}"
+        );
+        assert_eq!(response["result"]["isError"], true, "{response}");
+        let text = response["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            text.starts_with("confirmation_declined:") && text.contains(expected_fragment),
+            "{text} (expected `{expected_fragment}`)"
+        );
+    }
+    server.assert_no_requests();
+}
+
+#[tokio::test]
+async fn legacy_2025_06_18_read_only_and_invalid_args_fail_before_elicitation() {
+    let server = Radarr::expecting_no_requests();
+    let read_only = Settings {
+        read_only: true,
+        ..default_settings()
+    };
+    let mut ro_client =
+        McpConnection::start_with_protocol(&server, read_only, "2025-06-18", true).await;
+    let (refused, ro_elicitations) = ro_client
+        .call_handling_elicitations("radarr_delete_tag", &json!({"id": 7}), |_| {
+            panic!("read-only mode must not elicit")
+        })
+        .await;
+    assert_refused(&refused);
+    assert_eq!(ro_elicitations, [] as [Value; 0]);
+
+    let mut rw_client =
+        McpConnection::start_with_protocol(&server, default_settings(), "2025-06-18", true).await;
+    let (invalid, invalid_elicitations) = rw_client
+        .call_handling_elicitations("radarr_delete_tag", &json!({"id": "bad"}), |_| {
+            panic!("invalid arguments must not elicit")
+        })
+        .await;
+    assert_eq!(invalid["result"]["isError"], true, "{invalid}");
+    assert!(
+        invalid["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("invalid_arguments:"),
+        "{invalid}"
+    );
+    assert_eq!(invalid_elicitations, [] as [Value; 0]);
+    server.assert_no_requests();
+}

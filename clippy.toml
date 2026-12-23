@@ -1,0 +1,44 @@
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-dbg-in-tests = true
+doc-valid-idents = [
+  "..",
+  "API",
+  "APIs",
+  "CLI",
+  "GiB",
+  "GitHub",
+  "HTTP",
+  "HTTPS",
+  "IMDb",
+  "JSON",
+  "KiB",
+  "LLM",
+  "MCP",
+  "MiB",
+  "OpenAPI",
+  "PowerShell",
+  "RADARR",
+  "Radarr",
+  "TMDB",
+  "TMDb",
+  "TVDB",
+  "URL",
+  "URLs",
+  "UUID",
+]
+too-many-lines-threshold = 80
+cognitive-complexity-threshold = 15
+too-many-arguments-threshold = 5
+excessive-nesting-threshold = 5
+max-fn-params-bools = 2
+max-struct-bools = 3
+disallowed-types = [
+  { path = "rmcp::handler::server::wrapper::Json", reason = "return `crate::tools::json::Json`, which carries an already redacted value" },
+]
+disallowed-methods = [
+  { path = "rmcp::model::CallToolResult::structured", reason = "build results with `crate::tools::json::Json`, the only place a structured result is built" },
+  { path = "rmcp::model::CallToolResult::structured_error", reason = "return a `ToolError`; structured results are built only by `crate::tools::json::Json`" },
+]

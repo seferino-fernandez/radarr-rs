@@ -1,0 +1,8 @@
+---
+source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
+assertion_line: 158
+expression: shown
+---
+allowedHosts,analyticsEnabled,apiKey,applicationUrl,authenticationMethod,authenticationRequired,backupFolder,backupInterval,backupRetention,bindAddress,branch,certificateValidation,consoleLogLevel,enableSsl,id,instanceName,launchBrowser,logLevel,logSizeLimit,oidcAuthority,oidcClientId,oidcClientSecret,oidcScopes,oidcUserIdentifier,password,passwordConfirmation,port,proxyBypassFilter,proxyBypassLocalAddresses,proxyEnabled,proxyHostname,proxyPassword,proxyPort,proxyType,proxyUsername,sslCertPassword,sslCertPath,sslKeyPath,sslPort,trustCgnatIpAddresses,trustedNetworks,updateAutomatically,updateMechanism,updateScriptPath,urlBase,username
+"radarr.local,radarr.example.com",true,********,,forms,enabled,Backups,7,28,*,master,enabled,,false,1,Radarr,true,info,1,https://auth.example.com/application/o/radarr/,radarr,********,openid profile email,preferred_username,********,********,7878,,true,true,proxy.local,********,8080,http,proxy-user,********,/config/cert.pem,/config/key.pem,9898,false,192.168.1.0/24,false,docker,,,admin
+␄

@@ -1,0 +1,14 @@
+[
+  {
+    "id": 8,
+    "name": "Z metadata",
+    "implementation": "OtherMetadata",
+    "enable": false
+  },
+  {
+    "id": 1,
+    "name": "Kodi",
+    "implementation": "XbmcMetadata",
+    "enable": true
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "id": 1,
+    "name": "RssSync",
+    "status": "queued"
+  },
+  {
+    "id": 0,
+    "name": "Backup",
+    "status": "completed"
+  }
+]
