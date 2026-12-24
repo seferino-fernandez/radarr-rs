@@ -84,7 +84,9 @@ pub use languages::Languages;
 pub use logs::{LogQuery, Logs};
 pub use manual_import::{ManualImport, ManualImportQuery};
 pub use movie_files::{MovieFileQuery, MovieFiles};
-pub use movies::{AddImportExclusion, DeleteFiles, MoveFiles, MovieListQuery, MovieScope, Movies};
+pub use movies::{
+    AddImportExclusion, DeleteFiles, MoveFiles, MovieListQuery, MovieRange, MovieScope, Movies,
+};
 pub use parse::Parse;
 pub(crate) use provider_test::fill_names;
 pub use provider_test::{ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure};

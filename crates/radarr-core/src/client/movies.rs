@@ -1,9 +1,14 @@
 //! Movies in the library: listing, lookup, writes, bulk editing and the
 //! per-movie reads (renames, alternative titles, extra files, credits).
 
+use std::fmt;
+use std::ops::Range;
+
 use reqwest::Method;
+use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, SeqAccess, Visitor};
 
 use super::handle::{bool_flag, handle};
+use super::transport::Request;
 use crate::{Result, models};
 
 handle! {
@@ -20,7 +25,7 @@ handle! {
     pub struct Movies;
 }
 
-/// Filters for [`Movies::list`].
+/// Filters for [`Movies::list`] and [`Movies::list_range`].
 #[derive(Clone, Debug, Default)]
 pub struct MovieListQuery {
     /// `tmdbId` filter.
@@ -29,6 +34,61 @@ pub struct MovieListQuery {
     pub exclude_local_covers: Option<bool>,
     /// `languageId` filter.
     pub language_id: Option<i32>,
+}
+
+/// Part of the library, from [`Movies::list_range`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct MovieRange {
+    /// The movies at the requested positions.
+    pub records: Vec<models::MovieResource>,
+    /// How many movies match the query in all.
+    pub total_records: usize,
+}
+
+/// Decodes the movies at these positions of a JSON array and only counts the
+/// others.
+struct RangeSeed(Range<usize>);
+
+impl<'de> DeserializeSeed<'de> for RangeSeed {
+    type Value = MovieRange;
+
+    fn deserialize<D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> std::result::Result<MovieRange, D::Error> {
+        deserializer.deserialize_seq(self)
+    }
+}
+
+impl<'de> Visitor<'de> for RangeSeed {
+    type Value = MovieRange;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a list of movies")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(
+        self,
+        mut movies: A,
+    ) -> std::result::Result<MovieRange, A::Error> {
+        let mut records = Vec::new();
+        let mut total_records = 0_usize;
+        loop {
+            if self.0.contains(&total_records) {
+                let Some(movie) = movies.next_element()? else {
+                    break;
+                };
+                records.push(movie);
+            } else if movies.next_element::<IgnoredAny>()?.is_none() {
+                break;
+            }
+            total_records = total_records.saturating_add(1);
+        }
+        Ok(MovieRange {
+            records,
+            total_records,
+        })
+    }
 }
 
 /// Selects the movie whose alternative titles or credits are read.
@@ -91,13 +151,32 @@ bool_flag!(
 impl Movies<'_> {
     /// `GET /api/v3/movie`: lists the movies in the library that match `query`.
     pub async fn list(&self, query: MovieListQuery) -> Result<Vec<models::MovieResource>> {
+        self.list_request(&query).send().await
+    }
+
+    /// `GET /api/v3/movie`: lists the movies at the 0-based positions in
+    /// `range` among those that match `query`, and counts all of them.
+    ///
+    /// Radarr has no paging for movies, so the response still holds every
+    /// match. A movie outside `range` is skipped without being decoded, which
+    /// makes reading one page of a large library much cheaper than
+    /// [`list`](Self::list).
+    pub async fn list_range(
+        &self,
+        query: MovieListQuery,
+        range: Range<usize>,
+    ) -> Result<MovieRange> {
+        self.list_request(&query).send_seed(RangeSeed(range)).await
+    }
+
+    /// The request [`list`](Self::list) and [`list_range`](Self::list_range)
+    /// send.
+    fn list_request(&self, query: &MovieListQuery) -> Request<'_> {
         self.client
             .route(Method::GET, "/api/v3/movie")
             .query_opt("tmdbId", query.tmdb_id)
             .query_opt("excludeLocalCovers", query.exclude_local_covers)
             .query_opt("languageId", query.language_id)
-            .send()
-            .await
     }
 
     /// `GET /api/v3/movie/{id}`: returns one movie.
