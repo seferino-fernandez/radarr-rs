@@ -5,7 +5,7 @@
 use std::fmt;
 
 use radarr_catalog::Failure;
-use radarr_core::{ApiError, Error, Redacted, Secrets};
+use radarr_core::{ApiError, Error};
 use rmcp::model::{CallToolResult, ContentBlock, IntoContents};
 use serde_json::Value;
 
@@ -18,23 +18,22 @@ pub(super) const NOT_FOUND: &str = "not_found: ";
 /// The most of an upstream validation message a tool error carries.
 const MAX_UPSTREAM_MESSAGE_BYTES: usize = 1024;
 
-/// A rendered, redacted tool-call error.
+/// A rendered tool-call error.
 #[derive(Debug)]
 pub(crate) struct ToolError(String);
 
 impl ToolError {
-    /// The tool error for a core `error`, masking the configured API key in
-    /// `secrets` wherever the text carries it.
-    pub(crate) fn new(error: &Error, secrets: &Secrets) -> Self {
-        Self(render(error, secrets))
+    /// The tool error for a core `error`.
+    pub(crate) fn new(error: &Error) -> Self {
+        Self(render(error))
     }
 
     /// The tool error for a failed operation. A body that does not decode is
     /// an argument error: it names what serde expected, never the submitted
     /// value.
-    pub(crate) fn from_failure(failure: &Failure, secrets: &Secrets) -> Self {
+    pub(crate) fn from_failure(failure: &Failure) -> Self {
         match failure {
-            Failure::Core(error) => Self::new(error, secrets),
+            Failure::Core(error) => Self::new(error),
             Failure::Serialize(error) => {
                 Self(format!("invalid_arguments: {failure}: {}", reason(error)))
             }
@@ -65,7 +64,7 @@ impl IntoContents for ToolError {
     }
 }
 
-fn render(error: &Error, secrets: &Secrets) -> String {
+fn render(error: &Error) -> String {
     if let Error::PartialBulkDelete {
         deleted_ids,
         source,
@@ -73,13 +72,13 @@ fn render(error: &Error, secrets: &Secrets) -> String {
     {
         return format!(
             "bulk delete failed after deleting ids {deleted_ids:?}: {}",
-            render(source, secrets)
+            render(source)
         );
     }
     let message = if let Error::Api(api) = error {
-        api_message(api, secrets)
+        api_message(api)
     } else {
-        Redacted::redact_text(&error.public_message(), secrets).into_owned()
+        error.public_message().into_owned()
     };
     if error.is_not_found() {
         format!("{NOT_FOUND}{message}")
@@ -90,15 +89,12 @@ fn render(error: &Error, secrets: &Secrets) -> String {
     }
 }
 
-/// `API error (<status>)` and Radarr's own validation message, capped and
-/// redacted. The rest of the body is left out: it can echo submitted values.
-fn api_message(api: &ApiError, secrets: &Secrets) -> String {
+/// `API error (<status>)` and Radarr's own message, capped. The rest of the
+/// body is left out, so a tool error stays short.
+fn api_message(api: &ApiError) -> String {
     let status = api.status();
     match upstream_message(api.message()) {
-        Some(message) => {
-            let message = Redacted::redact_text(cap(&message), secrets);
-            format!("API error ({status}): {message}")
-        }
+        Some(message) => format!("API error ({status}): {}", cap(&message)),
         None => format!("API error ({status})"),
     }
 }
@@ -148,12 +144,12 @@ fn cap(message: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use radarr_core::testing::Canned;
-    use radarr_core::{Error, Method, SecretString, Secrets};
+    use radarr_core::{Error, Method};
     use rmcp::handler::server::tool::IntoCallToolResult;
     use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock, IntoContents};
     use serde_json::json;
 
-    use crate::tools::test_support::{KEY, Radarr};
+    use crate::tools::test_support::Radarr;
 
     use super::ToolError;
 
@@ -169,12 +165,8 @@ mod tests {
             .unwrap_err()
     }
 
-    fn secrets() -> Secrets {
-        Secrets::new(SecretString::from(KEY))
-    }
-
     fn rendered(error: &Error) -> String {
-        ToolError::new(error, &secrets()).to_string()
+        ToolError::new(error).to_string()
     }
 
     #[tokio::test]
@@ -227,28 +219,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_upstream_message_is_capped_at_one_kibibyte_and_redacted() {
+    async fn the_upstream_message_is_capped_at_one_kibibyte() {
         let long = json!({"message": format!("{}é{}", "x".repeat(1023), "y".repeat(100))});
         let message = rendered(&api_error(400, long.to_string()).await);
         assert_eq!(message, format!("API error (400): {}", "x".repeat(1023)));
-
-        let secret = json!({"message": "failed http://host/x?apikey=hunter2"});
-        let masked = rendered(&api_error(500, secret.to_string()).await);
-        assert_eq!(
-            masked,
-            "API error (500): failed http://host/x?apikey=********"
-        );
     }
 
-    #[test]
-    fn the_configured_api_key_is_masked_in_every_message() {
-        let error = Error::InvalidInput {
-            field: "name",
-            message: format!("no tag named {KEY}"),
-        };
-        let message = rendered(&error);
-        assert!(!message.contains(KEY), "{message}");
-        assert!(message.contains("no tag named ********"), "{message}");
+    #[tokio::test]
+    async fn the_upstream_message_is_returned_as_radarr_sent_it() {
+        let body = json!({"message": "The Secret: Dare failed at http://host/x?apikey=hunter2"});
+        assert_eq!(
+            rendered(&api_error(500, body.to_string()).await),
+            "API error (500): The Secret: Dare failed at http://host/x?apikey=hunter2"
+        );
     }
 
     #[tokio::test]
@@ -321,7 +304,7 @@ mod tests {
             status: 302,
             location: Some("https://proxy.example/radarr/".to_owned()),
         };
-        let result: Result<CallToolResult, ToolError> = Err(ToolError::new(&error, &secrets()));
+        let result: Result<CallToolResult, ToolError> = Err(ToolError::new(&error));
         let Ok(CallToolResponse::Complete(result)) = result.into_call_tool_result() else {
             panic!("a redirect must complete as a tool result");
         };
@@ -339,8 +322,7 @@ mod tests {
         let Err(cause) = serde_json::from_value::<u32>(json!("SENTINEL")) else {
             panic!("a string is not a u32");
         };
-        let message =
-            ToolError::from_failure(&radarr_catalog::Failure::from(cause), &secrets()).to_string();
+        let message = ToolError::from_failure(&radarr_catalog::Failure::from(cause)).to_string();
         assert_eq!(
             message,
             "invalid_arguments: the JSON body does not have the expected shape: \
@@ -351,7 +333,7 @@ mod tests {
             id: "5".into(),
         });
         assert_eq!(
-            ToolError::from_failure(&core, &secrets()).to_string(),
+            ToolError::from_failure(&core).to_string(),
             "not_found: Tag 5 not found."
         );
     }

@@ -11,8 +11,6 @@ use std::time::Duration;
 use serde_json::error::Category;
 use thiserror::Error;
 
-use crate::redact::REDACTION_MASK;
-
 /// Retry-after used for a 429 whose `Retry-After` header is missing or is not
 /// delta-seconds.
 pub(crate) const DEFAULT_RETRY_AFTER_SECS: u64 = 60;
@@ -21,22 +19,20 @@ pub(crate) const DEFAULT_RETRY_AFTER_SECS: u64 = 60;
 const UNMATCHED_DATA_MESSAGE: &str =
     "response contained data that does not match the expected type";
 
-/// An unsuccessful response from Radarr: its status and its error body,
-/// capped and with secrets masked.
+/// Stands for a variant or field name left out of a decode error.
+const OMITTED: &str = "********";
+
+/// An unsuccessful response from Radarr: its status and its error body, as
+/// Radarr sent it.
 ///
-/// Only `radarr-core` builds one, so every message has been through that
-/// capping and masking:
-///
-/// ```compile_fail
-/// let api = radarr_core::ApiError {
-///     status: 500,
-///     message: String::new(),
-/// };
-/// ```
+/// A body over 8,192 bytes is replaced by a notice saying so.
 ///
 /// `Display` gives Radarr's own message when the body carries one (its
 /// `message`, `detail` or `error.message`, or `title` on a 404), and
-/// otherwise the masked body.
+/// otherwise the body.
+///
+/// A validation body can echo the values that were submitted, secrets
+/// included, so take care when logging one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApiError {
     status: u16,
@@ -44,7 +40,7 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    /// Wraps a `message` that is already capped and masked.
+    /// Wraps a `message` that is already capped.
     pub(crate) fn new(status: u16, message: String) -> Self {
         Self { status, message }
     }
@@ -54,7 +50,7 @@ impl ApiError {
         self.status
     }
 
-    /// Returns the error body, capped and with secrets masked.
+    /// Returns the error body.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -241,19 +237,6 @@ impl DeserializationError {
     pub fn column(&self) -> usize {
         self.column
     }
-
-    /// The kept message, without the position.
-    pub(crate) fn message(&self) -> &str {
-        &self.message
-    }
-
-    /// The same error with its kept message replaced by `message`.
-    pub(crate) fn with_message(&self, message: String) -> Self {
-        Self {
-            message,
-            ..self.clone()
-        }
-    }
 }
 
 impl From<serde_json::Error> for DeserializationError {
@@ -310,10 +293,10 @@ pub(crate) fn redact_data_message(message: &str) -> Option<String> {
             // With no candidates, any `, expected ` in the message is part of
             // the name taken from the body.
             if message.ends_with(empty) {
-                return Some(format!("{prefix}{REDACTION_MASK}{empty}"));
+                return Some(format!("{prefix}{OMITTED}{empty}"));
             }
             let (_, expected) = message.rsplit_once(", expected ")?;
-            return Some(format!("{prefix}{REDACTION_MASK}, expected {expected}"));
+            return Some(format!("{prefix}{OMITTED}, expected {expected}"));
         }
     }
     ["missing field ", "duplicate field ", "invalid length "]
@@ -444,16 +427,15 @@ pub enum Error {
         source: Box<Error>,
     },
 
-    /// A masked-secret guard refused to write `********` back over a stored
-    /// secret.
+    /// A provider create was refused because a field holds `********`.
     ///
-    /// Radarr returns provider and host-config secrets masked, so writing a
-    /// resource back unchanged would replace the secret with the mask.
+    /// Radarr returns that placeholder in place of a stored secret, and would
+    /// save it as the new provider's secret.
     #[error("{message}")]
     Refused {
-        /// Explanation naming keys and locations, never secret values.
+        /// Explanation naming the fields.
         message: String,
-        /// Keys or locations in the order named by the message.
+        /// The fields, in the order named by the message.
         keys: Vec<String>,
     },
 }
@@ -517,7 +499,7 @@ impl Error {
 
     /// Returns text safe to show a CLI user or an MCP client.
     ///
-    /// It never holds a URL, a response body beyond the masked [`ApiError`]
+    /// It never holds a URL, a response body beyond the [`ApiError`]
     /// message, or serde text, and it leaves out the error's
     /// [`source()`](std::error::Error::source). A transport failure keeps its
     /// cause kind, such as "connection refused", "timed out", "TLS handshake
@@ -585,15 +567,12 @@ mod tests {
     use reqwest::StatusCode;
 
     use super::{ConfigError, DeserializationError, Error, TimeoutKind};
-    use crate::client::error_body::ErrorBodyRedactor;
-    use secrecy::SecretString;
-
-    const KEY: &str = "error-test-key-51c3";
+    use crate::client::error_body::body_error;
 
     /// The [`Error::Api`] the transport builds for `status` and `body`.
     fn api_error(status: u16, body: &str) -> Error {
         let status = StatusCode::from_u16(status).expect("a valid status code");
-        ErrorBodyRedactor::new(SecretString::from(KEY)).api_error(status, body.as_bytes())
+        body_error(status, body.as_bytes())
     }
 
     #[test]
@@ -609,22 +588,17 @@ mod tests {
     }
 
     #[test]
-    fn api_error_falls_back_to_the_masked_body() {
-        let err = api_error(500, &format!("boom key={KEY} at http://u:p@h/?token=t1"));
+    fn api_error_shows_the_message_and_keeps_the_body_beside_it() {
+        let body = r#"{"message":"The Secret: Dare to Dream","password":"hunter2"}"#;
+        let err = api_error(400, body);
         assert_eq!(
             err.to_string(),
-            "API error (500): boom key=******** at http://********@h/?token=********"
+            "API error (400): The Secret: Dare to Dream"
         );
-    }
-
-    #[test]
-    fn api_error_masks_a_secret_beside_the_message_it_shows() {
-        let err = api_error(400, r#"{"message":"bad","password":"hunter2"}"#);
-        assert_eq!(err.to_string(), "API error (400): bad");
         let Error::Api(api) = &err else {
             panic!("expected Error::Api, got {err:?}");
         };
-        assert_eq!(api.message(), r#"{"message":"bad","password":"********"}"#);
+        assert_eq!(api.message(), body);
     }
 
     #[test]
@@ -644,6 +618,18 @@ mod tests {
         let body = r#"{"title":"One or more validation errors occurred.","errors":{"name":["x"]}}"#;
         let err = api_error(400, body);
         assert_eq!(err.to_string(), format!("API error (400): {body}"));
+    }
+
+    #[test]
+    fn api_error_keeps_an_oversized_bodys_message_while_it_fits_the_cap() {
+        let notice = "API error (500): upstream error response exceeded the 8192-byte limit";
+        // Padding takes the body over the cap but leaves its start valid JSON.
+        let padded = |message: &str| {
+            let body = format!(r#"{{"message":"{message}"}}"#);
+            api_error(500, &format!("{body:<9000}")).to_string()
+        };
+        assert_eq!(padded("boom"), format!("{notice}: boom"));
+        assert_eq!(padded(&"x".repeat(8_170)), notice);
     }
 
     #[test]
@@ -796,9 +782,9 @@ mod tests {
     }
 
     #[test]
-    fn public_message_uses_the_masked_api_message() {
-        let err = api_error(500, &format!(r#"{{"message":"bad key {KEY}"}}"#));
-        assert_eq!(err.public_message(), "API error (500): bad key ********");
+    fn public_message_keeps_radarrs_own_message() {
+        let err = api_error(500, r#"{"message":"bad key: abc123"}"#);
+        assert_eq!(err.public_message(), "API error (500): bad key: abc123");
     }
 
     #[test]

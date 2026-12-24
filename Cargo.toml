@@ -16,7 +16,6 @@ repository = "https://github.com/seferino-fernandez/radarr-rs"
 license = "MIT"
 
 [workspace.dependencies]
-aho-corasick = "1.1.5"
 anstream = "1.0.1"
 assert_cmd = "2.2.2"
 bytes = "1.12.2"

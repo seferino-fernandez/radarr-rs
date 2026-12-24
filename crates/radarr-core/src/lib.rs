@@ -12,7 +12,6 @@ pub mod error;
 pub mod models;
 pub mod prelude;
 pub mod providers;
-mod redact;
 #[cfg(any(test, feature = "test-util"))]
 pub mod testing;
 
@@ -21,6 +20,5 @@ pub use config::Config;
 #[cfg(feature = "config")]
 pub use config::ConfigOverrides;
 pub use error::{ApiError, ConfigError, Error, Result};
-pub use redact::{REDACTION_MASK, Redacted, Secrets};
 pub use reqwest::Method;
 pub use secrecy::{ExposeSecret, SecretString};

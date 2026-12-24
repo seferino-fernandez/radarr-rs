@@ -1,4 +1,4 @@
-//! Checks that `Debug` output of `RadarrClient` and `Config` never prints the API key.
+//! Checks that `Debug` output never prints the API key or another secret.
 
 use radarr_core::{Config, RadarrClient, SecretString};
 
@@ -28,7 +28,7 @@ fn client_debug_redacts_api_key() {
 }
 
 #[test]
-fn host_config_debug_masks_the_api_key_and_passwords() {
+fn host_config_debug_hides_the_api_key_and_passwords() {
     let host_config: radarr_core::models::HostConfigResource =
         serde_json::from_value(serde_json::json!({
             "id": 1,
@@ -46,12 +46,12 @@ fn host_config_debug_masks_the_api_key_and_passwords() {
         !debug.contains(r#""K""#) && !debug.contains(r#""P""#),
         "{debug}"
     );
-    assert!(debug.contains("********"), "{debug}");
+    assert!(debug.contains("[REDACTED]"), "{debug}");
     assert!(debug.contains("admin"), "{debug}");
 }
 
 #[test]
-fn provider_debug_masks_secret_fields_and_unknown_secret_keys() {
+fn provider_debug_hides_secret_fields_and_unknown_values() {
     let indexer: radarr_core::models::IndexerResource = serde_json::from_value(serde_json::json!({
         "id": 3,
         "name": "Synthetic Newznab",

@@ -162,14 +162,14 @@ impl Operation for SetHost {
     const SPEC: Spec = Spec::new(
         "set_host_config",
         "Set host config",
-        "Replace the host settings with a JSON body; secrets left as ******** keep their stored value",
+        "Replace the host settings with a JSON body",
         Policy::DESTRUCTIVE_UPDATE,
         views::SETTINGS,
     )
     .cli_section(GROUP, "host", "set")
     .mcp(
         "radarr_set_host_config",
-        "Replace the host settings (bind address, authentication, API key, SSL, proxy) with the whole object from radarr_get_config, edited. Secrets left as ******** keep their stored value, but are refused when the proxy, SSL or OIDC destination they belong to changes.",
+        "Replace the host settings (bind address, authentication, API key, SSL, proxy) with the whole object from radarr_get_config, edited.",
     );
 
     async fn call(
@@ -330,7 +330,7 @@ impl Operation for GetConfig {
     )
     .mcp(
         "radarr_get_config",
-        "Get one of Radarr's configuration sections: naming, media_management, indexer, download_client, import_list, metadata, host or ui. Host secrets are masked as ********.",
+        "Get one of Radarr's configuration sections: naming, media_management, indexer, download_client, import_list, metadata, host or ui. The host section includes the API key and passwords.",
     );
 
     async fn call(
@@ -537,7 +537,7 @@ mod mcp_face {
     #[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
     #[serde(deny_unknown_fields)]
     pub struct McpSetHostConfigArgs {
-        /// The whole host section, edited; secrets left `********` keep their stored value.
+        /// The whole host section, edited.
         pub config: serde_json::Value,
     }
 

@@ -30,7 +30,7 @@ pub trait CliOperation: Operation {
         None
     }
 
-    /// Returns the check the redacted output reports as failed, such as a
+    /// Returns the check the output reports as failed, such as a
     /// provider test that did not pass; `None` when nothing failed.
     fn failed_check(_output: &Value) -> Option<String> {
         None

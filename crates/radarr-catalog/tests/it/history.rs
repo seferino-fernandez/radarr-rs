@@ -18,7 +18,7 @@ async fn history_without_paging_returns_every_record() {
 
     let output = history::List::handle(&client, params).await.unwrap();
 
-    assert_eq!(output.as_value(), &json!({"items": records, "count": 3}));
+    assert_eq!(output, json!({"items": records, "count": 3}));
 }
 
 #[tokio::test]
@@ -42,8 +42,8 @@ async fn list_history_for_a_movie_reads_its_history_and_cuts_the_page() {
         common::received(&server),
         [sent("GET", "/api/v3/history/movie", &[("movieId", "7")])]
     );
-    assert_eq!(output.as_value()["items"], json!([{ "id": 1 }]));
-    assert_eq!(output.as_value()["total_records"], 2);
+    assert_eq!(output["items"], json!([{ "id": 1 }]));
+    assert_eq!(output["total_records"], 2);
 }
 
 #[tokio::test]
@@ -71,5 +71,5 @@ async fn retry_history_item_marks_the_grab_failed() {
         common::received(&server),
         [sent("POST", "/api/v3/history/failed/3", &[])]
     );
-    assert_eq!(output.as_value()["historyIds"], json!([3]));
+    assert_eq!(output["historyIds"], json!([3]));
 }

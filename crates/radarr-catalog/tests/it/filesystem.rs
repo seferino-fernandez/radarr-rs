@@ -30,5 +30,5 @@ async fn browse_filesystem_sends_the_path_and_flags() {
             &[("path", "/data"), ("includeFiles", "true")]
         )]
     );
-    assert_eq!(output.as_value()["directories"][0]["name"], "movies");
+    assert_eq!(output["directories"][0]["name"], "movies");
 }

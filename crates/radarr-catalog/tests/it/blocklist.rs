@@ -17,7 +17,7 @@ async fn blocklist_without_paging_returns_every_record() {
 
     let output = blocklist::List::handle(&client, params).await.unwrap();
 
-    assert_eq!(output.as_value(), &json!({"items": records, "count": 3}));
+    assert_eq!(output, json!({"items": records, "count": 3}));
 }
 
 #[tokio::test]
@@ -49,7 +49,7 @@ async fn list_blocklist_reads_a_page_newest_first() {
             ]
         )]
     );
-    assert_eq!(output.as_value()["total_records"], 11);
+    assert_eq!(output["total_records"], 11);
 }
 
 #[tokio::test]
@@ -99,7 +99,7 @@ async fn clear_blocklist_reads_every_entry_then_deletes_them_in_bulk() {
         ]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "clear", "count": 2, "queued": false })
+        output,
+        json!({ "operation": "clear", "count": 2, "queued": false })
     );
 }

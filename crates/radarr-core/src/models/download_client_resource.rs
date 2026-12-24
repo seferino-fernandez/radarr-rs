@@ -5,10 +5,8 @@ use crate::models;
 use serde::{Deserialize, Serialize};
 
 /// A download client and the settings Radarr uses to send releases to it.
-///
-/// `Debug` masks credentials by the same rules as [`crate::Redacted`].
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadClientResource {
     /// Radarr's database id for this download client.
@@ -51,10 +49,4 @@ pub struct DownloadClientResource {
         skip_serializing_if = "models::UnknownFields::is_empty"
     )]
     pub extra: models::UnknownFields,
-}
-
-impl std::fmt::Debug for DownloadClientResource {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted("DownloadClientResource", self, formatter)
-    }
 }

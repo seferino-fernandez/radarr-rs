@@ -21,7 +21,7 @@ async fn get_system_status_reads_the_status() {
         common::received(&server),
         [sent("GET", "/api/v3/system/status", &[])]
     );
-    assert_eq!(output.as_value()["version"], "5.0.0");
+    assert_eq!(output["version"], "5.0.0");
 }
 
 #[tokio::test]
@@ -40,7 +40,7 @@ async fn list_health_checks_reads_the_health_warnings() {
         common::received(&server),
         [sent("GET", "/api/v3/health", &[])]
     );
-    assert_eq!(output.as_value()[0]["source"], "IndexerCheck");
+    assert_eq!(output[0]["source"], "IndexerCheck");
 }
 
 #[tokio::test]
@@ -51,10 +51,7 @@ async fn ping_reports_ok_for_a_successful_answer_without_reading_its_body() {
     let output = system::Ping::handle(&client, ()).await.unwrap();
 
     assert_eq!(common::received(&server), [sent("GET", "/ping", &[])]);
-    assert_eq!(
-        output.as_value(),
-        &json!({ "status": "ok", "httpStatus": 200 })
-    );
+    assert_eq!(output, json!({ "status": "ok", "httpStatus": 200 }));
 }
 
 #[tokio::test]
@@ -64,10 +61,7 @@ async fn ping_reports_error_with_the_status_of_a_failed_answer() {
 
     let output = system::Ping::handle(&client, ()).await.unwrap();
 
-    assert_eq!(
-        output.as_value(),
-        &json!({ "status": "error", "httpStatus": 503 })
-    );
+    assert_eq!(output, json!({ "status": "error", "httpStatus": 503 }));
 }
 
 #[tokio::test]
@@ -80,7 +74,7 @@ async fn ping_reports_an_unreachable_server_as_a_result() {
 
     let output = system::Ping::handle(&client, ()).await.unwrap();
 
-    assert_eq!(output.as_value(), &json!({ "status": "unreachable" }));
+    assert_eq!(output, json!({ "status": "unreachable" }));
 }
 
 #[tokio::test]
@@ -96,7 +90,7 @@ async fn get_api_info_reads_the_api_versions() {
     let output = system::ApiInfo::handle(&client, ()).await.unwrap();
 
     assert_eq!(common::received(&server), [sent("GET", "/api", &[])]);
-    assert_eq!(output.as_value()["current"], "v3");
+    assert_eq!(output["current"], "v3");
 }
 
 #[tokio::test]
@@ -115,7 +109,7 @@ async fn get_task_reads_one_scheduled_task() {
         common::received(&server),
         [sent("GET", "/api/v3/system/task/4", &[])]
     );
-    assert_eq!(output.as_value()["name"], "Backup");
+    assert_eq!(output["name"], "Backup");
 }
 
 #[tokio::test]
@@ -134,7 +128,7 @@ async fn restart_posts_the_restart() {
         common::received(&server),
         [sent("POST", "/api/v3/system/restart", &[])]
     );
-    assert_eq!(output.as_value()["restarting"], true);
+    assert_eq!(output["restarting"], true);
 }
 
 #[tokio::test]
@@ -153,5 +147,5 @@ async fn shutdown_posts_the_shutdown() {
         common::received(&server),
         [sent("POST", "/api/v3/system/shutdown", &[])]
     );
-    assert_eq!(output.as_value()["shuttingDown"], true);
+    assert_eq!(output["shuttingDown"], true);
 }

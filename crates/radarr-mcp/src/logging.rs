@@ -15,17 +15,21 @@ pub(crate) struct Logging {
 impl Logging {
     /// The filter for `rust_log` (the `RUST_LOG` value), else the `-v`/`-q`
     /// level `explicit`, else the `configured` level, else `info`.
+    ///
+    /// A level keeps `rmcp` at `debug` or quieter: its trace events hold whole
+    /// requests and results, secrets included, so only `rust_log` shows them.
     pub(crate) fn new(
         rust_log: Option<&str>,
         explicit: Option<LevelFilter>,
         configured: Option<&str>,
     ) -> Self {
         let (level, invalid) = default_level(explicit, configured);
+        let rmcp_level = level.min(LevelFilter::DEBUG);
         let filter = rust_log
             .and_then(|directives| EnvFilter::try_new(directives).ok())
             .unwrap_or_else(|| {
                 EnvFilter::new(format!(
-                    "radarr_core={level},radarr_mcp={level},rmcp={level}"
+                    "radarr_core={level},radarr_mcp={level},rmcp={rmcp_level}"
                 ))
             });
         Self {
@@ -79,6 +83,7 @@ fn default_level(
 #[cfg(test)]
 mod tests {
     use tracing::level_filters::LevelFilter;
+    use tracing::{Level, enabled};
 
     use super::{Logging, default_level};
     use crate::log_capture::startup_log;
@@ -116,6 +121,33 @@ mod tests {
             false,
         );
         assert!(!log.contains("starting"), "{log}");
+    }
+
+    #[test]
+    fn only_rust_log_lets_rmcp_trace_whole_messages() {
+        let traced = |rust_log| {
+            let logging = Logging::new(rust_log, Some(LevelFilter::TRACE), None);
+            let (subscriber, _invalid) = logging.subscriber(std::io::sink);
+            tracing::subscriber::with_default(subscriber, || {
+                (
+                    enabled!(target: "radarr_mcp", Level::TRACE),
+                    enabled!(target: "rmcp::service", Level::DEBUG),
+                    enabled!(target: "rmcp::service", Level::TRACE),
+                )
+            })
+        };
+        assert_eq!(traced(None), (true, true, false));
+        assert_eq!(traced(Some("rmcp=trace")), (false, true, true));
+    }
+
+    #[test]
+    fn a_level_below_debug_applies_to_rmcp_too() {
+        let logging = Logging::new(None, Some(LevelFilter::WARN), None);
+        let (subscriber, _invalid) = logging.subscriber(std::io::sink);
+        tracing::subscriber::with_default(subscriber, || {
+            assert!(enabled!(target: "rmcp::service", Level::WARN));
+            assert!(!enabled!(target: "rmcp::service", Level::INFO));
+        });
     }
 
     #[test]

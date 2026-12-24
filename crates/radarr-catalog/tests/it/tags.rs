@@ -17,7 +17,7 @@ async fn list_tags_reads_every_tag() {
     let output = tags::List::handle(&client, ()).await.unwrap();
 
     assert_eq!(common::received(&server), [sent("GET", "/api/v3/tag", &[])]);
-    assert_eq!(output.as_value()[0]["label"], "4k");
+    assert_eq!(output[0]["label"], "4k");
 }
 
 #[tokio::test]
@@ -36,7 +36,7 @@ async fn get_tag_reads_one_tag() {
         common::received(&server),
         [sent("GET", "/api/v3/tag/3", &[])]
     );
-    assert_eq!(output.as_value()["id"], 3);
+    assert_eq!(output["id"], 3);
 }
 
 #[tokio::test]
@@ -51,7 +51,7 @@ async fn delete_tag_deletes_it_and_reports_the_id() {
         [sent("DELETE", "/api/v3/tag/4", &[])]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "delete", "tagIds": [4], "count": 1, "queued": false })
+        output,
+        json!({ "operation": "delete", "tagIds": [4], "count": 1, "queued": false })
     );
 }

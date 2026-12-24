@@ -6,7 +6,10 @@ use super::{Paging, Request};
 use crate::Result;
 use crate::error::Error;
 use crate::models;
-use crate::redact::{REDACTION_MASK, is_masked};
+
+/// The placeholder Radarr returns in place of a provider's stored password or
+/// API key, and reads back on an update as "keep the stored value".
+const STORED_SECRET: &str = "********";
 
 /// Adds the supplied pagination and sorting query pairs in wire order.
 pub(super) fn paged(request: Request<'_>, paging: Paging) -> Request<'_> {
@@ -63,34 +66,35 @@ pub(super) fn group_ids_by_movie(
     groups.into_iter().map(|(_, group)| group).collect()
 }
 
-/// Rejects a provider create whose `fields[]` still hold the redaction mask,
+/// Rejects a provider create whose `fields[]` still hold [`STORED_SECRET`],
 /// before any request.
 ///
-/// On update Radarr restores a masked secret from the
-/// stored definition, but a create has nothing stored, so the mask would be
-/// saved as the secret itself. `kind` names the provider for the message;
-/// each masked field is named by its `name`, or by its index when unnamed.
-pub(crate) fn reject_masked_fields(kind: &str, fields: Option<&[models::Field]>) -> Result<()> {
-    let masked: Vec<String> = fields
-        .unwrap_or_default()
+/// A create has no stored value for Radarr to keep, so it would save the
+/// placeholder as the secret itself. `kind` names the provider for the
+/// message; each such field is named by its `name`, or by its index when
+/// unnamed.
+pub(crate) fn reject_placeholder_secrets(kind: &str, fields: &[models::Field]) -> Result<()> {
+    let keys: Vec<String> = fields
         .iter()
         .enumerate()
-        .filter(|(_, field)| field.value.as_ref().is_some_and(is_masked))
+        .filter(|(_, field)| {
+            field.value.as_ref().and_then(serde_json::Value::as_str) == Some(STORED_SECRET)
+        })
         .map(|(index, field)| match field.name.as_deref() {
             Some(name) if !name.is_empty() => name.to_owned(),
             _ => format!("fields[{index}]"),
         })
         .collect();
-    if masked.is_empty() {
+    if keys.is_empty() {
         return Ok(());
     }
     Err(Error::Refused {
         message: format!(
-            "cannot create {kind}: redaction mask \"{REDACTION_MASK}\" in field(s) {}; \
-         a masked value cannot be created, copy the real secret in",
-            masked.join(", ")
+            "cannot create {kind}: field(s) {} hold \"{STORED_SECRET}\", which Radarr returns \
+             in place of a stored secret; fill in the real value",
+            keys.join(", ")
         ),
-        keys: masked,
+        keys,
     })
 }
 

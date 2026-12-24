@@ -1,12 +1,11 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
   "allowedHosts": "radarr.local,radarr.example.com",
   "analyticsEnabled": true,
-  "apiKey": "********",
+  "apiKey": "0123456789abcdef0123456789abcdef",
   "applicationUrl": "",
   "authenticationMethod": "forms",
   "authenticationRequired": "enabled",
@@ -25,21 +24,21 @@ expression: shown
   "logSizeLimit": 1,
   "oidcAuthority": "https://auth.example.com/application/o/radarr/",
   "oidcClientId": "radarr",
-  "oidcClientSecret": "********",
+  "oidcClientSecret": "oidc-client-secret",
   "oidcScopes": "openid profile email",
   "oidcUserIdentifier": "preferred_username",
-  "password": "********",
-  "passwordConfirmation": "********",
+  "password": "admin-password",
+  "passwordConfirmation": "",
   "port": 7878,
   "proxyBypassFilter": "",
   "proxyBypassLocalAddresses": true,
   "proxyEnabled": true,
   "proxyHostname": "proxy.local",
-  "proxyPassword": "********",
+  "proxyPassword": "proxy-password",
   "proxyPort": 8080,
   "proxyType": "http",
   "proxyUsername": "proxy-user",
-  "sslCertPassword": "********",
+  "sslCertPassword": "cert-password",
   "sslCertPath": "/config/cert.pem",
   "sslKeyPath": "/config/key.pem",
   "sslPort": 9898,

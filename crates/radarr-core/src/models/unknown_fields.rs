@@ -19,8 +19,7 @@ use serde_json::{Map, Value};
 /// twice and could override the typed field.
 ///
 /// `Debug` prints the property names only, because an unmodeled value can be
-/// a credential. Values under credential-like keys are masked when the
-/// resource is shown through [`crate::Redacted`].
+/// a credential.
 ///
 /// # Examples
 ///
@@ -119,7 +118,6 @@ mod tests {
     use serde_json::json;
 
     use super::UnknownFields;
-    use crate::{Redacted, Secrets};
 
     #[serde_with::skip_serializing_none]
     #[derive(Debug, Default, Serialize, Deserialize)]
@@ -151,15 +149,5 @@ mod tests {
         let resource = Resource::default();
         assert!(resource.extra.is_empty());
         assert_eq!(serde_json::to_value(&resource).unwrap(), json!({}));
-    }
-
-    #[test]
-    fn redacted_output_masks_a_secret_kept_as_an_unknown_field() {
-        let resource: Resource =
-            serde_json::from_value(json!({"name": "n", "apiKey": "K", "color": "blue"})).unwrap();
-        let shown = Redacted::new(&resource, &Secrets::default()).unwrap();
-        let value = shown.as_value();
-        assert_ne!(value["apiKey"], "K");
-        assert_eq!(value["color"], "blue");
     }
 }

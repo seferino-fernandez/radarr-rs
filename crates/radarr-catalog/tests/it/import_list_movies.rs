@@ -35,5 +35,5 @@ async fn list_import_list_movies_sends_every_category_flag() {
             ]
         )]
     );
-    assert_eq!(output.as_value()[0]["tmdbId"], 949);
+    assert_eq!(output[0]["tmdbId"], 949);
 }

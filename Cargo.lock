@@ -1989,7 +1989,6 @@ dependencies = [
 name = "radarr-core"
 version = "0.1.1"
 dependencies = [
- "aho-corasick",
  "bytes",
  "clap",
  "criterion",

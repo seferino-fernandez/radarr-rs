@@ -45,7 +45,7 @@ expected type, never the value sent. A result larger than `max_response_bytes`
 (default 65536, measured over the whole result) becomes a `response_too_large`
 tool error that says how to narrow the call. A failed call is a tool error with
 the error's public message and, for an error response from Radarr, its own
-`message`, `detail` or `error` text, capped at 1 KiB and redacted; it never
+`message`, `detail` or `error` text, capped at 1 KiB; it never
 carries a cause chain or the raw response body. A configuration error at
 startup prints one `radarr-mcp: <message>` line to stderr and exits with
 status 1.
@@ -294,7 +294,7 @@ default 25).
 | Tool | Description | Destructive |
 | ---- | ----------- | ----------- |
 | `radarr_get_naming_config_examples` | Render sample file and folder names from a naming configuration |  |
-| `radarr_set_host_config` | Replace the host settings with a JSON body; secrets left as ******** keep their stored value | yes |
+| `radarr_set_host_config` | Replace the host settings with a JSON body | yes |
 | `radarr_get_config` | Show one configuration section |  |
 | `radarr_set_config` | Replace one configuration section with a JSON body |  |
 
@@ -396,32 +396,23 @@ default 25).
 The provider tools take a `kind`: `indexer`, `download_client`, `import_list`,
 `notification` or `metadata` (the bulk tools take only the first three).
 
-Provider redaction follows Radarr's own API: only fields Radarr marks `password` or
-`apiKey` are masked. OAuth tokens Radarr marks only `hidden` (Trakt, Plex, Simkl and `TMDb` user import lists; Trakt notifications)
-and Discord, Slack and Webhook notification URLs are returned as Radarr returns them.
+Results are what Radarr returns, unchanged. Radarr returns `********` in place of a
+stored value in the fields it marks `password` or `apiKey`. It returns other
+secrets in full, such as OAuth tokens and Discord, Slack and Webhook notification
+URLs. `radarr_get_config` with `section: host` returns Radarr's API key and
+passwords.
 
 `radarr_create_provider` and `radarr_update_provider` take the whole object in
 `resource`. To create, fetch the full template with `radarr_get_provider_schema`
 and `implementation`, fill in the fields (including real secret values), and pass
 it without an id. To update, fetch the current object with `radarr_get_provider`,
-edit it, and pass it back whole with its `id`. Secret
-fields come back as `********`: leave the mask in place on update to keep the
-stored secret, but supply the real value on create, where a `********` field is
-rejected before anything is sent. `force_save` saves despite validation warnings
-or a failing connection test. Create, update and bulk-edit results are redacted
-like the read tools.
+edit it, and pass it back whole with its `id`. A field
+left `********` on update keeps its stored value; on create it is rejected before
+anything is sent. Radarr tests the connection with the stored value, so an update
+that changes a provider's address sends its stored secret to the new address.
+`force_save` saves despite validation warnings or a failing connection test.
 
-Keeping a secret `********` on update locks every other `fields[]` value,
-`implementation` and `configContract`: if any of them differs from the stored
-provider, the update is refused before it is sent, naming the masked secret and
-the changed keys, so a stored secret is never sent to a changed destination. To
-change them, send the real secret value in place of `********`. Top-level settings
-such as `name`, `enable`, `priority` and `tags` may change alongside a masked
-secret. Updates must use Radarr's exact key spelling (`fields`, `name`, `value`,
-`implementation`, `configContract`); a case variant of these keys is refused
-before any request. Save-time
-validation failures (HTTP 400) are returned with any `attemptedValue` under a
-secret-named property masked. A `CustomScript` notification makes Radarr run the executable at its
+A `CustomScript` notification makes Radarr run the executable at its
 `path` on the Radarr host whenever a selected event fires, so
 `radarr_create_provider` and `radarr_update_provider` with `kind: notification`
 can configure host-side execution.
@@ -432,6 +423,10 @@ can configure host-side execution.
 `-vv` info, `-vvv` debug, `-vvvv` trace). Default level precedence, highest first:
 
 `RUST_LOG`, then `-v`/`-q` (when passed), then `RADARR_LOG_LEVEL` / config `log.level`, then the default (`info`)
+
+At any of these levels the MCP protocol library, `rmcp`, logs at debug or quieter,
+because its trace events hold whole requests and results, secrets included. Only
+`RUST_LOG` can turn those on, for example `RUST_LOG=rmcp=trace`.
 
 So `radarr-mcp -q` quiets a run without touching config, while
 config / `RADARR_LOG_LEVEL` still apply when no flag is given.

@@ -7,11 +7,10 @@
 //! resource model. Kinds that are also a [`BulkProviderKind`] (indexers,
 //! download clients and import lists) add bulk edit and bulk delete.
 //!
-//! Typed [`Providers::create`] and [`Providers::update`] are guarded against
-//! the redaction mask: a create refuses a masked field, and an update refuses
-//! a masked secret kept while its destination settings change. Bulk edits
-//! through [`Providers::bulk_edit`] and raw writes through
-//! [`RadarrClient::request`] are deliberately unguarded and sent as given.
+//! Radarr returns `********` in place of a stored password or API key, and
+//! keeps the stored value when an update sends that placeholder back.
+//! [`Providers::create`] refuses it, because Radarr would save it as the
+//! secret itself.
 //!
 //! # Examples
 //!
@@ -37,11 +36,7 @@ use serde::de::DeserializeOwned;
 #[cfg(doc)]
 use crate::Error;
 use crate::client::{ProviderTestAllResult, ProviderTestResult};
-use crate::client::{fill_names, provider_test, reject_masked_fields, require_id};
-use crate::redact::{
-    provider_has_masked_field, refuse_case_variant_provider_keys, refuse_exact_extra_provider_keys,
-    refuse_masked_provider_secret_with_changed_settings,
-};
+use crate::client::{fill_names, provider_test, reject_placeholder_secrets, require_id};
 use crate::{RadarrClient, Result, models};
 
 mod sealed {
@@ -355,9 +350,6 @@ bulk_provider_kind!(
 );
 
 /// A borrowed client for one provider kind, from [`RadarrClient::providers`].
-///
-/// Reads return secrets raw; callers redact at the display boundary with
-/// [`Redacted`](crate::Redacted).
 pub struct Providers<'a, K: ProviderKind> {
     client: &'a RadarrClient,
     kind: PhantomData<fn() -> K>,
@@ -424,8 +416,6 @@ pub type ProviderId<K> = <<K as ProviderKind>::Resource as ProviderResource>::Id
 
 impl<K: ProviderKind> Providers<'_, K> {
     /// `GET /api/v3/{kind}`: Lists all configured providers.
-    ///
-    /// Secrets are returned raw; callers redact at the display boundary.
     pub async fn list(&self) -> Result<Vec<K::Resource>> {
         self.client.route(Method::GET, K::ROUTE).send().await
     }
@@ -463,19 +453,16 @@ impl<K: ProviderKind> Providers<'_, K> {
     /// `forceSave=true` is sent so Radarr saves even when its connection test
     /// fails; otherwise the parameter is omitted.
     ///
-    /// A field whose value is [`crate::REDACTION_MASK`] is rejected: a create
-    /// has no stored secret for Radarr to restore, so the real secret must be
-    /// copied in first.
-    ///
     /// # Errors
     ///
     /// Returns [`Error::Refused`] without sending a request when any field
-    /// value is the redaction mask; the message names each such field.
+    /// value is `********`, which Radarr would save as the secret itself; the
+    /// message names each such field.
     ///
     /// Radarr's HTTP 400 validation-failure array arrives as [`Error::Api`]
-    /// with the body, its secrets masked.
+    /// with the body.
     pub async fn create(&self, mut resource: K::Resource, force: ForceSave) -> Result<K::Resource> {
-        reject_masked_fields(K::NOUN, Some(resource.fields()))?;
+        reject_placeholder_secrets(K::NOUN, resource.fields())?;
         resource.set_id(None);
         self.client
             .route(Method::POST, K::ROUTE)
@@ -492,45 +479,19 @@ impl<K: ProviderKind> Providers<'_, K> {
     /// request. With [`ForceSave::Yes`], `forceSave=true` is sent; otherwise
     /// the parameter is omitted.
     ///
-    /// Field values are sent as given. A secret field holding
-    /// [`crate::REDACTION_MASK`] is sent as the mask, and Radarr keeps the
-    /// stored secret for it, so a fetched and redacted provider can be edited
-    /// and resubmitted.
-    ///
-    /// When a field holds the mask, the stored provider is fetched first.
-    /// A masked field the stored provider marks `password` or `apiKey` keeps
-    /// its secret, and the update is then refused unless `implementation`,
-    /// `configContract` and every other `fields[]` value match the stored
-    /// ones, so a stored secret is never sent to a changed destination.
-    /// Top-level settings such as `name`, `enable`, `priority` and `tags` may
-    /// change alongside a masked secret.
+    /// Field values are sent as given. Radarr keeps the stored secret of a
+    /// field holding `********`, so a fetched provider can be edited and
+    /// resubmitted.
     ///
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] without sending a request when the
     /// resource has no required `id`.
     ///
-    /// Returns [`Error::Refused`], before any request, when the resource's
-    /// `extra` holds `id`, `fields`, `implementation` or `configContract`, or
-    /// a `fields[]` entry's `extra` holds `name`, `value` or `privacy`, each
-    /// spelled exactly, which would duplicate the typed field; the message
-    /// names each such key by location but no values.
-    ///
-    /// Returns [`Error::Refused`], before any request, when the body spells
-    /// `id`, `fields`, `implementation`, `configContract` or a field's
-    /// `name`, `value` or `privacy` in another letter case, which Radarr would
-    /// bind unchecked; the message names each such key but no values.
-    ///
-    /// Returns [`Error::Refused`] without sending the update when a masked
-    /// secret is kept while another setting changed, after the GET of the
-    /// stored provider; the message names the secret fields and changed keys
-    /// but no values.
-    ///
     /// Radarr's HTTP 400 validation-failure array arrives as [`Error::Api`]
-    /// with the body, its secrets masked.
+    /// with the body.
     pub async fn update(&self, resource: K::Resource, force: ForceSave) -> Result<K::Resource> {
         let id = require_id(resource.id(), K::NOUN)?;
-        refuse_masked_provider_secret_update(&resource, || self.get(id)).await?;
         self.client
             .route(Method::PUT, K::ID_ROUTE)
             .segment(id)
@@ -596,127 +557,5 @@ impl<K: BulkProviderKind> Providers<'_, K> {
             .json(&body)
             .send_empty()
             .await
-    }
-}
-
-/// Refuses a provider update that keeps a masked secret while changing any
-/// other provider setting.
-///
-/// First refuses, before any request, a resource
-/// whose `extra` maps spell a guarded key exactly, and then one that spells a
-/// guarded key in another letter case. Fetches the stored provider with
-/// `stored`, exactly once, only when a `fields[]` value of `outgoing` is
-/// [`crate::REDACTION_MASK`]; an error from that fetch is returned unchanged.
-async fn refuse_masked_provider_secret_update<R, F>(
-    outgoing: &R,
-    stored: impl FnOnce() -> F,
-) -> Result<()>
-where
-    R: ProviderResource,
-    F: Future<Output = Result<R>>,
-{
-    refuse_exact_extra_provider_keys(outgoing)?;
-    refuse_case_variant_provider_keys(outgoing)?;
-    if !provider_has_masked_field(outgoing) {
-        return Ok(());
-    }
-    let current = stored().await?;
-    refuse_masked_provider_secret_with_changed_settings(outgoing, &current)
-}
-
-#[cfg(test)]
-mod tests {
-    use std::cell::Cell;
-
-    use super::refuse_masked_provider_secret_update;
-    use crate::models::IndexerResource;
-    use crate::{Error, REDACTION_MASK};
-
-    /// A stored indexer as Radarr returns it: its `apiKey` secret masked and
-    /// normal `baseUrl` and `categories` fields.
-    fn stored() -> IndexerResource {
-        serde_json::from_value(serde_json::json!({
-            "id": 5,
-            "name": "Synthetic Newznab",
-            "implementation": "Newznab",
-            "configContract": "NewznabSettings",
-            "enableRss": true,
-            "priority": 25,
-            "fields": [
-                {"name": "apiKey", "value": REDACTION_MASK, "privacy": "apiKey"},
-                {"name": "baseUrl", "value": "https://indexer.example.test", "privacy": "normal"},
-                {"name": "categories", "value": [2000, 2010], "privacy": "normal"}
-            ],
-            "tags": []
-        }))
-        .unwrap()
-    }
-
-    /// Runs the guard on `outgoing` with a fake fetch that returns
-    /// [`stored`], returning the guard's result and the number of fetches.
-    async fn guard(outgoing: &IndexerResource) -> (crate::Result<()>, u32) {
-        let fetches = Cell::new(0_u32);
-        let result = refuse_masked_provider_secret_update(outgoing, || {
-            fetches.set(fetches.get().saturating_add(1));
-            async { Ok(stored()) }
-        })
-        .await;
-        (result, fetches.get())
-    }
-
-    #[tokio::test]
-    async fn guard_never_fetches_without_a_mask_or_after_an_extra_or_case_refusal() {
-        let mut unmasked = stored();
-        unmasked.fields.as_mut().unwrap()[0].value = Some(serde_json::json!("real-key-71c2"));
-        unmasked.fields.as_mut().unwrap()[1].value =
-            Some(serde_json::json!("https://elsewhere.example.test"));
-        let (result, fetches) = guard(&unmasked).await;
-        result.unwrap();
-        assert_eq!(fetches, 0);
-
-        let mut exact = stored();
-        exact.extra = serde_json::from_value(serde_json::json!({"id": 987_654})).unwrap();
-        let (exact_result, exact_fetches) = guard(&exact).await;
-        assert!(
-            matches!(&exact_result, Err(Error::Refused { keys, .. }) if keys == &["extra.id"]),
-            "unexpected exact_result: {exact_result:?}"
-        );
-        assert_eq!(exact_fetches, 0);
-
-        let mut variant = stored();
-        variant.extra =
-            serde_json::from_value(serde_json::json!({"Implementation": "Torznab"})).unwrap();
-        let (variant_result, variant_fetches) = guard(&variant).await;
-        assert!(
-            matches!(&variant_result, Err(Error::Refused { keys, .. }) if keys == &["Implementation"]),
-            "unexpected variant_result: {variant_result:?}"
-        );
-        assert_eq!(variant_fetches, 0);
-    }
-
-    #[tokio::test]
-    async fn guard_fetches_once_for_a_masked_secret_with_nothing_else_changed() {
-        let mut outgoing = stored();
-        outgoing.name = Some("Renamed Newznab".to_owned());
-        let (result, fetches) = guard(&outgoing).await;
-        result.unwrap();
-        assert_eq!(fetches, 1);
-    }
-
-    #[tokio::test]
-    async fn guard_refuses_a_masked_secret_when_one_normal_field_changed() {
-        let mut outgoing = stored();
-        outgoing.fields.as_mut().unwrap()[1].value =
-            Some(serde_json::json!("https://elsewhere.example.test"));
-        let (result, fetches) = guard(&outgoing).await;
-        match result {
-            Err(Error::Refused { message, keys }) => {
-                assert_eq!(keys, ["apiKey", "baseUrl"]);
-                assert!(message.contains("apiKey (baseUrl)"), "message: {message}");
-                assert!(!message.contains("example.test"), "message: {message}");
-            }
-            other => panic!("expected a refusal, got {other:?}"),
-        }
-        assert_eq!(fetches, 1);
     }
 }

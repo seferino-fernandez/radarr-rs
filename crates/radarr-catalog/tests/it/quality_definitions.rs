@@ -22,7 +22,7 @@ async fn list_quality_definitions_reads_every_definition() {
         common::received(&server),
         [sent("GET", "/api/v3/qualitydefinition", &[])]
     );
-    assert_eq!(output.as_value()[0]["title"], "SDTV");
+    assert_eq!(output[0]["title"], "SDTV");
 }
 
 #[tokio::test]
@@ -43,7 +43,7 @@ async fn get_quality_definition_limits_reads_the_size_bounds() {
         common::received(&server),
         [sent("GET", "/api/v3/qualitydefinition/limits", &[])]
     );
-    assert_eq!(output.as_value()["max"], 2000);
+    assert_eq!(output["max"], 2000);
 }
 
 #[tokio::test]
@@ -70,5 +70,5 @@ async fn bulk_update_quality_definitions_puts_the_array() {
         common::body(&server, 0),
         json!([{ "id": 1, "minSize": 1.0 }, { "id": 2 }])
     );
-    assert_eq!(output.as_value()[1]["id"], 2);
+    assert_eq!(output[1]["id"], 2);
 }

@@ -15,7 +15,7 @@ async fn delete_backup_deletes_it_and_reports_the_id() {
         common::received(&server),
         [sent("DELETE", "/api/v3/system/backup/1", &[])]
     );
-    assert_eq!(output.as_value()["backupIds"], json!([1]));
+    assert_eq!(output["backupIds"], json!([1]));
 }
 
 #[tokio::test]
@@ -34,7 +34,7 @@ async fn restore_backup_posts_the_restore_of_one_backup() {
         common::received(&server),
         [sent("POST", "/api/v3/system/backup/restore/1", &[])]
     );
-    assert_eq!(output.as_value()["restartRequired"], true);
+    assert_eq!(output["restartRequired"], true);
 }
 
 #[tokio::test]

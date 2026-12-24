@@ -38,7 +38,7 @@ pub(crate) trait Prepared {
     /// What the command is about to do, when its policy is destructive.
     fn confirmation(&self) -> Option<Confirmation>;
 
-    /// Runs the operation and builds its redacted outcome.
+    /// Runs the operation and builds its outcome.
     fn run<'a>(
         self: Box<Self>,
         client: &'a RadarrClient,
@@ -144,8 +144,8 @@ impl<O: CliOperation> Prepared for Ready<O> {
                         })
                     }
                 })?;
-            let failed_check = O::failed_check(data.as_value());
-            let mut outcome = Outcome::view(data.erase(), O::SPEC.view);
+            let failed_check = O::failed_check(&data);
+            let mut outcome = Outcome::view(data, O::SPEC.view);
             if let Some(note) = O::SPEC.cli.and_then(|face| face.note) {
                 outcome = outcome.note(note.to_owned());
             }

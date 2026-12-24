@@ -32,7 +32,7 @@ async fn list_queue_sends_the_page_and_filters() {
             &[("page", "1"), ("pageSize", "25"), ("movieIds", "7")]
         )]
     );
-    assert_eq!(output.as_value()["total_records"], 1);
+    assert_eq!(output["total_records"], 1);
 }
 
 fn removal() -> QueueRemoval {
@@ -83,7 +83,7 @@ async fn removing_several_queue_items_deletes_them_in_bulk() {
         [sent("DELETE", "/api/v3/queue/bulk", REMOVAL_QUERY)]
     );
     assert_eq!(common::body(&server, 0), json!({ "ids": [4, 5] }));
-    assert_eq!(output.as_value()["queueItemIds"], json!([4, 5]));
+    assert_eq!(output["queueItemIds"], json!([4, 5]));
 }
 
 #[tokio::test]

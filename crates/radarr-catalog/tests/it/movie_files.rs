@@ -15,7 +15,7 @@ async fn delete_movie_file_deletes_it() {
         common::received(&server),
         [sent("DELETE", "/api/v3/moviefile/5", &[])]
     );
-    assert_eq!(output.as_value()["movieFileIds"], json!([5]));
+    assert_eq!(output["movieFileIds"], json!([5]));
 }
 
 #[tokio::test]
@@ -44,5 +44,5 @@ async fn bulk_delete_movie_files_reads_their_movies_then_deletes_per_movie() {
             sent("DELETE", "/api/v3/moviefile/bulk", &[]),
         ]
     );
-    assert_eq!(output.as_value()["movieFileIds"], json!([5, 6]));
+    assert_eq!(output["movieFileIds"], json!([5, 6]));
 }

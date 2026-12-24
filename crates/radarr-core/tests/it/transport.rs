@@ -1,6 +1,6 @@
 //! Real-HTTP behaviour of the transport against a `wiremock` server: the
-//! headers every request carries, redirects, timeouts, the error-body cap and
-//! redaction, `Retry-After`, path and query encoding, multipart uploads and
+//! headers every request carries, redirects, timeouts, error bodies and their
+//! cap, `Retry-After`, path and query encoding, multipart uploads and
 //! streamed downloads, and the tracing events.
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -406,69 +406,22 @@ async fn an_error_body_of_exactly_the_limit_is_kept() {
 }
 
 #[tokio::test]
-async fn an_echoed_provider_field_never_shows_the_configured_key() {
+async fn an_error_body_is_kept_byte_for_byte() {
     let server = MockServer::start().await;
-    let body = serde_json::json!({
-        "message": "bad",
-        "fields": [{"name": "apiKey", "value": KEY}],
-    });
-    let api = api_error_for(&server, ResponseTemplate::new(400).set_body_json(body))
-        .await
-        .expect("an unsuccessful status is an Error::Api");
-    assert!(!api.message().contains(KEY), "{api:?}");
-    let err = Error::Api(api);
-    assert_eq!(err.to_string(), "API error (400): bad");
-    assert!(!format!("{err:?}").contains(KEY), "{err:?}");
-}
-
-#[tokio::test]
-async fn an_echoed_url_never_shows_the_configured_key() {
-    let server = MockServer::start().await;
-    let body = format!("could not reach http://h/?apikey={KEY}");
-    let api = api_error_for(&server, ResponseTemplate::new(500).set_body_string(body))
-        .await
-        .expect("an unsuccessful status is an Error::Api");
-    let err = Error::Api(api);
-    assert_eq!(
-        err.to_string(),
-        "API error (500): could not reach http://h/?apikey=********"
+    let body = format!(
+        r#"{{ "message" : "The Secret: Dare failed" ,"password":"hunter2","url":"http://u:p@h/?apikey={KEY}"}}"#
     );
-    assert!(!format!("{err:?}").contains(KEY), "{err:?}");
-}
-
-#[tokio::test]
-async fn an_error_body_masks_secrets_under_sensitive_keys_and_in_urls() {
-    let server = MockServer::start().await;
-    let body = serde_json::json!({
-        "Password": "hunter2",
-        "nested": {"api%5Fkey": "abc123", "proxyToken": 7},
-        "url": "http://user:pw-9@h:7878/x?a=1&PassKey=pk-5&b=2",
-        "fields": [{"name": "secret", "value": "s-3"}, {"name": "host", "value": "h"}],
-    });
-    let api = api_error_for(&server, ResponseTemplate::new(500).set_body_json(body))
-        .await
-        .expect("an unsuccessful status is an Error::Api");
-    let message: serde_json::Value =
-        serde_json::from_str(api.message()).expect("the masked body is still JSON");
-    assert_eq!(
-        message,
-        serde_json::json!({
-            "Password": "********",
-            "nested": {"api%5Fkey": "********", "proxyToken": "********"},
-            "url": "http://********@h:7878/x?a=1&PassKey=********&b=2",
-            "fields": [{"name": "secret", "value": "********"}, {"name": "host", "value": "h"}],
-        })
-    );
-}
-
-#[tokio::test]
-async fn an_unchanged_error_body_keeps_its_bytes() {
-    let server = MockServer::start().await;
-    let body = r#"{ "title" : "One or more validation errors occurred." ,"errors":{"name":["x"]}}"#;
-    let api = api_error_for(&server, ResponseTemplate::new(400).set_body_string(body))
-        .await
-        .expect("an unsuccessful status is an Error::Api");
+    let api = api_error_for(
+        &server,
+        ResponseTemplate::new(400).set_body_string(body.clone()),
+    )
+    .await
+    .expect("an unsuccessful status is an Error::Api");
     assert_eq!(api.message(), body);
+    assert_eq!(
+        Error::Api(api).to_string(),
+        "API error (400): The Secret: Dare failed"
+    );
 }
 
 #[tokio::test]

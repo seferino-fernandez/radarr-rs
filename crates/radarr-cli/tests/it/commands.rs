@@ -885,22 +885,20 @@ fn with_field_value(mut resource: Value, name: &str, value: &str) -> Value {
     resource
 }
 
-/// Asserts a provider written as `format` never shows [`PROVIDER_SECRET`];
-/// JSON, which shows every field, shows the mask and `visible`, and the
-/// table card shows the provider's `name`.
-fn assert_masked_in(format: &str, stdout: &str, visible: &str, name: &str) {
+/// Asserts a provider written as `format` shows what Radarr returned: JSON
+/// every field, the table card the provider's `name`.
+fn assert_shown_in(format: &str, stdout: &str, visible: &str, name: &str) {
     if format == "json" {
-        assert_masked(stdout, visible);
+        assert_shown(stdout, visible);
     } else {
-        assert!(!stdout.contains(PROVIDER_SECRET), "leaked: {stdout}");
         assert!(stdout.contains(name), "name missing: {stdout}");
     }
 }
 
-/// Asserts `stdout` masks [`PROVIDER_SECRET`] and still shows `visible`.
-fn assert_masked(stdout: &str, visible: &str) {
-    assert!(!stdout.contains(PROVIDER_SECRET), "leaked: {stdout}");
-    assert!(stdout.contains("********"), "not masked: {stdout}");
+/// Asserts `stdout` shows [`PROVIDER_SECRET`] and `visible` as Radarr
+/// returned them.
+fn assert_shown(stdout: &str, visible: &str) {
+    assert!(stdout.contains(PROVIDER_SECRET), "secret missing: {stdout}");
     assert!(stdout.contains(visible), "visible field missing: {stdout}");
 }
 
@@ -919,21 +917,20 @@ fn indexers_create_malformed_stdin_fails_before_any_request() {
 }
 
 #[test]
-fn indexers_create_with_masked_secret_is_rejected_before_any_request() {
+fn indexers_create_with_a_placeholder_secret_is_rejected_before_any_request() {
     let server = Server::new();
     server.mock_any().times(0).reply(Canned::status(500));
 
-    // `get -o json` output resubmitted as a create still holds the mask.
-    let masked = with_field_value(indexer_with_secret(), "apiKey", "********");
+    // `get -o json` output resubmitted as a create still holds the placeholder.
+    let copied = with_field_value(indexer_with_secret(), "apiKey", "********");
     radarr(&server)
         .args(["indexers", "create", "--file", "-"])
-        .write_stdin(masked.to_string())
+        .write_stdin(copied.to_string())
         .assert()
         .failure()
         .stderr(
-            predicates::str::contains("cannot create indexer").and(predicates::str::contains(
-                "a masked value cannot be created",
-            )),
+            predicates::str::contains("cannot create indexer")
+                .and(predicates::str::contains("fill in the real value")),
         );
     server.verify();
 }
@@ -971,7 +968,7 @@ const WRITE_CASES: [ProviderCase; 2] = [
 ];
 
 #[test]
-fn provider_create_force_save_masks_the_returned_secret_in_table_and_json() {
+fn provider_create_force_save_shows_the_returned_provider_in_table_and_json() {
     for case in &WRITE_CASES {
         for format in ["table", "json"] {
             let server = Server::new();
@@ -1002,28 +999,17 @@ fn provider_create_force_save_masks_the_returned_secret_in_table_and_json() {
                     ])
                     .write_stdin(template.to_string()),
             );
-            assert_masked_in(format, &stdout, case.visible, case.name);
+            assert_shown_in(format, &stdout, case.visible, case.name);
             server.verify();
         }
     }
 }
 
 #[test]
-fn provider_update_sends_the_mask_and_masks_the_returned_secret_in_table_and_json() {
+fn provider_update_sends_the_placeholder_and_shows_the_returned_provider_in_table_and_json() {
     for case in &WRITE_CASES {
         for format in ["table", "json"] {
             let server = Server::new();
-            // The stored provider, read to check the kept mask; Radarr masks
-            // the secret on every read.
-            server
-                .mock(Method::GET, format!("{}/{}", case.route, case.id))
-                .times(1)
-                .reply(Canned::status(200).with_json(&with_field_value(
-                    (case.fixture)(),
-                    case.secret_field,
-                    "********",
-                )));
-            // Radarr restores the stored secret and returns it in full.
             server
                 .mock(Method::PUT, format!("{}/{}", case.route, case.id))
                 .no_query("forceSave")
@@ -1034,7 +1020,7 @@ fn provider_update_sends_the_mask_and_masks_the_returned_secret_in_table_and_jso
                 .times(1)
                 .reply(Canned::status(202).with_json(&(case.fixture)()));
 
-            // Edited `get -o json` output: the secret is still the mask.
+            // Edited `get -o json` output: the secret is still the placeholder.
             let edited = with_field_value((case.fixture)(), case.secret_field, "********");
             let stdout = stdout_of(
                 radarr(&server)
@@ -1049,7 +1035,7 @@ fn provider_update_sends_the_mask_and_masks_the_returned_secret_in_table_and_jso
                     ])
                     .write_stdin(edited.to_string()),
             );
-            assert_masked_in(format, &stdout, case.visible, case.name);
+            assert_shown_in(format, &stdout, case.visible, case.name);
             server.verify();
         }
     }
@@ -1109,16 +1095,6 @@ fn notifications_and_metadata_create_and_update_call_their_routes() {
             .mock(Method::POST, route)
             .times(1)
             .reply(Canned::status(201).with_json(&fixture));
-        // The stored provider, read to check the kept mask; Radarr masks the
-        // secret on every read.
-        server
-            .mock(Method::GET, format!("{route}/{id}"))
-            .times(1)
-            .reply(Canned::status(200).with_json(&with_field_value(
-                fixture.clone(),
-                "apiKey",
-                "********",
-            )));
         server
             .mock(Method::PUT, format!("{route}/{id}"))
             .query("forceSave", "true")
@@ -1130,7 +1106,7 @@ fn notifications_and_metadata_create_and_update_call_their_routes() {
                 .args(["--output", "json", noun, "create", "--file", "-"])
                 .write_stdin(fixture.to_string()),
         );
-        assert_masked(&stdout, visible);
+        assert_shown(&stdout, visible);
         let edited = with_field_value(fixture, "apiKey", "********");
         let updated = stdout_of(
             radarr(&server)
@@ -1146,13 +1122,13 @@ fn notifications_and_metadata_create_and_update_call_their_routes() {
                 ])
                 .write_stdin(edited.to_string()),
         );
-        assert_masked(&updated, visible);
+        assert_shown(&updated, visible);
         server.verify();
     }
 }
 
 #[test]
-fn indexers_bulk_edit_maps_every_flag_to_its_body_field_and_masks_the_result() {
+fn indexers_bulk_edit_maps_every_flag_to_its_body_field_and_prints_the_result() {
     let server = Server::new();
     server
         .mock(Method::PUT, "/api/v3/indexer/bulk")
@@ -1188,12 +1164,12 @@ fn indexers_bulk_edit_maps_every_flag_to_its_body_field_and_masks_the_result() {
         "--apply-tags",
         "add",
     ]));
-    assert_masked(&stdout, "https://api.nzbgeek.example");
+    assert_shown(&stdout, "https://api.nzbgeek.example");
     server.verify();
 }
 
 #[test]
-fn download_clients_bulk_edit_maps_every_flag_to_its_body_field_and_masks_the_result() {
+fn download_clients_bulk_edit_maps_every_flag_to_its_body_field_and_prints_the_result() {
     let server = Server::new();
     server
         .mock(Method::PUT, "/api/v3/downloadclient/bulk")
@@ -1229,12 +1205,12 @@ fn download_clients_bulk_edit_maps_every_flag_to_its_body_field_and_masks_the_re
         "--apply-tags",
         "replace",
     ]));
-    assert_masked(&stdout, "sab.example");
+    assert_shown(&stdout, "sab.example");
     server.verify();
 }
 
 #[test]
-fn import_lists_bulk_edit_maps_every_flag_to_its_body_field_and_masks_the_result() {
+fn import_lists_bulk_edit_maps_every_flag_to_its_body_field_and_prints_the_result() {
     let server = Server::new();
     server
         .mock(Method::PUT, "/api/v3/importlist/bulk")
@@ -1273,7 +1249,7 @@ fn import_lists_bulk_edit_maps_every_flag_to_its_body_field_and_masks_the_result
         "--apply-tags",
         "remove",
     ]));
-    assert_masked(&stdout, "visible-auth-user");
+    assert_shown(&stdout, "visible-auth-user");
     server.verify();
 }
 
@@ -1299,7 +1275,7 @@ fn indexers_bulk_edit_without_tag_sends_no_tags_or_apply_tags() {
         "--priority",
         "7",
     ]));
-    assert_masked(&stdout, "https://api.nzbgeek.example");
+    assert_shown(&stdout, "https://api.nzbgeek.example");
     server.verify();
 }
 
@@ -1325,7 +1301,7 @@ fn download_clients_bulk_edit_without_tag_sends_no_tags_or_apply_tags() {
         "--enable",
         "false",
     ]));
-    assert_masked(&stdout, "sab.example");
+    assert_shown(&stdout, "sab.example");
     server.verify();
 }
 
@@ -1351,7 +1327,7 @@ fn import_lists_bulk_edit_without_tag_sends_no_tags_or_apply_tags() {
         "--enable",
         "true",
     ]));
-    assert_masked(&stdout, "visible-auth-user");
+    assert_shown(&stdout, "visible-auth-user");
     server.verify();
 }
 

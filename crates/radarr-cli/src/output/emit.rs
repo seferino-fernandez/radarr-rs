@@ -3,7 +3,6 @@
 use std::io::{BufWriter, Write};
 
 use radarr_catalog::View;
-use radarr_core::Redacted;
 use serde_json::Value;
 
 use super::receipt::Receipt;
@@ -12,8 +11,8 @@ use crate::error::{CliError, CliResult, IoError};
 
 /// What a command produced, before anything is written.
 enum Body {
-    /// A redacted API result and the view that shows it.
-    View(Redacted<Value>, View),
+    /// An API result and the view that shows it.
+    View(Value, View),
     /// Text written as is in every format.
     Raw(String),
     /// Files written to disk; nothing goes to stdout.
@@ -45,8 +44,8 @@ impl Outcome {
         self
     }
 
-    /// A redacted API result, written as `view` shows it.
-    pub(crate) const fn view(data: Redacted<Value>, view: View) -> Self {
+    /// An API result, written as `view` shows it.
+    pub(crate) const fn view(data: Value, view: View) -> Self {
         Self::new(Body::View(data, view))
     }
 
@@ -75,7 +74,7 @@ impl Outcome {
             return Err(CliError::CheckFailed(message.clone()));
         }
         match &self.body {
-            Body::View(data, View::Receipt) => Receipt::read(data.as_value())
+            Body::View(data, View::Receipt) => Receipt::read(data)
                 .queued_message()
                 .map_or(Ok(()), |message| Err(CliError::Queued(message))),
             Body::View(..) | Body::Raw(_) | Body::Written => Ok(()),
@@ -97,7 +96,7 @@ pub(crate) fn emit(
     let status = outcome.status();
     let mut w = BufWriter::new(out);
     let written = match &outcome.body {
-        Body::View(data, shown) => view::write(&mut w, format, width, shown, data.as_value()),
+        Body::View(data, shown) => view::write(&mut w, format, width, shown, data),
         Body::Raw(text) => print_raw(&mut w, text),
         Body::Written => Ok(()),
     }
@@ -106,7 +105,7 @@ pub(crate) fn emit(
     let (_out, _unwritten) = w.into_parts();
     written?;
     let paging_note = match &outcome.body {
-        Body::View(data, _) => view::paging_note(data.as_value(), format),
+        Body::View(data, _) => view::paging_note(data, format),
         Body::Raw(_) | Body::Written => None,
     };
     for note in paging_note.iter().chain(&outcome.notes) {
@@ -121,20 +120,13 @@ mod tests {
     use std::io;
     use std::rc::Rc;
 
-    use radarr_core::Secrets;
     use serde_json::json;
 
     use super::*;
 
-    fn redacted(value: &Value) -> Redacted<Value> {
-        Redacted::new(value, &Secrets::default()).unwrap()
-    }
-
     fn receipt(queued: bool) -> Outcome {
         Outcome::view(
-            redacted(
-                &json!({"operation": "refresh", "commandIds": [9], "count": 1, "queued": queued}),
-            ),
+            json!({"operation": "refresh", "commandIds": [9], "count": 1, "queued": queued}),
             View::Receipt,
         )
     }
@@ -171,7 +163,7 @@ mod tests {
 
     #[test]
     fn a_queued_flag_outside_a_receipt_is_plain_data() {
-        let outcome = Outcome::view(redacted(&json!({"queued": true})), View::JsonOnly);
+        let outcome = Outcome::view(json!({"queued": true}), View::JsonOnly);
         emitted(&outcome, OutputFormat::Json).0.unwrap();
     }
 
@@ -293,9 +285,7 @@ mod tests {
 
     fn paged_outcome() -> Outcome {
         Outcome::view(
-            redacted(
-                &json!({"items": [1], "count": 1, "page": 2, "page_size": 2, "total_records": 5}),
-            ),
+            json!({"items": [1], "count": 1, "page": 2, "page_size": 2, "total_records": 5}),
             View::JsonOnly,
         )
         .note("hint".to_owned())

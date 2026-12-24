@@ -20,7 +20,7 @@ async fn list_quality_profiles_reads_every_profile() {
         common::received(&server),
         [sent("GET", "/api/v3/qualityprofile", &[])]
     );
-    assert_eq!(output.as_value()[0]["name"], "HD");
+    assert_eq!(output[0]["name"], "HD");
 }
 
 #[tokio::test]
@@ -39,7 +39,7 @@ async fn get_quality_profile_reads_one_profile() {
         common::received(&server),
         [sent("GET", "/api/v3/qualityprofile/2", &[])]
     );
-    assert_eq!(output.as_value()["id"], 2);
+    assert_eq!(output["id"], 2);
 }
 
 #[tokio::test]
@@ -56,7 +56,7 @@ async fn delete_quality_profile_deletes_it_and_reports_the_id() {
         [sent("DELETE", "/api/v3/qualityprofile/3", &[])]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "delete", "qualityProfileIds": [3], "count": 1, "queued": false })
+        output,
+        json!({ "operation": "delete", "qualityProfileIds": [3], "count": 1, "queued": false })
     );
 }

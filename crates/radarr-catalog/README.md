@@ -13,7 +13,7 @@ Each Radarr operation is described once, as a type implementing [`Operation`]:
 - its typed `Params`, built from `radarr-core`'s validated ids and query
   types;
 - `call`, which runs the parameters through a `RadarrClient` resource
-  handle, and `handle`, which redacts the result once into `Redacted` output.
+  handle, and `handle`, which returns the result as JSON.
 
 [`visit`] walks the whole catalogue in CLI help order. The adapters build their
 command tree and tool list from it, so both surfaces cover the same

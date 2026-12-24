@@ -7,7 +7,7 @@ use std::hash::Hash;
 use reqwest::Method;
 
 use super::RadarrClient;
-use super::error_body::{MAX_ERROR_BODY_BYTES, read_capped};
+use super::error_body::{MAX_ERROR_BODY_BYTES, body_error, read_capped, reply_error};
 use crate::Result;
 
 /// Describes one provider field that failed server-side validation.
@@ -126,7 +126,7 @@ pub(crate) async fn test(
     if status == reqwest::StatusCode::BAD_REQUEST {
         let failures = read_capped(response).await?;
         if failures.len() > MAX_ERROR_BODY_BYTES {
-            return Err(client.transport().api_error_from_body(status, &failures));
+            return Err(body_error(status, &failures));
         }
         let wire: Vec<WireValidationFailure> = super::transport::decode(&failures, route)?;
         return Ok(ProviderTestResult {
@@ -134,7 +134,7 @@ pub(crate) async fn test(
             validation_failures: wire.into_iter().map(Into::into).collect(),
         });
     }
-    Err(client.transport().api_error(response).await)
+    Err(reply_error(response).await)
 }
 
 /// `POST /api/v3/{kind}/testall`: tests every configured provider of a kind.
@@ -154,7 +154,7 @@ where
     let response = request.send_unchecked().await?;
     let status = response.status();
     if !status.is_success() && status != reqwest::StatusCode::BAD_REQUEST {
-        return Err(client.transport().api_error(response).await);
+        return Err(reply_error(response).await);
     }
     // A 400 is read in full: its results array grows with the number of
     // providers and can pass the error-body cap.
@@ -164,7 +164,7 @@ where
     } else if let Ok(wire) = serde_json::from_slice(&body) {
         wire
     } else {
-        return Err(client.transport().api_error_from_body(status, &body));
+        return Err(body_error(status, &body));
     };
     wire.into_iter()
         .map(|w| {

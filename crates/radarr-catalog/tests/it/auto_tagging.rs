@@ -15,5 +15,5 @@ async fn delete_auto_tagging_deletes_the_rule() {
         common::received(&server),
         [sent("DELETE", "/api/v3/autotagging/3", &[])]
     );
-    assert_eq!(output.as_value()["autoTaggingIds"], json!([3]));
+    assert_eq!(output["autoTaggingIds"], json!([3]));
 }

@@ -28,7 +28,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::handle::handle;
-use super::{RadarrClient, host_config, require_id};
+use super::{RadarrClient, require_id};
 #[cfg(doc)]
 use crate::Error;
 use crate::{Result, models};
@@ -105,38 +105,14 @@ config_section! {
     ImportList => models::ImportListConfigResource, "/api/v3/config/importlist";
     /// Metadata settings (certification country), at `/api/v3/config/metadata`.
     Metadata => models::MetadataConfigResource, "/api/v3/config/metadata";
+    /// Host settings (bind address, authentication, SSL, proxy), at
+    /// `/api/v3/config/host`.
+    ///
+    /// Radarr returns the API key and passwords as stored, and keeps the
+    /// stored password when its own value is sent back.
+    Host => models::HostConfigResource, "/api/v3/config/host";
     /// UI settings (date and time formats, language, theme), at `/api/v3/config/ui`.
     Ui => models::UiConfigResource, "/api/v3/config/ui";
-}
-
-/// Host settings (bind address, authentication, SSL, proxy), at
-/// `/api/v3/config/host`.
-///
-/// Reads return secrets raw; callers redact them for display. A write
-/// restores masked secrets and sanitizes errors as
-/// [`ServerConfig::set`] describes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Host {}
-
-impl sealed::Sealed for Host {}
-
-impl ConfigSection for Host {
-    type Resource = models::HostConfigResource;
-    const ROUTE: &'static str = "/api/v3/config/host";
-
-    async fn put(
-        client: &RadarrClient,
-        resource: models::HostConfigResource,
-        _: sealed::Token,
-    ) -> Result<models::HostConfigResource> {
-        host_config::prepare(
-            resource,
-            || async move { client.config().get::<Self>().await },
-        )
-        .await?
-        .send(client)
-        .await
-    }
 }
 
 /// Candidate naming config for [`ServerConfig::naming_examples`].
@@ -187,53 +163,10 @@ impl ServerConfig<'_> {
     /// `PUT /api/v3/config/{section}/{id}`: replaces the section with
     /// `resource`, at the body's own id, and returns Radarr's saved copy.
     ///
-    /// # Host secrets
-    ///
-    /// For [`Host`], a secret holding [`REDACTION_MASK`](crate::REDACTION_MASK)
-    /// (as [`Redacted`](crate::Redacted) output shows it) means "unchanged": when any
-    /// secret is masked, the current host config is fetched once and each
-    /// masked secret is replaced with the server's value before the PUT.
-    /// Every other value is sent as given. Nothing is fetched when no secret
-    /// is masked.
-    ///
-    /// A masked secret is not kept when its destination changed: proxy
-    /// host/port/type/username for `proxyPassword`, OIDC authority/client id
-    /// for `oidcClientSecret`, SSL cert/key path for `sslCertPassword`.
-    /// Send the real secret value to use it with the new destination.
-    ///
-    /// Before any request, rejects `extra` keys that spell a secret or bound
-    /// destination key in another letter case, or duplicate a present typed
-    /// field (including explicit `null`). This applies even without a masked
-    /// secret. Exact guarded keys in `extra` remain allowed when their typed
-    /// fields are absent; non-guarded keys pass through unchanged.
-    ///
-    /// When secrets were restored and the PUT fails, each restored value in
-    /// the error's text is replaced with
-    /// [`REDACTION_MASK`](crate::REDACTION_MASK), so a validation body echoing
-    /// it (`attemptedValue`) does not carry it unmasked. In a JSON body each
-    /// string (key or value) is decoded on its own, and one holding a restored
-    /// value is masked and re-encoded; every other byte is kept. Text that is
-    /// not JSON is masked wherever a restored value appears raw, JSON-escaped,
-    /// or escaped the way Radarr's .NET `System.Text.Json` encoder writes it.
-    /// Text that was not JSON but is JSON once masked is then masked per
-    /// string as a JSON body is. If a JSON string does not decode, the whole
-    /// error body is withheld and replaced with a fixed message saying a
-    /// string could not be decoded; if a string still holds a restored value
-    /// once masked, it is replaced with one saying the response echoed a
-    /// restored secret, which wins when a body hits both. An [`Error::Api`]
-    /// keeps its status.
-    ///
-    /// The raw [`RadarrClient::request`] bypasses this restore-and-sanitize
-    /// path by design.
-    ///
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] before any request when the body has
-    /// no id. For [`Host`], returns [`Error::Refused`] before any request for
-    /// a guarded case variant or duplicate in `extra`, or when a masked
-    /// secret's destination changed (after the current-config GET, with no
-    /// PUT sent), or [`Error::Deserialization`] if the body cannot be
-    /// converted to JSON (or converted back after restoring secrets).
+    /// no id.
     pub async fn set<C: ConfigSection>(&self, resource: C::Resource) -> Result<C::Resource> {
         C::put(self.client, resource, sealed::Token).await
     }

@@ -20,7 +20,7 @@ async fn list_custom_formats_reads_every_format() {
         common::received(&server),
         [sent("GET", "/api/v3/customformat", &[])]
     );
-    assert_eq!(output.as_value()[0]["name"], "x265");
+    assert_eq!(output[0]["name"], "x265");
 }
 
 #[tokio::test]
@@ -37,8 +37,8 @@ async fn delete_custom_format_deletes_it_and_reports_the_id() {
         [sent("DELETE", "/api/v3/customformat/5", &[])]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "delete", "customFormatIds": [5], "count": 1, "queued": false })
+        output,
+        json!({ "operation": "delete", "customFormatIds": [5], "count": 1, "queued": false })
     );
 }
 
@@ -58,10 +58,7 @@ async fn get_custom_format_schema_reads_the_specification_templates() {
         common::received(&server),
         [sent("GET", "/api/v3/customformat/schema", &[])]
     );
-    assert_eq!(
-        output.as_value()[0]["implementation"],
-        "ReleaseTitleSpecification"
-    );
+    assert_eq!(output[0]["implementation"], "ReleaseTitleSpecification");
 }
 
 #[tokio::test]
@@ -79,7 +76,7 @@ async fn bulk_delete_custom_formats_deletes_them_and_reports_the_ids() {
     );
     assert_eq!(common::body(&server, 0), json!({ "ids": [1, 2] }));
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "bulk-delete", "customFormatIds": [1, 2], "count": 2, "queued": false })
+        output,
+        json!({ "operation": "bulk-delete", "customFormatIds": [1, 2], "count": 2, "queued": false })
     );
 }

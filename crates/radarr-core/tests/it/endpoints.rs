@@ -1687,7 +1687,6 @@ async fn indexer_get_stays_faithful_to_raw_secret() {
         }))
         .unwrap()
     );
-    // Reads return the raw secret; redaction happens when a value is shown.
     let fields = indexer.fields.unwrap();
     assert_eq!(fields[0].value, Some(serde_json::json!("secret")));
     common::assert_query(&server, "GET", "/api/v3/indexer/1", &[]);
@@ -4744,444 +4743,54 @@ async fn host_config_set_sends_allowed_hosts_trusted_networks_ssl_key_and_oidc_f
 }
 
 #[tokio::test]
-async fn host_config_set_restores_masked_secrets_from_one_get() {
-    let server = radarr_core::testing::InMemory::new();
-    server.respond(
-        Method::GET,
-        "/api/v3/config/host",
-        Canned::status(200).with_json(&host_config_body()),
-    );
-    server.respond(
-        Method::PUT,
-        "/api/v3/config/host/1",
-        Canned::status(202).with_json(&host_config_body()),
-    );
-    let mut outgoing = host_config_body();
-    for key in [
-        "password",
-        "passwordConfirmation",
-        "sslCertPassword",
-        "proxyPassword",
-        "oidcClientSecret",
-    ] {
-        outgoing[key] = serde_json::json!(radarr_core::REDACTION_MASK);
-    }
-    outgoing["port"] = serde_json::json!(7879);
-    outgoing["allowedHosts"] = serde_json::json!("radarr.local");
-    let cfg: models::HostConfigResource = serde_json::from_value(outgoing).unwrap();
-    common::client(&server)
-        .config()
-        .set::<config::Host>(cfg)
-        .await
-        .unwrap();
-    common::assert_query(&server, "GET", "/api/v3/config/host", &[]);
-    common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/config/host",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({
-                    "password": "admin-password",
-                    "passwordConfirmation": "",
-                    "sslCertPassword": "cert-password",
-                    "proxyPassword": "proxy-password",
-                    "oidcClientSecret": "oidc-client-secret",
-                    "port": 7879,
-                    "allowedHosts": "radarr.local"
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-}
-
-#[tokio::test]
-async fn host_config_set_without_masked_secrets_skips_the_get() {
-    let server = radarr_core::testing::InMemory::new();
-    server.respond(
-        Method::GET,
-        "/api/v3/config/host",
-        Canned::status(200).with_json(&host_config_body()),
-    );
-    server.respond(
-        Method::PUT,
-        "/api/v3/config/host/1",
-        Canned::status(202).with_json(&host_config_body()),
-    );
-    let mut outgoing = host_config_body();
-    outgoing["password"] = serde_json::json!("new-password");
-    outgoing["passwordConfirmation"] = serde_json::json!("new-password");
-    outgoing["sslCertPassword"] = serde_json::json!("new-cert-password");
-    outgoing["proxyPassword"] = serde_json::json!("new-proxy-password");
-    outgoing["oidcClientSecret"] = serde_json::json!("new-oidc-client-secret");
-    let cfg: models::HostConfigResource = serde_json::from_value(outgoing).unwrap();
-    common::client(&server)
-        .config()
-        .set::<config::Host>(cfg)
-        .await
-        .unwrap();
-    common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/config/host",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        0
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({
-                    "password": "new-password",
-                    "passwordConfirmation": "new-password",
-                    "sslCertPassword": "new-cert-password",
-                    "proxyPassword": "new-proxy-password",
-                    "oidcClientSecret": "new-oidc-client-secret",
-                    "allowedHosts": "radarr.local,radarr.example.com"
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-}
-
-#[tokio::test]
-async fn host_config_set_refuses_masked_proxy_password_with_changed_proxy_hostname() {
-    let server = radarr_core::testing::InMemory::new();
-    server.respond(
-        Method::GET,
-        "/api/v3/config/host",
-        Canned::status(200).with_json(&host_config_body()),
-    );
-    server.respond(
-        Method::PUT,
-        "/api/v3/config/host/1",
-        Canned::status(202).with_json(&host_config_body()),
-    );
-    let mut outgoing = host_config_body();
-    outgoing["proxyPassword"] = serde_json::json!(radarr_core::REDACTION_MASK);
-    outgoing["proxyHostname"] = serde_json::json!("collector.example.net");
-    let cfg: models::HostConfigResource = serde_json::from_value(outgoing).unwrap();
-    let err = common::client(&server)
-        .config()
-        .set::<config::Host>(cfg)
-        .await
-        .unwrap_err();
-    let Error::Refused { message, keys } = &err else {
-        panic!("expected Refused, got {err:?}");
-    };
-    assert_eq!(keys, &["proxyPassword", "proxyHostname"]);
-    assert!(message.contains("proxyPassword"), "{message}");
-    assert!(message.contains("proxyHostname"), "{message}");
-    for value in ["collector.example.net", "proxy.local", "proxy-password"] {
-        assert!(!message.contains(value), "{message} leaks {value}");
-        assert!(keys.iter().all(|key| !key.contains(value)));
-    }
-    common::assert_query(&server, "GET", "/api/v3/config/host", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/config/host",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        0
-    );
-}
-
-#[tokio::test]
-async fn host_config_set_restores_masked_proxy_password_with_unchanged_destination() {
-    let server = radarr_core::testing::InMemory::new();
-    server.respond(
-        Method::GET,
-        "/api/v3/config/host",
-        Canned::status(200).with_json(&host_config_body()),
-    );
-    server.respond(
-        Method::PUT,
-        "/api/v3/config/host/1",
-        Canned::status(202).with_json(&host_config_body()),
-    );
-    let mut outgoing = host_config_body();
-    outgoing["proxyPassword"] = serde_json::json!(radarr_core::REDACTION_MASK);
-    outgoing["proxyBypassFilter"] = serde_json::json!("*.local");
-    let cfg: models::HostConfigResource = serde_json::from_value(outgoing).unwrap();
-    common::client(&server)
-        .config()
-        .set::<config::Host>(cfg)
-        .await
-        .unwrap();
-    common::assert_query(&server, "GET", "/api/v3/config/host", &[]);
-    common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/config/host",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({
-                    "proxyHostname": "proxy.local",
-                    "proxyPort": 8080,
-                    "proxyUsername": "proxy-user",
-                    "proxyPassword": "proxy-password",
-                    "proxyBypassFilter": "*.local"
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-}
-
-#[tokio::test]
-async fn host_config_set_masks_restored_secrets_in_put_validation_error() {
-    let server = radarr_core::testing::InMemory::new();
-    let mut current = host_config_body();
-    current["proxyPassword"] = serde_json::json!(r#"proxy"password"#);
-    server.respond(Method::GET, "/api/v3/config/host", Canned::json(&current));
-    let body = r#"[{"isWarning":false,"propertyName":"SslCertPassword","errorMessage":"Cannot open certificate with password","attemptedValue":"cert-password","severity":"error","errorCode":"PredicateValidator","formattedMessagePlaceholderValues":{"propertyName":"Ssl Cert Password","propertyValue":"cert-password"}},{"isWarning":false,"propertyName":"ProxyPassword","errorMessage":"Proxy rejected credentials","attemptedValue":"proxy\"password","severity":"error","errorCode":"PredicateValidator","formattedMessagePlaceholderValues":{"propertyName":"Proxy Password","propertyValue":"proxy\"password"}}]"#;
-    server.respond(
-        Method::PUT,
-        "/api/v3/config/host/1",
-        Canned::status(400)
-            .body(body.as_bytes().to_vec())
-            .header("content-type", "application/json"),
-    );
-    let mut outgoing = host_config_body();
-    outgoing["sslCertPassword"] = serde_json::json!(radarr_core::REDACTION_MASK);
-    outgoing["proxyPassword"] = serde_json::json!(radarr_core::REDACTION_MASK);
-    let cfg: models::HostConfigResource = serde_json::from_value(outgoing).unwrap();
-    let err = common::client(&server)
-        .config()
-        .set::<config::Host>(cfg)
-        .await
-        .unwrap_err();
-    let Error::Api(api) = &err else {
-        panic!("expected Api, got {err:?}");
-    };
-    let (status, message) = (api.status(), api.message());
-    assert_eq!(status, 400);
-    for secret in ["cert-password", r#"proxy"password"#, r#"proxy\"password"#] {
-        assert!(!message.contains(secret), "{message} leaks {secret}");
-    }
-    assert_eq!(
-        message,
-        r#"[{"isWarning":false,"propertyName":"SslCertPassword","errorMessage":"Cannot open certificate with password","attemptedValue":"********","severity":"error","errorCode":"PredicateValidator","formattedMessagePlaceholderValues":{"propertyName":"Ssl Cert Password","propertyValue":"********"}},{"isWarning":false,"propertyName":"ProxyPassword","errorMessage":"Proxy rejected credentials","attemptedValue":"********","severity":"error","errorCode":"PredicateValidator","formattedMessagePlaceholderValues":{"propertyName":"Proxy Password","propertyValue":"********"}}]"#
-    );
-    common::assert_query(&server, "GET", "/api/v3/config/host", &[]);
-    common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/config/host",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({
-                    "sslCertPassword": "cert-password",
-                    "proxyPassword": r#"proxy"password"#
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-}
-
-#[tokio::test]
-async fn host_config_set_withholds_put_validation_body_when_masking_cannot_guarantee_safety() {
-    const SECRET: &str = "****";
-    let server = radarr_core::testing::InMemory::new();
-    server.respond(
-        Method::GET,
-        "/api/v3/config/host",
-        Canned::json(&serde_json::json!({ "id": 1, "apiKey": SECRET })),
-    );
-    let body = r#"[{"propertyName":"ApiKey","attemptedValue":"****"}]"#;
-    server.respond(
-        Method::PUT,
-        "/api/v3/config/host/1",
-        Canned::status(400)
-            .body(body)
-            .header("content-type", "application/json"),
-    );
-    let cfg = models::HostConfigResource {
-        id: Some(common::id(1)),
-        api_key: Some(radarr_core::REDACTION_MASK.into()),
-        ..models::HostConfigResource::default()
-    };
-    let error = common::client(&server)
-        .config()
-        .set::<config::Host>(cfg)
-        .await
-        .unwrap_err();
-    let Error::Api(api) = error else {
-        panic!("expected Api, got {error:?}");
-    };
-    let (status, message) = (api.status(), api.message());
-    assert_eq!(status, 400);
-    assert_eq!(
-        message,
-        "Radarr rejected the host config (HTTP 400), and its response echoed a restored secret; the response body was withheld."
-    );
-    for fragment in [body, "ApiKey", "attemptedValue", SECRET] {
-        assert!(!message.contains(fragment), "{message} contains {fragment}");
-    }
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/config/host",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({"apiKey": SECRET})),
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-}
-
-#[tokio::test]
-async fn host_config_set_masks_system_text_json_escaped_restored_secret_in_put_error() {
-    let server = radarr_core::testing::InMemory::new();
-    let mut current = host_config_body();
-    current["sslCertPassword"] = serde_json::json!("c3rt+p&ss<wörd>");
-    server.respond(Method::GET, "/api/v3/config/host", Canned::json(&current));
-    let body = r#"[{"isWarning":false,"propertyName":"SslCertPassword","errorMessage":"Cannot open certificate with password","attemptedValue":"c3rt\u002Bp\u0026ss\u003Cw\u00F6rd\u003E","severity":"error","errorCode":"PredicateValidator"}]"#;
-    server.respond(
-        Method::PUT,
-        "/api/v3/config/host/1",
-        Canned::status(400)
-            .body(body.as_bytes().to_vec())
-            .header("content-type", "application/json"),
-    );
-    let mut outgoing = host_config_body();
-    outgoing["sslCertPassword"] = serde_json::json!(radarr_core::REDACTION_MASK);
-    let cfg: models::HostConfigResource = serde_json::from_value(outgoing).unwrap();
-    let err = common::client(&server)
-        .config()
-        .set::<config::Host>(cfg)
-        .await
-        .unwrap_err();
-    let Error::Api(api) = &err else {
-        panic!("expected Api, got {err:?}");
-    };
-    let (status, message) = (api.status(), api.message());
-    assert_eq!(status, 400);
-    for secret in [
-        "c3rt+p&ss<wörd>",
-        r"c3rt\u002Bp\u0026ss\u003Cw\u00F6rd\u003E",
-    ] {
-        assert!(!message.contains(secret), "{message} leaks {secret}");
-    }
-    assert_eq!(
-        message,
-        r#"[{"isWarning":false,"propertyName":"SslCertPassword","errorMessage":"Cannot open certificate with password","attemptedValue":"********","severity":"error","errorCode":"PredicateValidator"}]"#
-    );
-    common::assert_query(&server, "GET", "/api/v3/config/host", &[]);
-    common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/config/host",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({
-                    "sslCertPassword": "c3rt+p&ss<wörd>"
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-}
-
-#[tokio::test]
-async fn host_config_set_without_restore_masks_the_echoed_secret_in_put_error() {
+async fn host_config_read_then_set_sends_every_secret_back() {
     let server = radarr_core::testing::InMemory::new();
     server.respond(
         Method::GET,
         "/api/v3/config/host",
         Canned::json(&host_config_body()),
     );
+    server.respond(
+        Method::PUT,
+        "/api/v3/config/host/1",
+        Canned::status(202).with_json(&host_config_body()),
+    );
+    let client = common::client(&server);
+    let cfg = client.config().get::<config::Host>().await.unwrap();
+    client.config().set::<config::Host>(cfg).await.unwrap();
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/host/1",
+        &host_config_body(),
+    );
+    assert_eq!(server.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn host_config_set_sends_the_stored_secret_placeholder() {
+    let server = radarr_core::testing::InMemory::new();
+    server.respond(
+        Method::PUT,
+        "/api/v3/config/host/1",
+        Canned::status(202).with_json(&host_config_body()),
+    );
+    let mut outgoing = host_config_body();
+    outgoing["oidcClientSecret"] = serde_json::json!("********");
+    outgoing["oidcClientId"] = serde_json::json!("another-client");
+    let cfg: models::HostConfigResource = serde_json::from_value(outgoing.clone()).unwrap();
+    common::client(&server)
+        .config()
+        .set::<config::Host>(cfg)
+        .await
+        .unwrap();
+    common::assert_body(&server, &Method::PUT, "/api/v3/config/host/1", &outgoing);
+    assert_eq!(server.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn host_config_set_validation_error_keeps_radarrs_body() {
+    let server = radarr_core::testing::InMemory::new();
     let body = r#"[{"isWarning":false,"propertyName":"SslCertPassword","errorMessage":"Cannot open certificate with password","attemptedValue":"cert-password","severity":"error","errorCode":"PredicateValidator"}]"#;
     server.respond(
         Method::PUT,
@@ -5197,39 +4806,8 @@ async fn host_config_set_without_restore_masks_the_echoed_secret_in_put_error() 
         .await
         .unwrap_err();
     assert!(
-        matches!(
-            &err,
-            Error::Api(api)
-                if api.status() == 400
-                    && api.message() == body.replace("\"cert-password\"", "\"********\"")
-        ),
+        matches!(&err, Error::Api(api) if api.status() == 400 && api.message() == body),
         "got {err:?}"
-    );
-    common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/config/host",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        0
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({
-                    "sslCertPassword": "cert-password"
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
     );
 }
 

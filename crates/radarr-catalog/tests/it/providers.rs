@@ -25,7 +25,7 @@ macro_rules! kind_tests {
                 let output = List::<$kind>::handle(&client, ()).await.unwrap();
 
                 assert_eq!(common::received(&server), [sent("GET", ROUTE, &[])]);
-                assert_eq!(output.as_value()[0]["name"], "a");
+                assert_eq!(output[0]["name"], "a");
             }
 
             #[tokio::test]
@@ -44,7 +44,7 @@ macro_rules! kind_tests {
                     .unwrap();
 
                 assert_eq!(common::received(&server), [sent("GET", &path, &[])]);
-                assert_eq!(output.as_value(), &json!([{ "implementation": "Beta" }]));
+                assert_eq!(output, json!([{ "implementation": "Beta" }]));
             }
 
             #[tokio::test]
@@ -57,8 +57,8 @@ macro_rules! kind_tests {
 
                 assert_eq!(common::received(&server), [sent("DELETE", &path, &[])]);
                 assert_eq!(
-                    output.as_value(),
-                    &json!({ "operation": "delete", $key: [4], "count": 1, "queued": false })
+                    output,
+                    json!({ "operation": "delete", $key: [4], "count": 1, "queued": false })
                 );
             }
 
@@ -77,8 +77,8 @@ macro_rules! kind_tests {
                     [sent("GET", &path, &[]), sent("POST", &test, &[])]
                 );
                 assert_eq!(
-                    output.as_value(),
-                    &json!({ "isValid": true, "validationFailures": [] })
+                    output,
+                    json!({ "isValid": true, "validationFailures": [] })
                 );
             }
 
@@ -96,8 +96,8 @@ macro_rules! kind_tests {
                     [sent("POST", &test_all, &[]), sent("GET", ROUTE, &[])]
                 );
                 assert_eq!(
-                    output.as_value(),
-                    &json!([{ "id": 1, "name": "a", "isValid": true, "validationFailures": [] }])
+                    output,
+                    json!([{ "id": 1, "name": "a", "isValid": true, "validationFailures": [] }])
                 );
             }
         }
@@ -139,7 +139,7 @@ macro_rules! bulk_tests {
 
                 assert_eq!(common::received(&server), [sent("DELETE", BULK, &[])]);
                 assert_eq!(common::body(&server, 0)["ids"], json!([1, 2]));
-                assert_eq!(output.as_value()[$key], json!([1, 2]));
+                assert_eq!(output[$key], json!([1, 2]));
             }
 
             #[tokio::test]
@@ -222,7 +222,7 @@ async fn delete_provider_deletes_from_the_kind_it_is_given() {
         common::received(&server),
         [sent("DELETE", "/api/v3/notification/3", &[])]
     );
-    assert_eq!(output.as_value()["notificationIds"], json!([3]));
+    assert_eq!(output["notificationIds"], json!([3]));
 }
 
 #[tokio::test]
@@ -248,11 +248,8 @@ async fn testing_a_provider_reports_validation_failures() {
             sent("POST", "/api/v3/indexer/test", &[])
         ]
     );
-    assert_eq!(output.as_value()["isValid"], false);
-    assert_eq!(
-        output.as_value()["validationFailures"][0]["propertyName"],
-        "BaseUrl"
-    );
+    assert_eq!(output["isValid"], false);
+    assert_eq!(output["validationFailures"][0]["propertyName"], "BaseUrl");
 }
 
 #[tokio::test]
@@ -268,7 +265,7 @@ async fn bulk_delete_providers_deletes_from_the_kind_it_is_given() {
         common::received(&server),
         [sent("DELETE", "/api/v3/importlist/bulk", &[])]
     );
-    assert_eq!(output.as_value()["importListIds"], json!([4]));
+    assert_eq!(output["importListIds"], json!([4]));
 }
 
 #[cfg(feature = "mcp")]
@@ -293,8 +290,8 @@ mod tools {
         let output = ListProviders::handle_tool(&client, args).await.unwrap();
 
         assert_eq!(
-            output.as_value(),
-            &json!({
+            output,
+            json!({
                 "items": [{ "id": 1, "name": "a", "implementation": "Newznab" }],
                 "count": 1
             })
@@ -317,7 +314,7 @@ mod tools {
         let output = GetProviderSchema::handle_tool(&client, args).await.unwrap();
 
         assert_eq!(
-            output.as_value()["items"],
+            output["items"],
             json!([{ "implementation": "Discord", "fields": [] }])
         );
     }
