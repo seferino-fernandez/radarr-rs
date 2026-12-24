@@ -417,9 +417,10 @@ impl Request<'_> {
     /// Returns [`Error::InvalidInput`] when the path or the JSON body is
     /// invalid, [`Error::Http`] or [`Error::Timeout`] when the request cannot
     /// be sent or its response body cannot be read, [`Error::Redirected`] for
-    /// a 3xx, [`Error::RateLimited`] for HTTP 429, [`Error::Api`] for another
-    /// unsuccessful response, and [`Error::Deserialization`] when the body is
-    /// empty or is not a `T`.
+    /// a 3xx, [`Error::Authentication`] for HTTP 401, [`Error::Forbidden`] for
+    /// HTTP 403, [`Error::RateLimited`] for HTTP 429, [`Error::Api`] for
+    /// another unsuccessful response, and [`Error::Deserialization`] when the
+    /// body is empty or is not a `T`.
     pub async fn send<T: DeserializeOwned>(self) -> Result<T> {
         let endpoint = self.spec.route();
         let body = self.send_for_body().await?;
@@ -442,7 +443,8 @@ impl Request<'_> {
     ///
     /// Returns [`Error::InvalidInput`] when the path or the JSON body is
     /// invalid, [`Error::Http`] or [`Error::Timeout`] when the request cannot
-    /// be sent, [`Error::Redirected`] for a 3xx, [`Error::RateLimited`] for
+    /// be sent, [`Error::Redirected`] for a 3xx, [`Error::Authentication`] for
+    /// HTTP 401, [`Error::Forbidden`] for HTTP 403, [`Error::RateLimited`] for
     /// HTTP 429, and [`Error::Api`] for another unsuccessful response.
     pub async fn send_empty(self) -> Result<()> {
         self.send_checked().await.map(drop)
@@ -506,7 +508,7 @@ impl Request<'_> {
 
     /// Maps a 3xx to [`Error::Redirected`], HTTP 429 to [`Error::RateLimited`],
     /// a typed by-id 404 to [`Error::NotFound`], and other unsuccessful
-    /// statuses to [`Error::Api`].
+    /// statuses as [`reply_error`] does.
     async fn send_checked(mut self) -> Result<Reply> {
         let not_found = self.not_found.take();
         let reply = self.send_unchecked().await?;
