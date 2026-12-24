@@ -1,5 +1,5 @@
 //! The command line's help, usage, completions and configuration, run
-//! in-process, and the one test of the real binary.
+//! in-process, and the tests of the real binary.
 
 use predicates::prelude::PredicateBooleanExt;
 use predicates::str::contains;
@@ -672,8 +672,8 @@ fn binary() -> std::process::Command {
     command
 }
 
-/// The one test of the binary itself: a completion request is answered
-/// before any config is read, and a normal run reaches the library.
+/// A completion request is answered before any config is read, and a normal
+/// run reaches the library.
 #[test]
 fn the_binary_answers_completion_requests_without_config_and_runs_commands() {
     // With COMPLETE set and no completion args, the binary prints its registration script.
@@ -694,6 +694,56 @@ fn the_binary_answers_completion_requests_without_config_and_runs_commands() {
         String::from_utf8_lossy(&version.stdout).starts_with("radarr "),
         "{version:?}"
     );
+}
+
+#[test]
+fn a_completion_request_cut_short_by_a_closed_pipe_ends_quietly() {
+    for args in [&[][..], &["--", "radarr", "mov"]] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let completion = binary()
+            .env("COMPLETE", "fish")
+            .args(args)
+            .stdout(writer)
+            .output()
+            .expect("radarr runs");
+        assert!(completion.status.success(), "{args:?}: {completion:?}");
+        assert!(completion.stderr.is_empty(), "{args:?}: {completion:?}");
+    }
+}
+
+#[test]
+fn a_completion_request_completes_the_words_after_the_separator() {
+    radarr()
+        .env("COMPLETE", "fish")
+        .args(["--", "radarr", "mov"])
+        .assert()
+        .success()
+        .stdout(contains("movies").and(contains("movie-files")));
+}
+
+#[test]
+fn a_completion_request_from_an_unknown_shell_is_a_usage_error() {
+    radarr()
+        .env("COMPLETE", "/bin/tcsh")
+        .assert()
+        .code(2)
+        .stdout("")
+        .stderr(contains(
+            "radarr: unknown shell `tcsh`, expected one of bash",
+        ));
+}
+
+#[test]
+fn a_blank_or_zero_complete_is_not_a_completion_request() {
+    for value in ["", "0"] {
+        radarr()
+            .env("COMPLETE", value)
+            .arg("--version")
+            .assert()
+            .success()
+            .stdout(contains("radarr "));
+    }
 }
 
 #[test]
