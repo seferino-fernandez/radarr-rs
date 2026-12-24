@@ -5,6 +5,7 @@
 use std::io::{self, Write};
 use std::process::ExitCode;
 
+use radarr_core::env::MapEnv;
 use radarr_core::testing::Canned;
 use radarr_core::{Method, RadarrClient, SecretString};
 
@@ -124,6 +125,19 @@ fn csv_to_closed_pipe_exits_zero_silently() {
     assert_eq!(code, ExitCode::SUCCESS, "stderr: {stderr}");
     assert!(!stderr.contains("panicked"), "stderr: {stderr}");
     assert_eq!(stderr, "");
+}
+
+#[test]
+fn a_dynamic_completion_to_full_device_fails_with_stdout_error() {
+    let mut err = Vec::new();
+    let code = radarr_cli::run_with_env(
+        ["radarr"],
+        &MapEnv::new().with("COMPLETE", "bash"),
+        &mut Failing(device_full),
+        &mut err,
+        radarr_cli::Input::new(&mut "".as_bytes()),
+    );
+    assert_full_device_failure(code, &String::from_utf8_lossy(&err));
 }
 
 #[test]

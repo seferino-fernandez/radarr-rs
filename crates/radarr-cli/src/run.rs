@@ -41,6 +41,9 @@ pub fn command() -> clap::Command {
 /// and tables cut to the terminal's width, as the process's stdout and stderr
 /// allow, so pass those as `out` and `err`.
 ///
+/// When the environment variable `COMPLETE` names a shell, the run answers that
+/// shell's dynamic completion request instead of running a command.
+///
 /// The exit status is 0 on success, 1 on a runtime error, 2 on a usage error,
 /// 3 for a failed check and 4 for queued work.
 ///
@@ -80,9 +83,9 @@ where
 
 /// Runs the CLI like [`run`], reading environment variables from `env` instead of the process.
 ///
-/// The `RADARR_*` configuration variables and `RUST_LOG` come from `env`.
-/// All output is uncoloured and tables are drawn at full width. Log lines are
-/// written to `err` when the command finishes.
+/// The `RADARR_*` configuration variables, `RUST_LOG` and `COMPLETE` come
+/// from `env`. All output is uncoloured and tables are drawn at full width.
+/// Log lines are written to `err` when the command finishes.
 ///
 /// # Panics
 ///
@@ -199,6 +202,12 @@ where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
+    let argv: Vec<OsString> = argv.into_iter().map(Into::into).collect();
+    if let Connect::Load(env) = session.connect
+        && let Some(shell) = completions::requested(env)
+    {
+        return finish(complete(&shell, &argv, out), err);
+    }
     match parse(argv) {
         Ok(parsed) => {
             let logs = session.logs;
@@ -208,6 +217,15 @@ where
         }
         Err(error) => usage(&error, session.style, out, err),
     }
+}
+
+/// Answers a dynamic completion request from `shell` on `out`.
+fn complete(shell: &str, argv: &[OsString], out: &mut dyn Write) -> CliResult<()> {
+    let answer = completions::dynamic(shell, command(), argv)?;
+    out.write_all(&answer)
+        .and_then(|()| out.flush())
+        .map_err(StdoutError::from)?;
+    Ok(())
 }
 
 /// The parsed command line and what the typed [`Cli`] does not keep.
