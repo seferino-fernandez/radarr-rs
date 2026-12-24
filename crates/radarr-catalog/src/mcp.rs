@@ -190,7 +190,7 @@ pub enum Shown<S, T> {
     Full(T),
 }
 
-impl<S: for<'a> From<&'a T>, T> Shown<S, T> {
+impl<S: From<T>, T> Shown<S, T> {
     /// Returns the compact view of `resource`, or `resource` itself when
     /// `verbose`.
     #[must_use]
@@ -198,7 +198,7 @@ impl<S: for<'a> From<&'a T>, T> Shown<S, T> {
         if verbose {
             Self::Full(resource)
         } else {
-            Self::Compact(S::from(&resource))
+            Self::Compact(S::from(resource))
         }
     }
 }
@@ -307,11 +307,9 @@ mod tests {
         label: Option<String>,
     }
 
-    impl From<&TagResource> for Label {
-        fn from(tag: &TagResource) -> Self {
-            Self {
-                label: tag.label.clone(),
-            }
+    impl From<TagResource> for Label {
+        fn from(tag: TagResource) -> Self {
+            Self { label: tag.label }
         }
     }
 
