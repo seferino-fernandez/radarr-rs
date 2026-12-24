@@ -35,8 +35,8 @@ pub struct ProviderSummary {
     pub config_contract: Option<String>,
 }
 
-impl<R: ProviderResource> From<&R> for ProviderSummary {
-    fn from(provider: &R) -> Self {
+impl<R: ProviderResource> From<R> for ProviderSummary {
+    fn from(provider: R) -> Self {
         Self {
             id: provider.id().map(Into::into),
             name: provider.name().map(str::to_owned),
@@ -178,20 +178,20 @@ pub struct MovieSummary {
     pub physical_release: Option<Timestamp>,
 }
 
-impl From<&models::MovieResource> for MovieSummary {
-    fn from(movie: &models::MovieResource) -> Self {
+impl From<models::MovieResource> for MovieSummary {
+    fn from(movie: models::MovieResource) -> Self {
         Self {
             id: movie.id,
-            title: movie.title.clone(),
+            title: movie.title,
             year: movie.year,
             tmdb_id: movie.tmdb_id,
-            imdb_id: movie.imdb_id.clone(),
+            imdb_id: movie.imdb_id,
             monitored: movie.monitored,
             has_file: movie.has_file,
-            status: movie.status.clone(),
+            status: movie.status,
             quality_profile_id: movie.quality_profile_id,
             size_on_disk: movie.size_on_disk,
-            path: movie.path.clone(),
+            path: movie.path,
             in_cinemas: movie.in_cinemas,
             digital_release: movie.digital_release,
             physical_release: movie.physical_release,
@@ -224,14 +224,14 @@ pub struct MovieFileSummary {
     pub quality_cutoff_not_met: Option<bool>,
 }
 
-impl From<&models::MovieFileResource> for MovieFileSummary {
-    fn from(file: &models::MovieFileResource) -> Self {
+impl From<models::MovieFileResource> for MovieFileSummary {
+    fn from(file: models::MovieFileResource) -> Self {
         Self {
             id: file.id,
             movie_id: file.movie_id,
-            relative_path: file.relative_path.clone(),
+            relative_path: file.relative_path,
             size: file.size,
-            quality_name: quality_name(file.quality.as_ref()),
+            quality_name: quality_name(file.quality),
             quality_cutoff_not_met: file.quality_cutoff_not_met,
         }
     }
@@ -268,15 +268,15 @@ pub struct CollectionSummary {
     pub movie_count: Option<usize>,
 }
 
-impl From<&models::CollectionResource> for CollectionSummary {
-    fn from(collection: &models::CollectionResource) -> Self {
+impl From<models::CollectionResource> for CollectionSummary {
+    fn from(collection: models::CollectionResource) -> Self {
         Self {
             id: collection.id,
-            title: collection.title.clone(),
+            title: collection.title,
             tmdb_id: collection.tmdb_id,
             monitored: collection.monitored,
             quality_profile_id: collection.quality_profile_id,
-            root_folder_path: collection.root_folder_path.clone(),
+            root_folder_path: collection.root_folder_path,
             missing_movies: collection.missing_movies,
             movie_count: collection.movies.as_ref().map(Vec::len),
         }
@@ -323,20 +323,20 @@ pub struct QueueItemSummary {
     pub quality_name: Option<String>,
 }
 
-impl From<&models::QueueResource> for QueueItemSummary {
-    fn from(item: &models::QueueResource) -> Self {
+impl From<models::QueueResource> for QueueItemSummary {
+    fn from(item: models::QueueResource) -> Self {
         Self {
             id: item.id,
             movie_id: item.movie_id,
-            title: item.title.clone(),
-            status: item.status.clone(),
-            protocol: item.protocol.clone(),
-            download_client: item.download_client.clone(),
+            title: item.title,
+            status: item.status,
+            protocol: item.protocol,
+            download_client: item.download_client,
             size: item.size,
             sizeleft: item.sizeleft,
-            timeleft: item.timeleft.clone(),
-            error_message: item.error_message.clone(),
-            quality_name: quality_name(item.quality.as_ref()),
+            timeleft: item.timeleft,
+            error_message: item.error_message,
+            quality_name: quality_name(item.quality),
         }
     }
 }
@@ -370,16 +370,16 @@ pub struct HistorySummary {
     pub quality_name: Option<String>,
 }
 
-impl From<&models::HistoryResource> for HistorySummary {
-    fn from(record: &models::HistoryResource) -> Self {
+impl From<models::HistoryResource> for HistorySummary {
+    fn from(record: models::HistoryResource) -> Self {
         Self {
             id: record.id,
             movie_id: record.movie_id,
-            event_type: record.event_type.clone(),
-            source_title: record.source_title.clone(),
+            event_type: record.event_type,
+            source_title: record.source_title,
             date: record.date,
-            download_id: record.download_id.clone(),
-            quality_name: quality_name(record.quality.as_ref()),
+            download_id: record.download_id,
+            quality_name: quality_name(record.quality),
         }
     }
 }
@@ -413,16 +413,16 @@ pub struct BlocklistSummary {
     pub message: Option<String>,
 }
 
-impl From<&models::BlocklistResource> for BlocklistSummary {
-    fn from(entry: &models::BlocklistResource) -> Self {
+impl From<models::BlocklistResource> for BlocklistSummary {
+    fn from(entry: models::BlocklistResource) -> Self {
         Self {
             id: entry.id,
             movie_id: entry.movie_id,
-            source_title: entry.source_title.clone(),
+            source_title: entry.source_title,
             date: entry.date,
-            protocol: entry.protocol.clone(),
-            indexer: entry.indexer.clone(),
-            message: entry.message.clone(),
+            protocol: entry.protocol,
+            indexer: entry.indexer,
+            message: entry.message,
         }
     }
 }
@@ -470,27 +470,27 @@ pub struct ReleaseSummary {
     pub quality_name: Option<String>,
 }
 
-impl From<&models::ReleaseResource> for ReleaseSummary {
-    fn from(release: &models::ReleaseResource) -> Self {
+impl From<models::ReleaseResource> for ReleaseSummary {
+    fn from(release: models::ReleaseResource) -> Self {
         Self {
-            guid: release.guid.clone(),
+            guid: release.guid,
             indexer_id: release.indexer_id,
-            indexer: release.indexer.clone(),
-            title: release.title.clone(),
+            indexer: release.indexer,
+            title: release.title,
             size: release.size,
             age: release.age,
-            protocol: release.protocol.clone(),
+            protocol: release.protocol,
             seeders: release.seeders,
             custom_format_score: release.custom_format_score,
             approved: release.approved,
-            rejections: release.rejections.clone(),
-            quality_name: quality_name(release.quality.as_ref()),
+            rejections: release.rejections,
+            quality_name: quality_name(release.quality),
         }
     }
 }
 
-fn quality_name(quality: Option<&models::QualityModel>) -> Option<String> {
-    quality?.quality.as_ref()?.name.clone()
+fn quality_name(quality: Option<models::QualityModel>) -> Option<String> {
+    quality?.quality?.name
 }
 
 const fn col(key: &'static str, label: &'static str) -> Column {
@@ -985,12 +985,12 @@ pub struct ExclusionSummary {
     pub movie_year: Option<i32>,
 }
 
-impl From<&models::ImportListExclusionResource> for ExclusionSummary {
-    fn from(exclusion: &models::ImportListExclusionResource) -> Self {
+impl From<models::ImportListExclusionResource> for ExclusionSummary {
+    fn from(exclusion: models::ImportListExclusionResource) -> Self {
         Self {
             id: exclusion.id,
             tmdb_id: exclusion.tmdb_id,
-            movie_title: exclusion.movie_title.clone(),
+            movie_title: exclusion.movie_title,
             movie_year: exclusion.movie_year,
         }
     }
@@ -1027,17 +1027,17 @@ pub struct ImportListMovieSummary {
     pub lists: Option<Vec<models::ImportListId>>,
 }
 
-impl From<&models::ImportListMoviesResource> for ImportListMovieSummary {
-    fn from(movie: &models::ImportListMoviesResource) -> Self {
+impl From<models::ImportListMoviesResource> for ImportListMovieSummary {
+    fn from(movie: models::ImportListMoviesResource) -> Self {
         Self {
-            title: movie.title.clone(),
+            title: movie.title,
             year: movie.year,
             tmdb_id: movie.tmdb_id,
-            imdb_id: movie.imdb_id.clone(),
-            status: movie.status.clone(),
+            imdb_id: movie.imdb_id,
+            status: movie.status,
             is_existing: movie.is_existing,
             is_excluded: movie.is_excluded,
-            lists: movie.lists.clone(),
+            lists: movie.lists,
         }
     }
 }
@@ -1367,7 +1367,7 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(
-            serde_json::to_value(MovieSummary::from(&movie)).unwrap(),
+            serde_json::to_value(MovieSummary::from(movie)).unwrap(),
             json!({
                 "id": 1, "title": "Heat", "year": 1995, "tmdbId": 949, "monitored": true,
                 "inCinemas": "1995-12-15T00:00:00Z"
@@ -1383,7 +1383,7 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(
-            serde_json::to_value(ReleaseSummary::from(&release)).unwrap(),
+            serde_json::to_value(ReleaseSummary::from(release)).unwrap(),
             json!({ "guid": "g", "indexerId": 2, "qualityName": "Bluray-1080p" })
         );
     }
