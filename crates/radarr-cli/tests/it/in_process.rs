@@ -44,6 +44,21 @@ fn help_is_written_to_out_with_status_zero() {
     assert_eq!(run.err, "");
 }
 
+/// `CLICOLOR_FORCE` colours the process's own streams without a terminal, so
+/// the help test runs again in a process that has it set.
+#[test]
+fn help_is_plain_when_the_process_streams_take_colour() {
+    let test = "in_process::help_is_written_to_out_with_status_zero";
+    let rerun = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test])
+        .env_remove("NO_COLOR")
+        .env("CLICOLOR_FORCE", "1")
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&rerun.stdout);
+    assert!(report.contains("1 passed"), "{report}");
+}
+
 #[test]
 fn an_unknown_subcommand_is_a_usage_error_on_err() {
     let run = run(&["radarr", "nope"], "");
