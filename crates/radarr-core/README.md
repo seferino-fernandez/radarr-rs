@@ -150,8 +150,8 @@ the resource back before retrying.
     `client.request(Method::GET, ["api", "v3", "movie"])`, then `.segment()`,
     `.query()`, `.json()` and `.send()`, or `.write_to(writer)` to stream a
     download. Each path segment is percent-encoded, so `"a/b"` is one segment.
-    It shares all of the transport's behaviour; a `.` or `..` path segment is
-    `Error::InvalidInput`.
+    It shares all of the transport's behaviour; a path segment that is empty,
+    `.` or `..`, or that holds a tab or line break, is `Error::InvalidInput`.
 - **`models`**: request and response types, re-exported as
   `radarr_core::models`. Every model keeps fields it doesn't know in a flattened
   `extra` map, so a GET-then-PUT round trip doesn't drop them.

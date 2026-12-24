@@ -623,6 +623,87 @@ async fn a_dot_segment_is_invalid_input_and_sends_nothing() {
     assert!(sent.is_empty(), "{sent:?}");
 }
 
+/// The path segments `segment` was sent as below `/api/v3/tag`, decoded, or
+/// `None` when the request was refused as an invalid path.
+async fn sent_segments(segment: &str) -> Option<Vec<String>> {
+    let (server, client) = common::server();
+    let result = client
+        .request(Method::DELETE, ["api", "v3", "tag"])
+        .segment(segment)
+        .send_empty()
+        .await;
+    let requests = server.requests();
+    let Some(request) = requests.first() else {
+        assert!(
+            matches!(result, Err(Error::InvalidInput { field: "path", .. })),
+            "{segment:?}: {result:?}"
+        );
+        return None;
+    };
+    let path = request.path();
+    Some(
+        path.strip_prefix("/api/v3/tag")
+            .unwrap_or(&path)
+            .split('/')
+            .skip(1)
+            .map(|encoded| {
+                // Form decoding gives `+` and `&` a meaning a path does not.
+                let encoded = encoded.replace('+', "%2B").replace('&', "%26");
+                let pair = format!("value={encoded}");
+                url::form_urlencoded::parse(pair.as_bytes())
+                    .map(|(_, value)| value.into_owned())
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
+#[tokio::test]
+async fn a_segment_the_url_would_drop_or_shorten_is_refused() {
+    for segment in ["", ".", "..", "..\t", "\t..", ".\r.", ".\n", "\n", "a\nb"] {
+        assert_eq!(sent_segments(segment).await, None, "{segment:?}");
+    }
+    let (server, client) = common::server();
+    for first in ["", "\t"] {
+        let err = client
+            .request(Method::GET, [first])
+            .send_empty()
+            .await
+            .expect_err("the segment would vanish from the path");
+        assert!(
+            matches!(err, Error::InvalidInput { field: "path", .. }),
+            "{first:?}: {err:?}"
+        );
+    }
+    assert_eq!(server.requests(), []);
+}
+
+#[tokio::test]
+async fn an_accepted_segment_is_sent_as_exactly_one_segment() {
+    let literal = [
+        "%2e%2e", ".%2E", "%2E", "\\", "..\\..", "a/b", "../x", "C:", "．．",
+    ];
+    for segment in literal {
+        assert_eq!(
+            sent_segments(segment).await,
+            Some(vec![segment.to_owned()]),
+            "{segment:?}"
+        );
+    }
+    for character in ('\0'..='\u{ff}').chain(['\u{200b}', '\u{2028}', '\u{2029}', '\u{feff}']) {
+        for segment in [
+            format!("..{character}"),
+            format!("{character}.."),
+            format!(".{character}."),
+            format!("a{character}b"),
+        ] {
+            if let Some(sent) = sent_segments(&segment).await {
+                assert_eq!(sent, [segment]);
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn an_encoded_dot_segment_stays_a_literal_segment() {
     let server = MockServer::start().await;
