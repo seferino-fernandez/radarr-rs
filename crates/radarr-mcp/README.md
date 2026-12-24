@@ -470,6 +470,7 @@ man -l ./man/radarr-mcp.1
 ## Configuration
 
 Config file default: `~/.config/radarr/config.toml` (or `--config` / `RADARR_CONFIG`).
+The default file may be missing; a file you name must exist and be readable.
 
 | Variable                            | Description                          |
 | ----------------------------------- | ------------------------------------ |

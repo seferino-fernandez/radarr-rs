@@ -167,6 +167,7 @@ mod tests {
     use std::process::ExitCode;
 
     use radarr_core::env::MapEnv;
+    use tempfile::NamedTempFile;
 
     use super::{Startup, start};
     use crate::log_capture::startup_log;
@@ -199,11 +200,12 @@ mod tests {
         }
     }
 
-    fn absent_config() -> String {
-        std::env::temp_dir()
-            .join("absent-radarr-mcp-config.toml")
-            .to_string_lossy()
-            .into_owned()
+    fn empty_config() -> NamedTempFile {
+        NamedTempFile::new().unwrap()
+    }
+
+    fn path_of(config: &NamedTempFile) -> &str {
+        config.path().to_str().unwrap()
     }
 
     #[test]
@@ -310,7 +312,8 @@ mod tests {
         let env = MapEnv::new()
             .with("RADARR_BASE_URL", "ftp://x")
             .with("RADARR_API_KEY", "test-key");
-        let failed = exit(&["--config", &absent_config()], &env);
+        let config = empty_config();
+        let failed = exit(&["--config", path_of(&config)], &env);
         assert_eq!(failed.code, ExitCode::FAILURE);
         assert_eq!(failed.out, "");
         let lines: Vec<&str> = failed.err.lines().collect();
@@ -322,13 +325,26 @@ mod tests {
 
     #[test]
     fn a_missing_api_key_prints_one_line_and_exits_1() {
-        let failed = exit(&["--config", &absent_config()], &MapEnv::new());
+        let config = empty_config();
+        let failed = exit(&["--config", path_of(&config)], &MapEnv::new());
         assert_eq!(failed.code, ExitCode::FAILURE);
         assert_eq!(failed.err.lines().count(), 1, "{}", failed.err);
         assert!(
             failed.err.starts_with("radarr-mcp: no API key configured"),
             "{}",
             failed.err
+        );
+    }
+
+    #[test]
+    fn a_missing_config_file_prints_one_line_naming_it_and_exits_1() {
+        let path = "/nonexistent/radarr-mcp-config.toml";
+        let env = MapEnv::new().with("RADARR_API_KEY", "test-key");
+        let failed = exit(&["--config", path], &env);
+        assert_eq!(failed.code, ExitCode::FAILURE);
+        assert_eq!(
+            failed.err,
+            format!("radarr-mcp: cannot read the config file {path}\n")
         );
     }
 
@@ -365,7 +381,8 @@ mod tests {
         let env = MapEnv::new()
             .with("RADARR_API_KEY", "test-key")
             .with("RUST_LOG", "radarr_mcp=info");
-        let server = server(&["-q", "--config", &absent_config()], &env);
+        let config = empty_config();
+        let server = server(&["-q", "--config", path_of(&config)], &env);
         let log = startup_log(server.logging, server.read_only);
         assert!(log.contains("radarr-mcp starting"), "{log}");
     }
@@ -373,7 +390,8 @@ mod tests {
     #[test]
     fn a_log_subscriber_already_installed_fails_instead_of_panicking() {
         let env = MapEnv::new().with("RADARR_API_KEY", "test-key");
-        let server = server(&["--config", &absent_config()], &env);
+        let config = empty_config();
+        let server = server(&["--config", path_of(&config)], &env);
         // Whether this or an earlier test installed it, one is now in place.
         let _installed =
             tracing::subscriber::set_global_default(tracing::subscriber::NoSubscriber::new());
@@ -383,7 +401,8 @@ mod tests {
     #[test]
     fn the_read_only_flag_reaches_the_server() {
         let env = MapEnv::new().with("RADARR_API_KEY", "test-key");
-        let server = server(&["--read-only", "--config", &absent_config()], &env);
+        let config = empty_config();
+        let server = server(&["--read-only", "--config", path_of(&config)], &env);
         assert!(server.read_only);
     }
 }

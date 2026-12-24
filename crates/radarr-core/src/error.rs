@@ -160,6 +160,15 @@ pub enum ConfigError {
     #[error("set either api_key or api_key_file, not both")]
     ConflictingApiKeySources,
 
+    /// The config file cannot be read.
+    #[error("cannot read the config file {}", path.display())]
+    ConfigFile {
+        /// The file that could not be read.
+        path: PathBuf,
+        /// The read failure.
+        source: std::io::Error,
+    },
+
     /// The API key layer that wins is set but blank.
     #[error("{layer} is empty")]
     BlankApiKey {
@@ -418,7 +427,7 @@ pub enum Error {
     #[error(transparent)]
     Config(#[from] ConfigError),
 
-    /// Local I/O failure (e.g. reading the configuration file).
+    /// Local I/O failure, such as a writer that rejects a download.
     #[error("I/O error")]
     Io(#[from] std::io::Error),
 

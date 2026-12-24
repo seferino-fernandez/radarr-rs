@@ -5,22 +5,17 @@ use std::net::TcpListener;
 use std::process::ExitCode;
 
 use radarr_core::Method;
-use radarr_core::env::MapEnv;
 use radarr_core::testing::Canned;
 use serde_json::json;
 
-use crate::common::{Radarr, Run};
+use crate::common::{Radarr, Run, empty_config};
 
-/// Runs `radarr` in-process with only `vars` set, the config path pointed at
-/// a file that does not exist so no real config is read.
+/// Runs `radarr` in-process with only `vars` and an empty config file set.
 fn run_with(vars: &[(&str, &str)], args: &[&str]) -> Run {
-    let env = vars.iter().fold(
-        MapEnv::new().with(
-            "RADARR_CONFIG",
-            "/nonexistent/radarr-cli-error-chain-config.toml",
-        ),
-        |env, &(key, value)| env.with(key, value),
-    );
+    let (_config, env) = empty_config();
+    let env = vars
+        .iter()
+        .fold(env, |env, &(key, value)| env.with(key, value));
     let argv: Vec<&str> = std::iter::once("radarr")
         .chain(args.iter().copied())
         .collect();
@@ -131,6 +126,27 @@ fn missing_api_key_file_prints_the_os_error_once() {
         "{stderr}"
     );
     assert_eq!(stderr.matches(os_error.as_str()).count(), 1, "{stderr}");
+}
+
+#[test]
+fn a_named_config_file_that_is_missing_is_an_error_naming_it() {
+    let config = "/nonexistent/radarr-cli-error-chain-config.toml";
+    let os_error = std::fs::read_to_string(config)
+        .expect_err("the config file does not exist")
+        .to_string();
+    let expected =
+        format!("radarr: cannot read the config file {config}\n  caused by: {os_error}\n");
+
+    let flag = run_with(
+        &[("RADARR_API_KEY", "test-key")],
+        &["--config", config, "status"],
+    );
+    assert_eq!(failure_stderr(&flag), expected);
+    let variable = run_with(
+        &[("RADARR_API_KEY", "test-key"), ("RADARR_CONFIG", config)],
+        &["status"],
+    );
+    assert_eq!(failure_stderr(&variable), expected);
 }
 
 #[test]

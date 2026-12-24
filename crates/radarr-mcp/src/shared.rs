@@ -103,9 +103,8 @@ mod tests {
 
     /// The level a server started with `flags` and `env` logs at.
     fn logged_level(flags: &[&str], env: MapEnv) -> LevelFilter {
-        let dir = tempfile::tempdir().unwrap();
-        let absent = dir.path().join("config.toml");
-        let argv: Vec<OsString> = ["radarr-mcp", "--config", absent.to_str().unwrap()]
+        let config = tempfile::NamedTempFile::new().unwrap();
+        let argv: Vec<OsString> = ["radarr-mcp", "--config", config.path().to_str().unwrap()]
             .iter()
             .chain(flags)
             .map(OsString::from)
@@ -166,10 +165,11 @@ mod tests {
 
     #[test]
     fn connection_flags_win_without_opening_the_api_key_file() {
+        let file = tempfile::NamedTempFile::new().unwrap();
         let args = Args::try_parse_from([
             "radarr-mcp",
             "--config",
-            "/nonexistent/radarr-mcp-config.toml",
+            file.path().to_str().unwrap(),
             "--base-url",
             "https://flag.example.test",
             "--api-key",

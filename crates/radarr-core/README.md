@@ -156,7 +156,9 @@ the resource back before retrying.
   `radarr_core::models`. Every model keeps fields it doesn't know in a flattened
   `extra` map, so a GET-then-PUT round trip doesn't drop them.
 - **`Config`**: layered loading, in order: CLI flag, then `RADARR_*` env,
-  then `RADARR_*_FILE` secret files, then `config.toml`, then defaults. Loading sits behind
+  then `RADARR_*_FILE` secret files, then `config.toml`, then defaults. A config
+  file named by an override or `RADARR_CONFIG` must be readable; the default one
+  may be missing. Loading sits behind
   the default `config` feature, which pulls in `toml` and `dirs`; without it a
   `Config` is built by hand. The API key is a `secrecy::SecretString`.
 - **`Error`**: one non-exhaustive crate-level error type covering transport

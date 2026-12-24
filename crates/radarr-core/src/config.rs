@@ -2,8 +2,9 @@
 //!
 //! [`Config::load`] applies [`ConfigOverrides`] (typically CLI flags) above
 //! `RADARR_*` environment variables, `RADARR_API_KEY_FILE`, `config.toml` and
-//! built-in defaults. For the API key only the winning layer is read, so a
-//! lower layer's secret file is never opened. Secret files are read at load
+//! built-in defaults. A config file named by an override or `RADARR_CONFIG`
+//! must be readable; the default one may be missing. For the API key only the
+//! winning layer is read, so a lower layer's secret file is never opened. Secret files are read at load
 //! time with surrounding whitespace removed.
 
 use std::time::Duration;
@@ -176,9 +177,9 @@ struct HttpFile {
 /// use radarr_core::env::MapEnv;
 /// use radarr_core::{Config, ConfigOverrides, ExposeSecret, SecretString};
 ///
-/// let dir = tempfile::tempdir()?;
+/// let file = tempfile::NamedTempFile::new()?;
 /// let overrides = ConfigOverrides {
-///     config_path: Some(dir.path().join("config.toml")),
+///     config_path: Some(file.path().to_owned()),
 ///     base_url: Some("https://radarr.example.test".into()),
 ///     api_key: Some(SecretString::from("cli-key")),
 /// };
@@ -191,7 +192,8 @@ struct HttpFile {
 #[cfg(feature = "config")]
 #[derive(Debug, Default, Clone)]
 pub struct ConfigOverrides {
-    /// Configuration file to read instead of `RADARR_CONFIG` or the default location.
+    /// Configuration file to read instead of `RADARR_CONFIG` or the default
+    /// location; loading fails when it cannot be read.
     pub config_path: Option<PathBuf>,
     /// Upstream API base URL.
     pub base_url: Option<String>,
@@ -206,17 +208,19 @@ impl Config {
     /// Each setting comes from the highest layer that supplies it: `overrides`,
     /// then `RADARR_*` variables, then `RADARR_API_KEY_FILE`, then
     /// `config.toml` (`api_key`, then `api_key_file`), then defaults. Only the
-    /// winning API-key layer is read. A missing configuration file is treated
-    /// as empty.
+    /// winning API-key layer is read. A missing file at the default location is
+    /// treated as empty; one named by `overrides` or `RADARR_CONFIG` must
+    /// exist.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Io`] when the configuration file cannot be read.
-    /// Returns [`Error::Config`] when TOML is invalid or has a key outside the
-    /// schema, when a `RADARR_*` variable holds an unusable value, when the
-    /// winning base URL is invalid, when the winning API key is empty or
-    /// whitespace, when its secret file cannot be read, or when `config.toml`
-    /// supplies the key and sets both `api_key` and `api_key_file`.
+    /// Returns [`Error::Config`]: [`ConfigError::ConfigFile`], naming the
+    /// path, when the configuration file cannot be read, and another
+    /// [`ConfigError`] when TOML is invalid or has a key outside the schema,
+    /// when a `RADARR_*` variable holds an unusable value, when the winning
+    /// base URL is invalid, when the winning API key is empty or whitespace,
+    /// when its secret file cannot be read, or when `config.toml` supplies the
+    /// key and sets both `api_key` and `api_key_file`.
     pub fn load(overrides: ConfigOverrides) -> Result<Self> {
         Self::load_with_env(overrides, &SystemEnv)
     }
@@ -229,18 +233,16 @@ impl Config {
     ///
     /// Returns the same errors as [`Config::load`].
     pub fn load_with_env(overrides: ConfigOverrides, env: &impl Env) -> Result<Self> {
-        let path = Self::resolve_config_path(overrides.config_path.as_deref(), env);
-        let file = match path {
-            Some(ref p) if p.exists() => {
-                let text = std::fs::read_to_string(p)?;
-                if let Some(error) = legacy_http_keys(&text) {
-                    return Err(Error::Config(error));
-                }
-                toml::from_str::<ConfigFile>(&text)
-                    .map_err(|e| Error::Config(toml_error(&e, &text)))?
-            }
-            _ => ConfigFile::default(),
-        };
+        let text = config_text(
+            explicit_config_path(overrides.config_path.as_deref(), env),
+            dirs::config_dir().as_deref(),
+            dirs::home_dir().as_deref(),
+        )?;
+        if let Some(error) = legacy_http_keys(&text) {
+            return Err(Error::Config(error));
+        }
+        let file: ConfigFile =
+            toml::from_str(&text).map_err(|e| Error::Config(toml_error(&e, &text)))?;
 
         check_legacy_http_env(env)?;
         let base_url = resolve_base_url(overrides.base_url, env, file.base_url)?;
@@ -330,21 +332,51 @@ impl Config {
     /// The order is explicit argument, `RADARR_CONFIG`, then
     /// [`default_config_path`] for this platform.
     pub fn resolve_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
-        if let Some(p) = path {
-            return Some(p.to_path_buf());
-        }
-        if let Some(p) = env_non_empty(env, "RADARR_CONFIG") {
-            return Some(PathBuf::from(p));
-        }
-        default_config_path(dirs::config_dir().as_deref(), dirs::home_dir().as_deref())
+        explicit_config_path(path, env).or_else(|| {
+            default_config_path(dirs::config_dir().as_deref(), dirs::home_dir().as_deref())
+        })
     }
+}
+
+/// The configuration file the caller names: `path`, else `RADARR_CONFIG`.
+#[cfg(feature = "config")]
+fn explicit_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
+    path.map(Path::to_path_buf)
+        .or_else(|| env_non_empty(env, "RADARR_CONFIG").map(PathBuf::from))
+}
+
+/// The contents of the `explicit` configuration file, or else of the default
+/// one for `config_dir` and `home_dir`, which is empty when it is missing.
+#[cfg(feature = "config")]
+fn config_text(
+    explicit: Option<PathBuf>,
+    config_dir: Option<&Path>,
+    home_dir: Option<&Path>,
+) -> Result<String> {
+    let may_be_missing = explicit.is_none();
+    let Some(path) = explicit.or_else(|| default_config_path(config_dir, home_dir)) else {
+        return Ok(String::new());
+    };
+    match std::fs::read_to_string(&path) {
+        Err(error) if may_be_missing && is_missing(&error) => Ok(String::new()),
+        read => read.map_err(|source| Error::Config(ConfigError::ConfigFile { path, source })),
+    }
+}
+
+/// True when `error` means there is no file, not that it cannot be reached.
+#[cfg(feature = "config")]
+fn is_missing(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+    )
 }
 
 /// Returns the default `config.toml` location for the given directories.
 ///
-/// An existing `<config_dir>/radarr/config.toml` wins; otherwise the path is
-/// `<home_dir>/.config/radarr/config.toml`, falling back to the platform path
-/// when there is no home directory.
+/// `<config_dir>/radarr/config.toml` wins unless it is missing; otherwise the
+/// path is `<home_dir>/.config/radarr/config.toml`, falling back to the
+/// platform path when there is no home directory.
 ///
 /// # Examples
 ///
@@ -358,7 +390,10 @@ impl Config {
 #[cfg(feature = "config")]
 pub fn default_config_path(config_dir: Option<&Path>, home_dir: Option<&Path>) -> Option<PathBuf> {
     let platform = config_dir.map(|dir| dir.join("radarr").join("config.toml"));
-    if platform.as_deref().is_some_and(Path::exists) {
+    if platform
+        .as_deref()
+        .is_some_and(|path| !path.metadata().is_err_and(|error| is_missing(&error)))
+    {
         return platform;
     }
     home_dir
@@ -592,11 +627,11 @@ mod tests {
     use std::io::Write;
     use std::path::PathBuf;
 
-    /// Overrides whose config path is a missing file in a fresh directory, so
-    /// no test reads the developer's real configuration.
+    /// Overrides whose config path is an empty file in `dir`, so no test reads
+    /// the developer's real configuration.
     fn isolated(dir: &tempfile::TempDir) -> ConfigOverrides {
         ConfigOverrides {
-            config_path: Some(dir.path().join("absent.toml")),
+            config_path: Some(write_config(dir, "")),
             ..ConfigOverrides::default()
         }
     }
@@ -616,6 +651,81 @@ mod tests {
             Some(source) => format!("{config}: {source}"),
             None => config.to_string(),
         }
+    }
+
+    /// The path and the OS error of an unreadable config file.
+    fn unreadable(err: Error) -> (PathBuf, std::io::ErrorKind) {
+        let Error::Config(ConfigError::ConfigFile { path, source }) = err else {
+            panic!("expected ConfigFile, got {err:?}");
+        };
+        (path, source.kind())
+    }
+
+    #[test]
+    fn an_explicit_config_file_must_be_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        let absent = dir.path().join("absent.toml");
+        let folder = dir.path().to_path_buf();
+        for (path, kind) in [
+            (absent, std::io::ErrorKind::NotFound),
+            (folder, std::io::ErrorKind::IsADirectory),
+        ] {
+            let overrides = ConfigOverrides {
+                config_path: Some(path.clone()),
+                ..ConfigOverrides::default()
+            };
+            let err = Config::load_with_env(overrides, &MapEnv::new()).unwrap_err();
+            assert_eq!(
+                err.to_string(),
+                format!("cannot read the config file {}", path.display())
+            );
+            assert_eq!(unreadable(err), (path.clone(), kind));
+
+            let env = MapEnv::new().with("RADARR_CONFIG", path.to_str().unwrap());
+            let from_env = Config::load_with_env(ConfigOverrides::default(), &env).unwrap_err();
+            assert_eq!(unreadable(from_env), (path, kind));
+        }
+    }
+
+    #[test]
+    fn the_default_config_file_may_only_be_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_dir = dir.path().join("cfg");
+        let home = dir.path().join("home");
+        let load = || config_text(None, Some(&config_dir), Some(&home));
+        assert_eq!(load().unwrap(), "");
+        assert_eq!(config_text(None, None, None).unwrap(), "");
+
+        // Nothing can exist below a file.
+        std::fs::create_dir(&config_dir).unwrap();
+        std::fs::write(config_dir.join("radarr"), "").unwrap();
+        assert_eq!(load().unwrap(), "");
+
+        std::fs::remove_file(config_dir.join("radarr")).unwrap();
+        let path = config_dir.join("radarr").join("config.toml");
+        std::fs::create_dir_all(&path).unwrap();
+        assert_eq!(
+            unreadable(load().unwrap_err()),
+            (path.clone(), std::io::ErrorKind::IsADirectory)
+        );
+
+        std::fs::remove_dir(&path).unwrap();
+        std::fs::write(&path, "base_url = \"http://localhost\"\n").unwrap();
+        assert_eq!(load().unwrap(), "base_url = \"http://localhost\"\n");
+    }
+
+    /// A link to itself stands for a directory that cannot be searched,
+    /// because permissions do not stop a test that runs as root.
+    #[cfg(unix)]
+    #[test]
+    fn a_default_config_file_in_an_unsearchable_directory_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_dir = dir.path().join("cfg");
+        std::fs::create_dir(&config_dir).unwrap();
+        let folder = config_dir.join("radarr");
+        std::os::unix::fs::symlink(&folder, &folder).unwrap();
+        let err = config_text(None, Some(&config_dir), Some(dir.path())).unwrap_err();
+        assert_eq!(unreadable(err).0, folder.join("config.toml"));
     }
 
     #[test]
