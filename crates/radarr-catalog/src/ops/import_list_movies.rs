@@ -61,8 +61,8 @@ pub struct McpCreateImportListMoviesArgs {
 }
 
 #[cfg(any(feature = "cli", feature = "mcp"))]
-impl From<&ListImportListMoviesArgs> for ImportListMoviesQuery {
-    fn from(args: &ListImportListMoviesArgs) -> Self {
+impl From<ListImportListMoviesArgs> for ImportListMoviesQuery {
+    fn from(args: ListImportListMoviesArgs) -> Self {
         Self {
             recommendations: args.recommendations,
             trending: args.trending,
@@ -102,7 +102,10 @@ impl Operation for List {
 cli!(List, ListImportListMoviesArgs, |args| Ok(args.into()));
 mcp!(
     List, ListImportListMoviesArgs => Items<Shown<ImportListMovieSummary, ImportListMoviesResource>>,
-    |args| Ok(((&args).into(), args.verbose)),
+    |args| {
+        let verbose = args.verbose;
+        Ok((args.into(), verbose))
+    },
     |output, verbose: bool| Items::from(output).map(|movie| Shown::of(movie, verbose)),
 );
 

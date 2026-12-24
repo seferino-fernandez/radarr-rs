@@ -35,7 +35,7 @@ macro_rules! cli {
             type Args = $args;
 
             fn params(
-                $input: &$args,
+                $input: $args,
                 $stdin: &mut dyn std::io::Read,
             ) -> Result<<Self as $crate::Operation>::Params, $crate::Failure> {
                 $params

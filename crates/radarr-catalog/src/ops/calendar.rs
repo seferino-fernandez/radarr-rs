@@ -43,10 +43,10 @@ args! {
 }
 
 #[cfg(any(feature = "cli", feature = "mcp"))]
-impl TryFrom<&CalendarArgs> for CalendarQuery {
+impl TryFrom<CalendarArgs> for CalendarQuery {
     type Error = radarr_core::Error;
 
-    fn try_from(args: &CalendarArgs) -> radarr_core::Result<Self> {
+    fn try_from(args: CalendarArgs) -> radarr_core::Result<Self> {
         Ok(Self {
             start: args
                 .start
@@ -59,7 +59,7 @@ impl TryFrom<&CalendarArgs> for CalendarQuery {
                 .map(|day| bound("end", day))
                 .transpose()?,
             unmonitored: args.unmonitored.then_some(true),
-            tags: args.tags.clone(),
+            tags: args.tags,
         })
     }
 }
@@ -130,7 +130,10 @@ cli!(List, CalendarArgs, |args| Ok(CalendarQuery::try_from(
 )?));
 mcp!(
     List, CalendarArgs => Items<Shown<MovieSummary, MovieResource>>,
-    |args| Ok((CalendarQuery::try_from(&args)?, args.verbose)),
+    |args| {
+        let verbose = args.verbose;
+        Ok((CalendarQuery::try_from(args)?, verbose))
+    },
     |output, verbose: bool| Items::from(output).map(|movie| Shown::of(movie, verbose)),
 );
 

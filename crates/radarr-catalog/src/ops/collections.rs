@@ -249,9 +249,7 @@ impl From<BulkEditCollectionsArgs> for CollectionUpdateResource {
     }
 }
 
-cli!(BulkEdit, BulkEditCollectionsArgs, |args| Ok(args
-    .clone()
-    .into()));
+cli!(BulkEdit, BulkEditCollectionsArgs, |args| Ok(args.into()));
 mcp!(
     BulkEdit, BulkEditCollectionsArgs => Items<Collection>,
     |args| {

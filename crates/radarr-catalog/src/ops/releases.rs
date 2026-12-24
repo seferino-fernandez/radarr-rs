@@ -122,7 +122,7 @@ impl From<GrabReleaseArgs> for GrabRelease {
     }
 }
 
-cli!(Grab, GrabReleaseArgs, |args| Ok(args.clone().into()));
+cli!(Grab, GrabReleaseArgs, |args| Ok(args.into()));
 mcp!(
     Grab, GrabReleaseArgs => Receipt,
     |args| Ok((args.into(), ())),

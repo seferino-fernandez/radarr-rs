@@ -34,12 +34,7 @@ pub trait BulkCatalogueKind: CatalogueKind + BulkProviderKind {
 
     /// The CLI arguments of the kind's bulk edit.
     #[cfg(feature = "cli")]
-    type CliEditArgs: clap::Args
-        + clap::FromArgMatches
-        + Clone
-        + Into<ProviderEdit>
-        + Send
-        + 'static;
+    type CliEditArgs: clap::Args + clap::FromArgMatches + Into<ProviderEdit> + Send + 'static;
 }
 
 macro_rules! bulk_verbs {

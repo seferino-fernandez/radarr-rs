@@ -432,7 +432,7 @@ impl Operation for Lookup {
     }
 }
 
-cli!(Lookup, LookupArgs, |args| Ok(args.term.clone()));
+cli!(Lookup, LookupArgs, |args| Ok(args.term));
 mcp!(
     Lookup, LookupArgs => Items<Movie>,
     |args| Ok((args.term, args.verbose)),
@@ -489,7 +489,7 @@ impl From<AddMovieArgs> for AddMovie {
     }
 }
 
-cli!(Create, AddMovieArgs, |args| Ok(args.clone().into()));
+cli!(Create, AddMovieArgs, |args| Ok(args.into()));
 mcp!(
     Create, AddMovieArgs => Full<MovieResource>,
     |args| Ok((args.into(), ())),
@@ -692,7 +692,7 @@ cli!(BulkEdit, BulkEditMoviesArgs, |args| {
         || args.root_folder_path.is_some()
         || args.tags.is_some();
     if changes {
-        Ok(args.clone().into())
+        Ok(args.into())
     } else {
         Err(crate::Failure::Core(radarr_core::Error::InvalidInput {
             field: "movies",
@@ -756,7 +756,7 @@ impl From<BulkDeleteMoviesArgs> for DeleteMovies<Vec<MovieId>> {
     }
 }
 
-cli!(BulkDelete, BulkDeleteMoviesArgs, |args| Ok(args.clone().into());
+cli!(BulkDelete, BulkDeleteMoviesArgs, |args| Ok(args.into());
     fn target(args: &BulkDeleteMoviesArgs) -> Option<String> {
         let files = if args.delete_files { " and their files" } else { "" };
         Some(format!("{}{files}", crate::cli::id_list(&args.ids)))
@@ -796,9 +796,7 @@ impl Operation for RenamePreview {
     }
 }
 
-cli!(RenamePreview, RenamePreviewArgs, |args| Ok(args
-    .movie_ids
-    .clone()));
+cli!(RenamePreview, RenamePreviewArgs, |args| Ok(args.movie_ids));
 mcp!(
     RenamePreview, RenamePreviewArgs => Items<Full<RenameMovieResource>>,
     |args| Ok((args.movie_ids, ())),
@@ -806,8 +804,8 @@ mcp!(
 );
 
 #[cfg(any(feature = "cli", feature = "mcp"))]
-impl From<&MovieScopeArgs> for MovieScope {
-    fn from(args: &MovieScopeArgs) -> Self {
+impl From<MovieScopeArgs> for MovieScope {
+    fn from(args: MovieScopeArgs) -> Self {
         Self {
             movie_id: args.movie_id,
             movie_metadata_id: args.movie_metadata_id,
@@ -846,7 +844,7 @@ impl Operation for AlternativeTitles {
 cli!(AlternativeTitles, MovieScopeArgs, |args| Ok(args.into()));
 mcp!(
     AlternativeTitles, MovieScopeArgs => Items<Full<AlternativeTitleResource>>,
-    |args| Ok(((&args).into(), ())),
+    |args| Ok((args.into(), ())),
     |output, _shape: ()| Items::from(output).map(Full),
 );
 
@@ -916,7 +914,7 @@ impl Operation for Credits {
 cli!(Credits, MovieScopeArgs, |args| Ok(args.into()));
 mcp!(
     Credits, MovieScopeArgs => Items<Full<CreditResource>>,
-    |args| Ok(((&args).into(), ())),
+    |args| Ok((args.into(), ())),
     |output, _shape: ()| Items::from(output).map(Full),
 );
 

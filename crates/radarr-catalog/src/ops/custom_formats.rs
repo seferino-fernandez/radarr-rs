@@ -329,7 +329,7 @@ impl Operation for BulkEdit {
 }
 
 cli!(BulkEdit, BulkEditCustomFormatsArgs, |args| Ok((
-    args.ids.clone(),
+    args.ids,
     args.include_custom_format_when_renaming.into()
 )));
 mcp!(
@@ -364,7 +364,7 @@ impl Operation for BulkDelete {
     }
 }
 
-cli!(BulkDelete, CustomFormatIdsArgs, |args| Ok(args.ids.clone()));
+cli!(BulkDelete, CustomFormatIdsArgs, |args| Ok(args.ids));
 mcp!(
     BulkDelete, CustomFormatIdsArgs => Receipt,
     |args| Ok((args.ids, ())),

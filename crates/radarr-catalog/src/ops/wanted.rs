@@ -55,8 +55,8 @@ pub struct McpWantedArgs {
 }
 
 #[cfg(feature = "cli")]
-impl From<&CliWantedArgs> for ListWanted {
-    fn from(args: &CliWantedArgs) -> Self {
+impl From<CliWantedArgs> for ListWanted {
+    fn from(args: CliWantedArgs) -> Self {
         Self {
             monitored: args.monitored,
             paging: args.page.paging(),
@@ -65,8 +65,8 @@ impl From<&CliWantedArgs> for ListWanted {
 }
 
 #[cfg(feature = "mcp")]
-impl From<&McpWantedArgs> for ListWanted {
-    fn from(args: &McpWantedArgs) -> Self {
+impl From<McpWantedArgs> for ListWanted {
+    fn from(args: McpWantedArgs) -> Self {
         Self {
             monitored: args.monitored,
             paging: paging(args.page, args.page_size),
@@ -109,7 +109,10 @@ impl Operation for Missing {
 cli!(Missing, CliWantedArgs, |args| Ok(args.into()));
 mcp!(
     Missing, McpWantedArgs => Items<Shown<MovieSummary, MovieResource>>,
-    |args| Ok(((&args).into(), args.verbose)),
+    |args| {
+        let verbose = args.verbose;
+        Ok((args.into(), verbose))
+    },
     |output, verbose: bool| output.map(|movie| Shown::of(movie, verbose)),
 );
 
@@ -148,6 +151,9 @@ impl Operation for Cutoff {
 cli!(Cutoff, CliWantedArgs, |args| Ok(args.into()));
 mcp!(
     Cutoff, McpWantedArgs => Items<Shown<MovieSummary, MovieResource>>,
-    |args| Ok(((&args).into(), args.verbose)),
+    |args| {
+        let verbose = args.verbose;
+        Ok((args.into(), verbose))
+    },
     |output, verbose: bool| output.map(|movie| Shown::of(movie, verbose)),
 );

@@ -125,7 +125,7 @@ impl Operation for Create {
     }
 }
 
-cli!(Create, CreateRootFolderArgs, |args| Ok(args.path.clone()));
+cli!(Create, CreateRootFolderArgs, |args| Ok(args.path));
 mcp!(
     Create, CreateRootFolderArgs => Full<RootFolderResource>,
     |args| Ok((args.path, ())),

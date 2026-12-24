@@ -239,7 +239,7 @@ impl From<ReadLogFileArgs> for ReadLogFile {
     }
 }
 
-cli!(File, ReadLogFileArgs, |args| Ok(args.clone().into()));
+cli!(File, ReadLogFileArgs, |args| Ok(args.into()));
 mcp!(
     File, ReadLogFileArgs => LogFileContent,
     |args| Ok((args.into(), ())),
