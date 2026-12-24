@@ -419,10 +419,10 @@ can configure host-side execution.
 
 ## Logging verbosity
 
-`-v`/`--verbose` and `-q`/`--quiet` adjust the log level (`-q` silent; `-v` warn,
-`-vv` info, `-vvv` debug, `-vvvv` trace). Default level precedence, highest first:
+The server logs at `info` by default. `-v`/`--verbose` logs at debug, `-vv` or
+more at trace, and `-q`/`--quiet` silences the log. Level precedence, highest first:
 
-`RUST_LOG`, then `-v`/`-q` (when passed), then `RADARR_LOG_LEVEL` / config `log.level`, then the default (`info`)
+`RUST_LOG` (unless blank), then `-v`/`-q` (when passed), then `RADARR_LOG_LEVEL` / config `log.level`, then the default (`info`)
 
 At any of these levels the MCP protocol library, `rmcp`, logs at debug or quieter,
 because its trace events hold whole requests and results, secrets included. Only
@@ -430,6 +430,9 @@ because its trace events hold whole requests and results, secrets included. Only
 
 So `radarr-mcp -q` quiets a run without touching config, while
 config / `RADARR_LOG_LEVEL` still apply when no flag is given.
+
+Log lines are in colour only when stderr is a terminal and `NO_COLOR` is unset
+or empty.
 
 ## Shell completions
 
