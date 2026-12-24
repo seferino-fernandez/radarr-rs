@@ -407,7 +407,6 @@ impl Request<'_> {
         self.spec.set_body(None);
         self.invalid_body = None;
         self.multipart = Some(form);
-        self.timeout = TimeoutKind::Transfer;
         self
     }
 
@@ -554,6 +553,11 @@ impl Request<'_> {
                 message: format!("cannot be serialized as JSON: {error}"),
             });
         }
+        let timeout = if multipart.is_some() {
+            TimeoutKind::Transfer
+        } else {
+            timeout
+        };
         let started = Instant::now();
         let result = transport.exchange(spec, multipart, timeout).await;
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
