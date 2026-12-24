@@ -365,7 +365,9 @@ logs `radarr_core` and `radarr_cli` events, in colour only when stderr is a
 terminal and `NO_COLOR` is unset.
 
 Setting `RUST_LOG` overrides all of these (e.g.
-`RUST_LOG=radarr_core=trace,reqwest=debug`).
+`RUST_LOG=radarr_core=trace,reqwest=debug`). Only `RUST_LOG` can set the MCP
+protocol library, `rmcp`, to trace, which logs whole requests and results,
+secrets included.
 
 ## License
 

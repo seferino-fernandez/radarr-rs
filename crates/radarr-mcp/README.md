@@ -433,6 +433,10 @@ can configure host-side execution.
 
 `RUST_LOG`, then `-v`/`-q` (when passed), then `RADARR_LOG_LEVEL` / config `log.level`, then the default (`info`)
 
+At any of these levels the MCP protocol library, `rmcp`, logs at debug or quieter,
+because its trace events hold whole requests and results, secrets included. Only
+`RUST_LOG` can turn those on, for example `RUST_LOG=rmcp=trace`.
+
 So `radarr-mcp -q` quiets a run without touching config, while
 config / `RADARR_LOG_LEVEL` still apply when no flag is given.
 
