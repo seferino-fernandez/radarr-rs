@@ -120,13 +120,9 @@ pub(crate) fn start(
         Ok(config) => config,
         Err(error) => return Startup::Exit(fail(err, error.public_message())),
     };
-    let explicit = args
-        .verbosity
-        .is_present()
-        .then(|| args.verbosity.tracing_level_filter());
     let logging = Logging::new(
         env.get("RUST_LOG").as_deref(),
-        explicit,
+        args.log_level(),
         config.core.log.level.as_deref(),
     );
     shared::apply_read_only_flag(&mut config, &args);

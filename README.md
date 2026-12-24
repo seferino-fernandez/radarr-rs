@@ -360,19 +360,25 @@ the `[mcp]` keys apply only to the MCP server, and `--read-only` sets
 
 ## Logging
 
-Both binaries log to stderr and take `-v`/`--verbose` and `-q`/`--quiet`:
-`-q` silences logging, `-v` is warn, `-vv` info, `-vvv` debug, `-vvvv` trace.
+Both binaries log to stderr and take `-v`/`--verbose` and `-q`/`--quiet`.
+`-q` silences logging; each `-v` logs one level more than the binary's default:
+
+| Binary       | Default | `-v`  | `-vv` | `-vvv` | `-vvvv` |
+| ------------ | ------- | ----- | ----- | ------ | ------- |
+| `radarr`     | error   | warn  | info  | debug  | trace   |
+| `radarr-mcp` | info    | debug | trace | trace  | trace   |
 
 Without a flag, the level comes from `RADARR_LOG_LEVEL` or `[log] level`; with
-neither, `radarr` logs errors only and `radarr-mcp` logs at `info`. An invalid
-configured level prints one warning and falls back to that default. `radarr`
-logs `radarr_core` and `radarr_cli` events, in colour only when stderr is a
-terminal and `NO_COLOR` is unset.
+neither, the default applies. An invalid configured level prints one warning
+and falls back to that default. Log lines are in colour only when stderr is a
+terminal and `NO_COLOR` is unset or empty.
 
-Setting `RUST_LOG` overrides all of these (e.g.
-`RUST_LOG=radarr_core=trace,reqwest=debug`). Only `RUST_LOG` can set the MCP
-protocol library, `rmcp`, to trace, which logs whole requests and results,
-secrets included.
+At these levels `radarr` logs `radarr_core` and `radarr_cli` events, and
+`radarr-mcp` those of `radarr_core`, `radarr_mcp` and `rmcp`. Setting
+`RUST_LOG` overrides all of this (e.g.
+`RUST_LOG=radarr_core=trace,reqwest=debug`); a blank value is ignored. Only
+`RUST_LOG` can set the MCP protocol library, `rmcp`, to trace, which logs whole
+requests and results, secrets included.
 
 ## License
 
