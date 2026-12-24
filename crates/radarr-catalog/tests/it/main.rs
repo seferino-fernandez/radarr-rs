@@ -28,6 +28,7 @@ mod languages;
 mod logs;
 mod movie_files;
 mod movies;
+mod operation;
 mod providers;
 mod quality_definitions;
 mod quality_profiles;

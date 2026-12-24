@@ -6,7 +6,7 @@ use radarr_core::RadarrClient;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{Failure, Spec};
+use crate::Spec;
 
 /// One Radarr operation, described once for both adapters.
 pub trait Operation: Sized + 'static {
@@ -31,30 +31,29 @@ pub trait Operation: Sized + 'static {
     ///
     /// # Errors
     ///
-    /// Returns [`Failure::Core`] when the call fails or its result cannot be
-    /// serialized.
+    /// Returns the error of [`Operation::call`], or
+    /// [`radarr_core::Error::Deserialization`] naming the operation when its
+    /// result cannot be represented as JSON.
     fn handle(
         client: &RadarrClient,
         params: Self::Params,
-    ) -> impl Future<Output = Result<Value, Failure>> + Send {
+    ) -> impl Future<Output = radarr_core::Result<Value>> + Send {
         async move {
             let output = Self::call(client, params).await?;
-            to_json(&output)
+            to_json(Self::SPEC.name, &output)
         }
     }
 }
 
-/// Serializes an operation's `output`.
+/// Serializes the `output` of the operation called `name`.
 ///
 /// # Errors
 ///
-/// Returns [`Failure::Core`] when it cannot be represented as JSON, such as
-/// a map with non-string keys.
-pub(crate) fn to_json<T: Serialize>(output: &T) -> Result<Value, Failure> {
-    serde_json::to_value(output).map_err(|error| {
-        Failure::Core(radarr_core::Error::InvalidInput {
-            field: "output",
-            message: error.to_string(),
-        })
+/// Returns [`radarr_core::Error::Deserialization`] when it cannot be
+/// represented as JSON, such as a map with non-string keys.
+pub(crate) fn to_json<T: Serialize>(name: &'static str, output: &T) -> radarr_core::Result<Value> {
+    serde_json::to_value(output).map_err(|error| radarr_core::Error::Deserialization {
+        endpoint: name,
+        source: error.into(),
     })
 }
