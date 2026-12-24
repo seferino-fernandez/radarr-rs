@@ -83,6 +83,10 @@ impl Outcome {
     }
 }
 
+/// Bytes of output gathered before each write to stdout, eight times the
+/// `BufWriter` default, so a large result takes fewer system calls.
+const STDOUT_BUFFER_BYTES: usize = 65_536;
+
 /// Writes `outcome` to `out` in `format` and flushes it, then writes its
 /// notes to `err`. A failed check or a queued receipt is returned as the
 /// error that sets the exit status, once everything is written; a failed
@@ -95,7 +99,7 @@ pub(crate) fn emit(
     err: &mut dyn Write,
 ) -> CliResult<()> {
     let status = outcome.status();
-    let mut w = BufWriter::new(out);
+    let mut w = BufWriter::with_capacity(STDOUT_BUFFER_BYTES, out);
     let written = match &outcome.body {
         Body::View(data, shown) => view::write(&mut w, format, width, shown, data.as_value()),
         Body::Raw(text) => print_raw(&mut w, text),
