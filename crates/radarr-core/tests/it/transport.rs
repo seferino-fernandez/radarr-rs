@@ -253,6 +253,37 @@ async fn a_slow_answer_is_a_request_timeout() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_last_body_decides_the_timeout() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_delay(Duration::from_secs(30)))
+        .mount(&server)
+        .await;
+    let client = client_with(
+        &server.uri(),
+        Duration::from_secs(1),
+        Duration::from_secs(2),
+    );
+    let post = || client.request(Method::POST, ["api", "v3", "command"]);
+    let body = serde_json::json!({"name": "Backup"});
+
+    let json = post()
+        .multipart(Form::new())
+        .json(&body)
+        .send_empty()
+        .await
+        .expect_err("the server answers after the timeout");
+    assert_eq!(timeout_kind(&json), Some(TimeoutKind::Request), "{json:?}");
+    let form = post()
+        .json(&body)
+        .multipart(Form::new())
+        .send_empty()
+        .await
+        .expect_err("the server answers after the timeout");
+    assert_eq!(timeout_kind(&form), Some(TimeoutKind::Transfer), "{form:?}");
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_stalled_download_is_a_transfer_timeout() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
