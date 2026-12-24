@@ -473,12 +473,15 @@ impl Error {
     /// Returns true when a failed request may still have reached Radarr.
     ///
     /// That is a request or transfer timeout, or a transport failure after
-    /// the connection was made: no usable answer came back. Read a resource
-    /// back before retrying a mutating request that failed this way.
+    /// the connection was made: no usable answer came back. An
+    /// [`Error::PartialBulkDelete`] returns what the error that stopped it
+    /// does. Read a resource back before retrying a mutating request that
+    /// failed this way.
     pub fn outcome_unknown(&self) -> bool {
         match self {
             Self::Timeout { kind } => matches!(kind, TimeoutKind::Request | TimeoutKind::Transfer),
             Self::Http(error) => !error.is_connect() && !error.is_builder(),
+            Self::PartialBulkDelete { source, .. } => source.outcome_unknown(),
             Self::Redirected { .. }
             | Self::Authentication
             | Self::Forbidden
@@ -490,7 +493,6 @@ impl Error {
             | Self::Config(_)
             | Self::Io(_)
             | Self::MissingApiKey
-            | Self::PartialBulkDelete { .. }
             | Self::Refused { .. } => false,
         }
     }
@@ -744,6 +746,17 @@ mod tests {
         assert!(!timeout(TimeoutKind::Connect).outcome_unknown());
         assert!(!Error::Authentication.outcome_unknown());
         assert!(!api_error(500, "boom").outcome_unknown());
+    }
+
+    #[test]
+    fn a_partial_bulk_delete_is_as_unknown_as_the_request_that_failed() {
+        let partial = |source| Error::PartialBulkDelete {
+            deleted_ids: vec![1],
+            source: Box::new(source),
+        };
+        let kind = TimeoutKind::Request;
+        assert!(partial(Error::Timeout { kind }).outcome_unknown());
+        assert!(!partial(api_error(500, "boom")).outcome_unknown());
     }
 
     #[test]
