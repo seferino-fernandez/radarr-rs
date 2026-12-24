@@ -1,7 +1,7 @@
 //! Real-HTTP behaviour of the transport against a `wiremock` server: the
-//! headers every request carries, redirects, timeouts, error bodies and their
-//! cap, `Retry-After`, path and query encoding, multipart uploads and
-//! streamed downloads, and the tracing events.
+//! headers every request carries, redirects, timeouts, error bodies,
+//! `Retry-After`, path and query encoding, multipart uploads and streamed
+//! downloads, and the tracing events.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -19,9 +19,6 @@ const KEY: &str = "transport-test-key-9d41";
 
 /// The User-Agent every request carries.
 const USER_AGENT: &str = concat!("radarr-rs/", env!("CARGO_PKG_VERSION"));
-
-/// The most bytes of an error body an [`ApiError`] keeps.
-const MAX_ERROR_BODY_BYTES: usize = 8_192;
 
 /// A client for `base_url` with [`KEY`] and the given timeouts.
 #[expect(clippy::expect_used, reason = "the test URLs and key are valid")]
@@ -374,35 +371,26 @@ async fn api_error_for(server: &MockServer, response: ResponseTemplate) -> Optio
 }
 
 #[tokio::test]
-async fn an_oversized_error_body_becomes_the_over_limit_message() {
+async fn a_long_error_body_is_kept_whole_with_its_message() {
     let server = MockServer::start().await;
-    let body = format!("{KEY} {}", "x".repeat(100 * 1024));
-    let api = api_error_for(&server, ResponseTemplate::new(500).set_body_string(body))
-        .await
-        .expect("an unsuccessful status is an Error::Api");
-    assert_eq!(api.status(), 500);
-    assert_eq!(
-        api.message(),
-        "upstream error response exceeded the 8192-byte limit"
+    let body = format!(
+        r#"{{"stackTrace":"{}","message":"disk is full"}}"#,
+        "x".repeat(100 * 1024)
     );
-    assert!(api.message().len() <= MAX_ERROR_BODY_BYTES + 1);
-    assert_eq!(
-        Error::Api(api).to_string(),
-        "API error (500): upstream error response exceeded the 8192-byte limit"
-    );
-}
-
-#[tokio::test]
-async fn an_error_body_of_exactly_the_limit_is_kept() {
-    let server = MockServer::start().await;
-    let body = "y".repeat(MAX_ERROR_BODY_BYTES);
     let api = api_error_for(
         &server,
-        ResponseTemplate::new(502).set_body_string(body.clone()),
+        ResponseTemplate::new(500).set_body_string(body.clone()),
     )
     .await
     .expect("an unsuccessful status is an Error::Api");
-    assert_eq!(api.message(), body);
+    assert_eq!(api.status(), 500);
+    assert!(
+        api.message() == body,
+        "kept {} of {} bytes",
+        api.message().len(),
+        body.len()
+    );
+    assert_eq!(Error::Api(api).to_string(), "API error (500): disk is full");
 }
 
 #[tokio::test]
