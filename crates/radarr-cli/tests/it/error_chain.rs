@@ -1,5 +1,7 @@
 //! Tests that an error's cause chain prints each cause once.
 
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::process::ExitCode;
 
 use radarr_core::Method;
@@ -62,6 +64,52 @@ fn closed_port_prints_the_transport_cause_once() {
     );
     assert!(!stderr.contains("127.0.0.1"), "{stderr}");
     assert!(!stderr.contains("http://"), "{stderr}");
+}
+
+/// The stderr of `radarr status` against a server that reads one request,
+/// answers it with `reply` and closes the connection.
+#[expect(
+    clippy::unwrap_used,
+    reason = "a loopback listener serves the one connection the CLI opens"
+)]
+fn stderr_after_reply(reply: &'static [u8]) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = Vec::new();
+        let mut byte = [0_u8; 1];
+        while !request.ends_with(b"\r\n\r\n") {
+            stream.read_exact(&mut byte).unwrap();
+            request.extend_from_slice(&byte);
+        }
+        stream.write_all(reply).unwrap();
+    });
+    let run = run_with(
+        &[
+            ("RADARR_BASE_URL", base_url.as_str()),
+            ("RADARR_API_KEY", "test-key"),
+        ],
+        &["status"],
+    );
+    server.join().unwrap();
+    failure_stderr(&run)
+}
+
+#[test]
+fn a_connection_closed_without_an_answer_is_named_on_one_line() {
+    assert_eq!(
+        stderr_after_reply(b""),
+        "radarr: HTTP transport error: connection closed early\n"
+    );
+}
+
+#[test]
+fn an_answer_that_is_not_http_prints_its_causes_without_the_url() {
+    assert_eq!(
+        stderr_after_reply(b"SSH-2.0-OpenSSH_9.9\r\n"),
+        "radarr: HTTP transport error\n  caused by: error sending request\n  caused by: client error (SendRequest)\n  caused by: invalid HTTP version parsed\n"
+    );
 }
 
 #[test]
