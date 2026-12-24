@@ -9,13 +9,10 @@ use super::examples::examples;
 /// Builds the leaf command `name` from an operation's help and arguments.
 pub(super) fn leaf<O: CliOperation>(name: &'static str, face: &CliFace) -> Command {
     let mut command = O::Args::augment_args(Command::new(name))
-        .about(O::SPEC.about.get().into_owned())
+        .about(O::SPEC.about)
         .long_about(O::SPEC.long_about);
     if let Some(text) = examples(face) {
         command = command.after_long_help(text);
-    }
-    if let Some(order) = face.display_order {
-        command = command.display_order(order);
     }
     command
 }
@@ -68,7 +65,7 @@ pub(crate) fn augment(command: Command) -> Command {
             if let Some(shortcut) = face.shortcut {
                 let about = format!(
                     "{} (shortcut for `{} {}`)",
-                    O::SPEC.about.get(),
+                    O::SPEC.about,
                     face.group,
                     face.name
                 );

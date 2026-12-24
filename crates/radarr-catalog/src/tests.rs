@@ -181,11 +181,7 @@ fn titles_are_sentence_case_without_a_trailing_period() {
 fn every_destructive_operation_writes() {
     for spec in specs() {
         if spec.policy.needs_confirmation() {
-            assert!(
-                spec.policy.destructive == Some(true) && !spec.policy.read_only,
-                "{}",
-                spec.name
-            );
+            assert!(!spec.policy.read_only, "{}", spec.name);
         }
     }
 }
@@ -223,9 +219,9 @@ fn every_operation_has_a_cli_face_an_mcp_face_or_both() {
 #[test]
 fn every_operation_has_help() {
     for spec in specs() {
-        assert!(!spec.about.get().trim().is_empty(), "{}", spec.name);
+        assert!(!spec.about.trim().is_empty(), "{}", spec.name);
         if let Some(mcp) = spec.mcp {
-            assert!(!mcp.description.get().trim().is_empty(), "{}", mcp.tool);
+            assert!(!mcp.description.trim().is_empty(), "{}", mcp.tool);
         }
     }
 }

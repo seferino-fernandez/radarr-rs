@@ -24,7 +24,7 @@ pub use items::Items;
 pub use operation::Operation;
 pub use policy::Policy;
 pub use receipt::{Receipt, Targets};
-pub use spec::{CliFace, McpFace, Spec, Text};
+pub use spec::{CliFace, McpFace, Spec};
 pub use view::{Column, View};
 pub use visit::{OPERATION_COUNT, Visitor, names, visit};
 

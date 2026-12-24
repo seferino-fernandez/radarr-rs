@@ -116,13 +116,13 @@ fn entry<O: McpOperation>() -> Option<(&'static str, Entry)> {
         .into_iter()
         .flat_map(|properties| properties.keys().map(|key| key.as_str().into()))
         .collect();
-    let tool = Tool::new_with_raw(face.tool, Some(face.description.get()), input)
+    let tool = Tool::new_with_raw(face.tool, Some(face.description.into()), input)
         .with_title(face.title)
         .with_raw_output_schema(output_schema::<O::Result>())
         .with_annotations(ToolAnnotations::from_raw(
             Some(face.title.to_owned()),
             Some(policy.read_only),
-            policy.destructive,
+            Some(policy.destructive),
             Some(policy.idempotent),
             Some(policy.open_world),
         ));
