@@ -239,15 +239,18 @@ fn own_client(base: &BaseUrl, key: HeaderValue) -> Result<reqwest::Client> {
     Ok(builder.build()?)
 }
 
-/// True for `.` and `..`, which a URL would resolve instead of sending.
-fn is_dot_segment(segment: &str) -> bool {
-    matches!(segment, "." | "..")
+/// True for a segment a URL would not send as it is: it resolves `.` and
+/// `..`, drops a tab or line break before doing so, and drops an empty
+/// segment at the start of a path.
+fn is_unsendable_segment(segment: &str) -> bool {
+    matches!(segment, "" | "." | "..") || segment.contains(['\t', '\n', '\r'])
 }
 
-fn dot_segment_error() -> Error {
+fn unsendable_segment_error() -> Error {
     Error::InvalidInput {
         field: "path",
-        message: "`.` and `..` are not allowed as path segments".to_owned(),
+        message: "a path segment cannot be empty, `.` or `..`, or hold a tab or line break"
+            .to_owned(),
     }
 }
 
@@ -267,9 +270,10 @@ pub(super) fn transport_error(kind: TimeoutKind, error: reqwest::Error) -> Error
 ///
 /// The path is appended to the base URL one percent-encoded segment at a
 /// time. More segments go through [`segment`](Self::segment), and query
-/// pairs through [`query`](Self::query) and its siblings. A path segment `.`
-/// or `..` is reported by the finishing call as [`Error::InvalidInput`] for
-/// `path`, and no request is sent.
+/// pairs through [`query`](Self::query) and its siblings. A path segment that
+/// is empty, `.` or `..`, or that holds a tab or line break, is reported by the
+/// finishing call as [`Error::InvalidInput`] for `path`, and no request is
+/// sent.
 ///
 /// A finishing call sends the request: [`send`](Self::send) decodes a JSON
 /// body, [`send_empty`](Self::send_empty) ignores it,
@@ -343,11 +347,12 @@ impl Request<'_> {
     /// Appends one path segment, percent-encoding `/`, `?`, `#` and any other
     /// character a segment cannot carry.
     ///
-    /// A segment equal to `.` or `..` is reported by the finishing call as
-    /// [`Error::InvalidInput`] for `path`, and no request is sent.
+    /// A segment that is empty, `.` or `..`, or that holds a tab or line break,
+    /// is reported by the finishing call as [`Error::InvalidInput`] for `path`,
+    /// and no request is sent.
     pub fn segment(mut self, segment: impl fmt::Display) -> Self {
         let segment = segment.to_string();
-        self.invalid_path |= is_dot_segment(&segment);
+        self.invalid_path |= is_unsendable_segment(&segment);
         self.spec.push_segment(segment);
         self
     }
@@ -541,7 +546,7 @@ impl Request<'_> {
             ..
         } = self;
         if invalid_path {
-            return Err(dot_segment_error());
+            return Err(unsendable_segment_error());
         }
         if let Some(error) = invalid_body {
             return Err(Error::InvalidInput {
