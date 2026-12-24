@@ -2,7 +2,7 @@
 //! answer `COMPLETE=<shell> radarr-mcp` dynamic completion requests.
 
 use std::ffi::OsString;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use clap::{Command, ValueEnum};
@@ -29,46 +29,47 @@ pub(crate) enum CompletionShell {
     Zsh,
 }
 
-/// Writes a static shell completion script for `cmd` to `out`.
+/// A static shell completion script for `cmd`.
 ///
 /// Static completion scripts need no config, so this can run before the server
-/// loads any configuration.
-pub(crate) fn run(shell: CompletionShell, mut cmd: Command, out: &mut dyn Write) {
+/// loads any configuration. The script is generated into a buffer because
+/// `generate` panics on a write error.
+pub(crate) fn run(shell: CompletionShell, mut cmd: Command) -> Vec<u8> {
     let name = cmd.get_name().to_string();
+    let mut script = Vec::new();
     match shell {
-        CompletionShell::Bash => generate(Shell::Bash, &mut cmd, name, out),
-        CompletionShell::Elvish => generate(Shell::Elvish, &mut cmd, name, out),
-        CompletionShell::Fish => generate(Shell::Fish, &mut cmd, name, out),
-        CompletionShell::PowerShell => generate(Shell::PowerShell, &mut cmd, name, out),
-        CompletionShell::Zsh => generate(Shell::Zsh, &mut cmd, name, out),
-        CompletionShell::Nushell => generate(Nushell, &mut cmd, name, out),
+        CompletionShell::Bash => generate(Shell::Bash, &mut cmd, name, &mut script),
+        CompletionShell::Elvish => generate(Shell::Elvish, &mut cmd, name, &mut script),
+        CompletionShell::Fish => generate(Shell::Fish, &mut cmd, name, &mut script),
+        CompletionShell::PowerShell => generate(Shell::PowerShell, &mut cmd, name, &mut script),
+        CompletionShell::Zsh => generate(Shell::Zsh, &mut cmd, name, &mut script),
+        CompletionShell::Nushell => generate(Nushell, &mut cmd, name, &mut script),
     }
+    script
 }
 
-/// Answers a dynamic completion request when `COMPLETE` names a shell:
-/// without words after a `--` in `argv` it writes the shell's registration
-/// script, otherwise the completions of those words. Returns whether a
-/// request was answered.
+/// The answer to a dynamic completion request, made by naming a shell in
+/// `COMPLETE`: without words after a `--` in `argv` the shell's registration
+/// script, otherwise the completions of those words. `None` without a request.
 ///
 /// This is `clap_complete`'s `CompleteEnv` protocol, reading `COMPLETE` from
-/// `env` and writing to `out` instead of the process's own, so a request
-/// can be answered without the process environment.
+/// `env` and returning the answer instead of writing it to the process's
+/// stdout, so a request can be answered without the process environment.
 ///
 /// # Errors
 ///
-/// Fails when `COMPLETE` names an unknown shell or `out` cannot be written.
+/// Fails when `COMPLETE` names an unknown shell or nothing can be completed.
 pub(crate) fn dynamic(
     env: &impl Env,
     mut cmd: Command,
     argv: &[OsString],
     current_dir: Option<&Path>,
-    out: &mut dyn Write,
-) -> io::Result<bool> {
+) -> io::Result<Option<Vec<u8>>> {
     let Some(shell) = env
         .get(COMPLETE)
         .filter(|shell| !shell.is_empty() && shell != "0")
     else {
-        return Ok(false);
+        return Ok(None);
     };
     let shells = Shells::builtins();
     // `$SHELL` can name the shell by its path.
@@ -96,6 +97,7 @@ pub(crate) fn dynamic(
         .and_then(|dash| args.get(dash..))
         .and_then(<[OsString]>::split_first)
         .map_or(&[][..], |(_dash, words)| words);
+    let mut answer = Vec::new();
     if words.is_empty() {
         let mut program = PathBuf::from(program);
         if let Some(current_dir) = current_dir
@@ -109,10 +111,69 @@ pub(crate) fn dynamic(
             cmd.get_name(),
             bin,
             &program.to_string_lossy(),
-            out,
+            &mut answer,
         )?;
     } else {
-        completer.write_complete(&mut cmd, words.to_vec(), current_dir, out)?;
+        completer.write_complete(&mut cmd, words.to_vec(), current_dir, &mut answer)?;
     }
-    Ok(true)
+    Ok(Some(answer))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+    use std::io::{self, Write};
+    use std::process::ExitCode;
+
+    use radarr_core::env::MapEnv;
+
+    use crate::app::{Startup, start};
+
+    /// An output whose every write fails with an error of this kind.
+    struct Failing(io::ErrorKind);
+
+    impl Write for Failing {
+        fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+            Err(self.0.into())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(self.0.into())
+        }
+    }
+
+    /// The exit status and the error text of a static and of a dynamic
+    /// completion request whose output fails with `kind`.
+    fn failed_writes(kind: io::ErrorKind) -> [(ExitCode, String); 2] {
+        [
+            (&["radarr-mcp", "completions", "bash"][..], MapEnv::new()),
+            (&["radarr-mcp"], MapEnv::new().with("COMPLETE", "bash")),
+        ]
+        .map(|(args, env)| {
+            let argv: Vec<OsString> = args.iter().map(OsString::from).collect();
+            let mut err = Vec::new();
+            let Startup::Exit(code) = start(&argv, &env, None, &mut Failing(kind), &mut err) else {
+                panic!("{args:?} started a server");
+            };
+            (code, String::from_utf8(err).unwrap())
+        })
+    }
+
+    #[test]
+    fn a_closed_pipe_ends_a_completion_script_quietly() {
+        for ended in failed_writes(io::ErrorKind::BrokenPipe) {
+            assert_eq!(ended, (ExitCode::SUCCESS, String::new()));
+        }
+    }
+
+    #[test]
+    fn a_completion_script_that_cannot_be_written_is_reported_and_exits_1() {
+        for (code, err) in failed_writes(io::ErrorKind::StorageFull) {
+            assert_eq!(code, ExitCode::FAILURE);
+            assert_eq!(
+                err,
+                "radarr-mcp: failed writing to stdout: no storage space\n"
+            );
+        }
+    }
 }
