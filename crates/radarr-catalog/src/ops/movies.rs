@@ -14,6 +14,7 @@ use radarr_core::models::{ApplyTags, TagId};
 
 #[cfg(feature = "cli")]
 use crate::cli::{WholeListPageArgs, read_json};
+use crate::items::positions;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
@@ -340,8 +341,16 @@ impl Operation for List {
         client: &RadarrClient,
         params: ListMovies,
     ) -> radarr_core::Result<Items<MovieResource>> {
-        let all = client.movies().list(params.query).await?;
-        Ok(Items::cut(all, &params.paging))
+        let ListMovies { query, paging } = params;
+        if paging.page.is_none() && paging.page_size.is_none() {
+            return client.movies().list(query).await.map(Items::from);
+        }
+        // Decoding only the page keeps a large library cheap to page through.
+        let range = client
+            .movies()
+            .list_range(query, positions(&paging))
+            .await?;
+        Ok(Items::part(range.records, range.total_records, &paging))
     }
 }
 
