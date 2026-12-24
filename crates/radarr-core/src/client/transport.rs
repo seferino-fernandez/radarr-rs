@@ -9,6 +9,7 @@
 //! whichever backend answered.
 
 use std::fmt;
+use std::marker::PhantomData;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -19,7 +20,7 @@ use reqwest::multipart::Form;
 use reqwest::{Method, StatusCode};
 use secrecy::ExposeSecret;
 use serde::Serialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, DeserializeSeed};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 use url::Url;
 
@@ -421,6 +422,16 @@ impl Request<'_> {
         decode(&body, endpoint)
     }
 
+    /// [`send`](Self::send), with `seed` deciding what to decode from the body.
+    pub(crate) async fn send_seed<S, T>(self, seed: S) -> Result<T>
+    where
+        S: for<'de> DeserializeSeed<'de, Value = T>,
+    {
+        let endpoint = self.spec.route();
+        let body = self.send_for_body().await?;
+        decode_seed(&body, endpoint, seed)
+    }
+
     /// Sends the request and ignores any response body.
     ///
     /// # Errors
@@ -579,7 +590,19 @@ impl Request<'_> {
 /// Decodes a JSON response body from `endpoint` as `T`; an empty body is an
 /// [`Error::Deserialization`].
 pub(crate) fn decode<T: DeserializeOwned>(body: &[u8], endpoint: &'static str) -> Result<T> {
-    serde_json::from_slice(body).map_err(|source| deserialization(endpoint, source))
+    decode_seed(body, endpoint, PhantomData)
+}
+
+/// [`decode`], with `seed` deciding what to decode.
+fn decode_seed<'de, S: DeserializeSeed<'de>>(
+    body: &'de [u8],
+    endpoint: &'static str,
+    seed: S,
+) -> Result<S::Value> {
+    let mut deserializer = serde_json::Deserializer::from_slice(body);
+    seed.deserialize(&mut deserializer)
+        .and_then(|value| deserializer.end().map(|()| value))
+        .map_err(|source| deserialization(endpoint, source))
 }
 
 /// The [`Error::Deserialization`] for a serde failure at `endpoint`.

@@ -14,6 +14,7 @@ mod filesystem;
 mod fixture_schemas;
 mod model_extra;
 mod movie_file_edit;
+mod movie_range;
 mod not_found;
 mod parse;
 mod provider_writes;

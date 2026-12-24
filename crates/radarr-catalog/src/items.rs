@@ -1,5 +1,7 @@
 //! One page of a collection, with the paging it came from.
 
+use std::ops::Range;
+
 use radarr_core::client::Paging;
 use radarr_core::models::{Page, SortDirection};
 use serde::Serialize;
@@ -12,6 +14,25 @@ pub(crate) fn newest_first(mut paging: Paging) -> Paging {
         paging.sort_direction = Some(SortDirection::Descending);
     }
     paging
+}
+
+/// The 0-based positions `paging` names in an unpaged collection.
+///
+/// A missing page number names the first page, and a missing page size every
+/// remaining item.
+pub(crate) fn positions(paging: &Paging) -> Range<usize> {
+    let size = paging.page_size.map_or(usize::MAX, |size| {
+        usize::try_from(size).unwrap_or(usize::MAX)
+    });
+    let start = usize::try_from(page_number(paging).saturating_sub(1))
+        .unwrap_or(usize::MAX)
+        .saturating_mul(size);
+    start..start.saturating_add(size)
+}
+
+/// The 1-based page `paging` names, the first when it names none.
+fn page_number(paging: &Paging) -> u32 {
+    paging.page.unwrap_or(1).max(1)
 }
 
 /// A collection result: the items, how many there are, and, for a paged
@@ -79,19 +100,23 @@ impl<T> Items<T> {
     /// ```
     #[must_use]
     pub fn slice(all: Vec<T>, paging: &Paging) -> Self {
-        let page = paging.page.unwrap_or(1).max(1);
         let total = all.len();
-        let size = paging.page_size.map_or(usize::MAX, |size| {
-            usize::try_from(size).unwrap_or(usize::MAX)
-        });
-        let skip = usize::try_from(page.saturating_sub(1))
-            .unwrap_or(usize::MAX)
-            .saturating_mul(size);
-        let items: Vec<T> = all.into_iter().skip(skip).take(size).collect();
+        let positions = positions(paging);
+        let items = all
+            .into_iter()
+            .skip(positions.start)
+            .take(positions.len())
+            .collect();
+        Self::part(items, total, paging)
+    }
+
+    /// Wraps the `items` at `paging`'s [`positions`] in an unpaged collection
+    /// of `total` items.
+    pub(crate) fn part(items: Vec<T>, total: usize, paging: &Paging) -> Self {
         Self {
             count: items.len(),
             items,
-            page: Some(page),
+            page: Some(page_number(paging)),
             page_size: paging.page_size,
             total_records: u64::try_from(total).ok(),
         }
