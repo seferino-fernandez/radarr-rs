@@ -338,11 +338,21 @@ fn call(
     if let Some(confirmation) = prepared.confirmation() {
         confirm(&confirmation, api.yes, &mut stdin, err)?;
     }
+    block_on(prepared.run(&client))?
+}
+
+/// Runs `future` to its end on a current-thread runtime, without waiting for
+/// blocking work it leaves behind, such as the DNS lookup of a request that
+/// timed out.
+fn block_on<F: Future>(future: F) -> Result<F::Output, IoError> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|error| IoError::new("failed starting the async runtime", error))?;
-    runtime.block_on(prepared.run(&client))
+    let output = runtime.block_on(future);
+    // Dropping the runtime waits for its blocking threads.
+    runtime.shutdown_background();
+    Ok(output)
 }
 
 /// The exit status of a run that ended with `result`.
@@ -366,6 +376,10 @@ fn fail(error: &CliError, err: &mut dyn Write) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::{Duration, Instant};
+
     use super::*;
     use crate::output::OutputFormat;
 
@@ -414,6 +428,22 @@ mod tests {
             path(&["radarr", "settings", "naming", "get"]),
             "settings naming get"
         );
+    }
+
+    #[test]
+    fn a_finished_run_does_not_wait_for_blocking_work_left_behind() {
+        let begun = Instant::now();
+        let left_behind = block_on(async {
+            let (entered, running) = mpsc::channel();
+            tokio::task::spawn_blocking(move || {
+                entered.send(()).unwrap();
+                thread::sleep(Duration::from_secs(10));
+            });
+            running.recv()
+        });
+        assert_eq!(left_behind.unwrap(), Ok(()));
+        let elapsed = begun.elapsed();
+        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
     }
 
     struct Closed;
