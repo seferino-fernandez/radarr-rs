@@ -275,6 +275,29 @@ mod router_tests {
     }
 
     #[test]
+    fn an_output_schema_allows_enum_values_the_client_does_not_know() {
+        let tools = test_tools();
+        for (tool, property) in [
+            ("radarr_list_queue", "status"),
+            ("radarr_list_queue", "protocol"),
+            ("radarr_list_history", "eventType"),
+        ] {
+            let output = tool_named(&tools, tool).output_schema.unwrap();
+            let reference = output["properties"]["items"]["items"]["$ref"]
+                .as_str()
+                .unwrap();
+            let item = reference.rsplit('/').next().unwrap();
+            let schema = &output["$defs"][item]["properties"][property];
+            // The first alternative is the enum, the second `null`.
+            assert_eq!(
+                schema["anyOf"][0]["anyOf"][1],
+                json!({"type": "string"}),
+                "{tool} {property}: {schema}"
+            );
+        }
+    }
+
+    #[test]
     fn add_movie_takes_a_tmdb_id_and_no_search_term() {
         let tools = test_tools();
         assert_eq!(

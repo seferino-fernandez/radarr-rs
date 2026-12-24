@@ -25,7 +25,8 @@
 /// - `request`: a value the caller sends (a query parameter or a request
 ///   body field). Decoding stays tolerant like `open`, because Radarr also
 ///   echoes these values in responses, but caller input is closed: `FromStr`
-///   rejects an unknown string and the JSON schema lists only known values.
+///   rejects an unknown string and the JSON schema of an input lists only
+///   known values. The schema of an output allows any string.
 /// - `closed`: a value only this client produces. There is no `Other`
 ///   variant; decoding and `FromStr` reject an unknown string.
 ///
@@ -55,25 +56,7 @@ macro_rules! wire_enum {
             }
         }
 
-        #[cfg(feature = "schema")]
-        impl ::schemars::JsonSchema for $name {
-            fn inline_schema() -> bool {
-                true
-            }
-
-            fn schema_name() -> ::std::borrow::Cow<'static, str> {
-                ::std::borrow::Cow::Borrowed(stringify!($name))
-            }
-
-            fn json_schema(_generator: &mut ::schemars::SchemaGenerator) -> ::schemars::Schema {
-                ::schemars::json_schema!({
-                    "anyOf": [
-                        { "type": "string", "enum": [$($wire),+] },
-                        { "type": "string" },
-                    ],
-                })
-            }
-        }
+        $crate::models::wire_enum::wire_enum!(@schema $name { $($wire),+ } |_| true);
     };
     (
         request
@@ -86,6 +69,9 @@ macro_rules! wire_enum {
             $( [$(#[$variant_meta])*] $variant = $wire $(| $alias)*, )+
         });
         $crate::models::wire_enum::wire_enum!(@strict_input $name { $($wire),+ });
+        $crate::models::wire_enum::wire_enum!(@schema $name { $($wire),+ } |generator| {
+            generator.contract().is_serialize()
+        });
     };
     (
         closed
@@ -103,6 +89,7 @@ macro_rules! wire_enum {
             $( $variant = $wire $(| $alias)*, )+
         });
         $crate::models::wire_enum::wire_enum!(@strict_input $name { $($wire),+ });
+        $crate::models::wire_enum::wire_enum!(@schema $name { $($wire),+ } |_| false);
 
         impl<'de> ::serde::Deserialize<'de> for $name {
             fn deserialize<D: ::serde::Deserializer<'de>>(
@@ -200,7 +187,8 @@ macro_rules! wire_enum {
                 })
             }
         }
-
+    };
+    (@schema $name:ident { $($wire:literal),+ } $is_open:expr) => {
         #[cfg(feature = "schema")]
         impl ::schemars::JsonSchema for $name {
             fn inline_schema() -> bool {
@@ -211,11 +199,17 @@ macro_rules! wire_enum {
                 ::std::borrow::Cow::Borrowed(stringify!($name))
             }
 
-            fn json_schema(_generator: &mut ::schemars::SchemaGenerator) -> ::schemars::Schema {
-                ::schemars::json_schema!({
+            fn json_schema(generator: &mut ::schemars::SchemaGenerator) -> ::schemars::Schema {
+                let is_open: fn(&::schemars::SchemaGenerator) -> bool = $is_open;
+                let known = ::schemars::json_schema!({
                     "type": "string",
                     "enum": [$($wire),+],
-                })
+                });
+                if is_open(generator) {
+                    ::schemars::json_schema!({ "anyOf": [known, { "type": "string" }] })
+                } else {
+                    known
+                }
             }
         }
     };
@@ -387,5 +381,27 @@ mod tests {
             serde_json::json!(["light", "dark"])
         );
         assert_eq!(open["anyOf"][1], serde_json::json!({ "type": "string" }));
+    }
+
+    #[cfg(feature = "schema")]
+    #[test]
+    fn an_output_schema_allows_every_value_an_enum_can_write() {
+        use schemars::generate::SchemaSettings;
+
+        let output = || {
+            SchemaSettings::draft2020_12()
+                .for_serialize()
+                .into_generator()
+        };
+        let order = serde_json::to_value(output().into_root_schema_for::<Order>()).unwrap();
+        assert_eq!(
+            order["anyOf"],
+            serde_json::json!([
+                { "type": "string", "enum": ["ascending", "descending"] },
+                { "type": "string" },
+            ])
+        );
+        let level = serde_json::to_value(output().into_root_schema_for::<Level>()).unwrap();
+        assert_eq!(level["enum"], serde_json::json!(["low", "high"]));
     }
 }
