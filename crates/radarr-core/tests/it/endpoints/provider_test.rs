@@ -5,52 +5,19 @@ use radarr_core::testing::Canned;
 use radarr_core::{Error, Method};
 
 #[tokio::test]
-async fn an_oversized_provider_test_failure_body_is_an_api_error() {
+async fn a_long_provider_test_failure_body_is_read_whole() {
     let (server, client) = common::server();
     server.respond(
         Method::GET,
         "/api/v3/indexer/2",
         Canned::json(&serde_json::json!({"id": 2, "name": "Bad"})),
     );
-    let failure = serde_json::json!({"propertyName": "url", "errorMessage": "x".repeat(512)});
-    let failures = serde_json::Value::Array(vec![failure; 32]);
+    let message = "x".repeat(512);
+    let failure = serde_json::json!({"propertyName": "url", "errorMessage": message});
     server.respond(
         Method::POST,
         "/api/v3/indexer/test",
-        Canned::status(400).with_json(&failures),
-    );
-
-    let error = client
-        .providers::<Indexer>()
-        .test(common::id(2))
-        .await
-        .unwrap_err();
-    let Error::Api(api) = error else {
-        panic!("expected an API error, got {error:?}");
-    };
-    assert_eq!(api.status(), 400);
-    assert_eq!(
-        api.message(),
-        "upstream error response exceeded the 8192-byte limit"
-    );
-}
-
-#[tokio::test]
-async fn a_provider_test_failure_body_of_exactly_the_cap_is_read() {
-    let (server, client) = common::server();
-    server.respond(
-        Method::GET,
-        "/api/v3/indexer/2",
-        Canned::json(&serde_json::json!({"id": 2, "name": "Bad"})),
-    );
-    let empty = serde_json::json!([{"propertyName": "url", "errorMessage": ""}]);
-    let message = "x".repeat(8192 - empty.to_string().len());
-    let failures = serde_json::json!([{"propertyName": "url", "errorMessage": message}]);
-    assert_eq!(failures.to_string().len(), 8192);
-    server.respond(
-        Method::POST,
-        "/api/v3/indexer/test",
-        Canned::status(400).body(failures.to_string()),
+        Canned::status(400).with_json(&serde_json::Value::Array(vec![failure; 32])),
     );
 
     let result = client
@@ -59,7 +26,8 @@ async fn a_provider_test_failure_body_of_exactly_the_cap_is_read() {
         .await
         .unwrap();
     assert!(!result.is_valid);
-    assert_eq!(result.validation_failures[0].error_message, message);
+    assert_eq!(result.validation_failures.len(), 32);
+    assert_eq!(result.validation_failures[31].error_message, message);
 }
 
 #[tokio::test]

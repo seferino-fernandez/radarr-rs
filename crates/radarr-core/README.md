@@ -56,8 +56,7 @@ A caller that already has a `reqwest::Client` passes it with
 - [`Error::Api`]: any other non-success HTTP status,
   carrying an [`ApiError`]. Its `status()` and `message()` accessors return
   the status and the response body as Radarr sent it, which can echo submitted
-  secrets. A body over 8 KiB is replaced by a notice. Only this crate can build
-  one.
+  secrets. Only this crate can build one.
 - [`Error::RateLimited`]: HTTP 429, with a `Duration` in `retry_after`, read from
   `Retry-After` as delta-seconds or an HTTP date (a past date gives zero),
   falling back to 60 seconds when the header is missing or unreadable.

@@ -25,8 +25,6 @@ const OMITTED: &str = "********";
 /// An unsuccessful response from Radarr: its status and its error body, as
 /// Radarr sent it.
 ///
-/// A body over 8,192 bytes is replaced by a notice saying so.
-///
 /// `Display` gives Radarr's own message when the body carries one (its
 /// `message`, `detail` or `error.message`, or `title` on a 404), and
 /// otherwise the body.
@@ -40,7 +38,7 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    /// Wraps a `message` that is already capped.
+    /// Wraps the error body `message` of a response with `status`.
     pub(crate) fn new(status: u16, message: String) -> Self {
         Self { status, message }
     }
@@ -618,18 +616,6 @@ mod tests {
         let body = r#"{"title":"One or more validation errors occurred.","errors":{"name":["x"]}}"#;
         let err = api_error(400, body);
         assert_eq!(err.to_string(), format!("API error (400): {body}"));
-    }
-
-    #[test]
-    fn api_error_keeps_an_oversized_bodys_message_while_it_fits_the_cap() {
-        let notice = "API error (500): upstream error response exceeded the 8192-byte limit";
-        // Padding takes the body over the cap but leaves its start valid JSON.
-        let padded = |message: &str| {
-            let body = format!(r#"{{"message":"{message}"}}"#);
-            api_error(500, &format!("{body:<9000}")).to_string()
-        };
-        assert_eq!(padded("boom"), format!("{notice}: boom"));
-        assert_eq!(padded(&"x".repeat(8_170)), notice);
     }
 
     #[test]

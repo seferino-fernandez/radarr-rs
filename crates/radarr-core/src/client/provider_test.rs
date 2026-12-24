@@ -7,7 +7,7 @@ use std::hash::Hash;
 use reqwest::Method;
 
 use super::RadarrClient;
-use super::error_body::{MAX_ERROR_BODY_BYTES, body_error, read_capped, reply_error};
+use super::error_body::{body_error, reply_error};
 use crate::Result;
 
 /// Describes one provider field that failed server-side validation.
@@ -107,8 +107,7 @@ impl From<WireValidationFailure> for ProviderValidationFailure {
 /// `route` is the provider kind's test route, such as `/api/v3/indexer/test`.
 /// A 200 (empty body) means valid; a 400 carries a JSON array of validation
 /// failures and is reported as `is_valid: false` (a successful test whose
-/// subject failed validation), not as an error. The 400 body is read only up
-/// to the error-body cap; a longer one is [`Error::Api`](crate::Error::Api).
+/// subject failed validation), not as an error.
 pub(crate) async fn test(
     client: &RadarrClient,
     route: &'static str,
@@ -124,10 +123,7 @@ pub(crate) async fn test(
         });
     }
     if status == reqwest::StatusCode::BAD_REQUEST {
-        let failures = read_capped(response).await?;
-        if failures.len() > MAX_ERROR_BODY_BYTES {
-            return Err(body_error(status, &failures));
-        }
+        let failures = response.bytes().await?;
         let wire: Vec<WireValidationFailure> = super::transport::decode(&failures, route)?;
         return Ok(ProviderTestResult {
             is_valid: false,
@@ -156,8 +152,6 @@ where
     if !status.is_success() && status != reqwest::StatusCode::BAD_REQUEST {
         return Err(reply_error(response).await);
     }
-    // A 400 is read in full: its results array grows with the number of
-    // providers and can pass the error-body cap.
     let body = response.bytes().await?;
     let wire: Vec<WireTestAllResult> = if status.is_success() {
         super::transport::decode(&body, route)?
