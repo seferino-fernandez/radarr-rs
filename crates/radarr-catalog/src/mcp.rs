@@ -48,7 +48,7 @@ pub trait McpOperation: Operation {
         async move {
             let (params, shape) = Self::params(args)?;
             let output = Self::call(client, params).await?;
-            to_json(&Self::result(output, shape))
+            Ok(to_json(Self::SPEC.name, &Self::result(output, shape))?)
         }
     }
 }

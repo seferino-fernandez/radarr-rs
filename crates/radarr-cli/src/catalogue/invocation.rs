@@ -129,21 +129,14 @@ impl<O: CliOperation> Prepared for Ready<O> {
         client: &'a RadarrClient,
     ) -> Pin<Box<dyn Future<Output = CliResult<Outcome>> + 'a>> {
         Box::pin(async move {
-            let data = O::handle(client, self.params)
-                .await
-                .map_err(|failure| match failure {
-                    // The client refuses input before sending anything.
-                    Failure::Core(error @ radarr_core::Error::InvalidInput { .. }) => {
-                        unusable_input(&Failure::Core(error))
-                    }
-                    Failure::Core(error) => CliError::Runtime(error),
-                    Failure::Serialize(error) => {
-                        CliError::Runtime(radarr_core::Error::InvalidInput {
-                            field: "output",
-                            message: error.to_string(),
-                        })
-                    }
-                })?;
+            let data = O::handle(client, self.params).await.map_err(|error| {
+                // The client refuses input before sending anything.
+                if matches!(error, radarr_core::Error::InvalidInput { .. }) {
+                    unusable_input(&Failure::Core(error))
+                } else {
+                    CliError::Runtime(error)
+                }
+            })?;
             let failed_check = O::failed_check(&data);
             let mut outcome = Outcome::view(data, O::SPEC.view);
             if let Some(note) = O::SPEC.cli.and_then(|face| face.note) {
