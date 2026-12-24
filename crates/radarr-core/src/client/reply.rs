@@ -6,6 +6,10 @@ use reqwest::header::HeaderMap;
 use reqwest::{Response, StatusCode};
 use url::Url;
 
+use super::transport::transport_error;
+use crate::Result;
+use crate::error::TimeoutKind;
+
 /// One response, read the same way whichever backend produced it.
 pub(crate) struct Reply {
     status: StatusCode,
@@ -15,23 +19,24 @@ pub(crate) struct Reply {
 }
 
 enum ReplyBody {
-    Streaming(Response),
+    /// A body still arriving, under the request's timeout of this kind.
+    Streaming(Response, TimeoutKind),
     #[cfg(any(test, feature = "test-util"))]
     Buffered(Option<Bytes>),
 }
 
-impl From<Response> for Reply {
-    fn from(response: Response) -> Self {
+impl Reply {
+    /// The `response` to a request limited by the `timeout` kind, which a
+    /// body that stalls is reported as.
+    pub(crate) fn streaming(response: Response, timeout: TimeoutKind) -> Self {
         Self {
             status: response.status(),
             headers: response.headers().clone(),
             url: response.url().clone(),
-            body: ReplyBody::Streaming(response),
+            body: ReplyBody::Streaming(response, timeout),
         }
     }
-}
 
-impl Reply {
     /// A response whose whole body is already in memory, answered for `url`.
     #[cfg(any(test, feature = "test-util"))]
     pub(crate) const fn buffered(
@@ -63,18 +68,24 @@ impl Reply {
     }
 
     /// The next chunk of the body, or `None` once it is exhausted.
-    pub(crate) async fn chunk(&mut self) -> reqwest::Result<Option<Bytes>> {
+    pub(crate) async fn chunk(&mut self) -> Result<Option<Bytes>> {
         match &mut self.body {
-            ReplyBody::Streaming(response) => response.chunk().await,
+            ReplyBody::Streaming(response, timeout) => response
+                .chunk()
+                .await
+                .map_err(|error| transport_error(*timeout, error)),
             #[cfg(any(test, feature = "test-util"))]
             ReplyBody::Buffered(body) => Ok(body.take().filter(|bytes| !bytes.is_empty())),
         }
     }
 
     /// The rest of the body.
-    pub(crate) async fn bytes(self) -> reqwest::Result<Bytes> {
+    pub(crate) async fn bytes(self) -> Result<Bytes> {
         match self.body {
-            ReplyBody::Streaming(response) => response.bytes().await,
+            ReplyBody::Streaming(response, timeout) => response
+                .bytes()
+                .await
+                .map_err(|error| transport_error(timeout, error)),
             #[cfg(any(test, feature = "test-util"))]
             ReplyBody::Buffered(body) => Ok(body.unwrap_or_default()),
         }

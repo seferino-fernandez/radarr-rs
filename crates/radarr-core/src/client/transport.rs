@@ -208,7 +208,7 @@ impl Transport {
                 builder
                     .send()
                     .await
-                    .map(Reply::from)
+                    .map(|response| Reply::streaming(response, timeout))
                     .map_err(|error| transport_error(timeout, error))
             }
             #[cfg(any(test, feature = "test-util"))]
@@ -254,7 +254,7 @@ fn dot_segment_error() -> Error {
 /// The error for a failure of a request limited by the `kind` timeout.
 ///
 /// A timeout while connecting stays [`TimeoutKind::Connect`].
-fn transport_error(kind: TimeoutKind, error: reqwest::Error) -> Error {
+pub(super) fn transport_error(kind: TimeoutKind, error: reqwest::Error) -> Error {
     if error.is_timeout() && !error.is_connect() {
         Error::Timeout { kind }
     } else {
@@ -487,11 +487,7 @@ impl Request<'_> {
         self.timeout = TimeoutKind::Transfer;
         let mut reply = self.send_checked().await?;
         let mut written = 0_u64;
-        while let Some(chunk) = reply
-            .chunk()
-            .await
-            .map_err(|error| transport_error(TimeoutKind::Transfer, error))?
-        {
+        while let Some(chunk) = reply.chunk().await? {
             writer.write_all(&chunk).await?;
             written = written.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
         }
@@ -501,12 +497,7 @@ impl Request<'_> {
 
     /// Sends the request and reads a successful response body in full.
     async fn send_for_body(self) -> Result<Bytes> {
-        let kind = self.timeout;
-        self.send_checked()
-            .await?
-            .bytes()
-            .await
-            .map_err(|error| transport_error(kind, error))
+        self.send_checked().await?.bytes().await
     }
 
     /// Maps a 3xx to [`Error::Redirected`], HTTP 429 to [`Error::RateLimited`],

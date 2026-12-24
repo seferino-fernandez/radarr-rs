@@ -3,11 +3,14 @@
 //! `Retry-After`, path and query encoding, multipart uploads and streamed
 //! downloads, and the tracing events.
 
+use std::io::Write;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use radarr_core::client::MovieListQuery;
+use radarr_core::error::TimeoutKind;
+use radarr_core::providers::Indexer;
 use radarr_core::{ApiError, Error, Method, RadarrClient, SecretString};
 use reqwest::multipart::{Form, Part};
 use wiremock::matchers::{header, method, path, query_param};
@@ -241,7 +244,7 @@ async fn a_slow_answer_is_a_request_timeout() {
         matches!(
             err,
             Error::Timeout {
-                kind: radarr_core::error::TimeoutKind::Request
+                kind: TimeoutKind::Request
             }
         ),
         "{err:?}"
@@ -270,11 +273,82 @@ async fn a_stalled_download_is_a_transfer_timeout() {
         matches!(
             err,
             Error::Timeout {
-                kind: radarr_core::error::TimeoutKind::Transfer
+                kind: TimeoutKind::Transfer
             }
         ),
         "{err:?}"
     );
+}
+
+/// The head of an HTTP response with `status` whose body never fully arrives.
+fn unfinished(status: &str) -> String {
+    format!("HTTP/1.1 {status}\r\ncontent-length: 100\r\n\r\n[")
+}
+
+/// The timeout `err` reports, if it is one.
+fn timeout_kind(err: &Error) -> Option<TimeoutKind> {
+    if let Error::Timeout { kind } = err {
+        Some(*kind)
+    } else {
+        None
+    }
+}
+
+#[tokio::test]
+async fn an_error_body_that_stalls_reports_the_timeout_of_its_request() {
+    let url = common::raw_server(|stream| common::stall_after(stream, &unfinished("500 Oops")));
+    let ordinary = client_with(&url, Duration::from_millis(200), Duration::from_secs(300))
+        .request(Method::GET, ["api", "v3", "movie"])
+        .send_empty()
+        .await
+        .expect_err("the error body never ends");
+    assert_eq!(
+        timeout_kind(&ordinary),
+        Some(TimeoutKind::Request),
+        "{ordinary:?}"
+    );
+
+    let download = client_with(&url, Duration::from_secs(300), Duration::from_millis(200))
+        .request(Method::GET, ["api", "v3", "system", "backup", "file"])
+        .send_bytes()
+        .await
+        .expect_err("the error body never ends");
+    assert_eq!(
+        timeout_kind(&download),
+        Some(TimeoutKind::Transfer),
+        "{download:?}"
+    );
+}
+
+#[tokio::test]
+async fn provider_test_results_that_stall_are_a_request_timeout() {
+    let mut provider =
+        Some("HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 8\r\n\r\n{\"id\":2}");
+    let one = common::raw_server(move |mut stream| {
+        if let Some(provider) = provider.take() {
+            stream
+                .write_all(provider.as_bytes())
+                .expect("send the provider");
+        } else {
+            common::stall_after(stream, &unfinished("400 Bad Request"));
+        }
+    });
+    let all =
+        common::raw_server(|stream| common::stall_after(stream, &unfinished("400 Bad Request")));
+    let client = |url: &str| client_with(url, Duration::from_millis(200), Duration::from_secs(300));
+
+    let one = client(&one)
+        .providers::<Indexer>()
+        .test(common::id(2))
+        .await
+        .expect_err("the failures never end");
+    assert_eq!(timeout_kind(&one), Some(TimeoutKind::Request), "{one:?}");
+    let all = client(&all)
+        .providers::<Indexer>()
+        .test_all()
+        .await
+        .expect_err("the results never end");
+    assert_eq!(timeout_kind(&all), Some(TimeoutKind::Request), "{all:?}");
 }
 
 #[tokio::test]
@@ -820,7 +894,7 @@ async fn write_to_reports_an_unsuccessful_status_and_writes_nothing() {
 #[derive(Clone, Default)]
 struct Captured(Arc<Mutex<Vec<u8>>>);
 
-impl std::io::Write for Captured {
+impl Write for Captured {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.0
             .lock()
