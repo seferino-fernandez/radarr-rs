@@ -17,7 +17,7 @@ pub(crate) async fn reply_error(reply: Reply) -> Error {
     }
     match reply.bytes().await {
         Ok(body) => api_error(status, &body),
-        Err(error) => Error::from(error),
+        Err(error) => error,
     }
 }
 
