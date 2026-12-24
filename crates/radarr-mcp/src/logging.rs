@@ -13,8 +13,9 @@ pub(crate) struct Logging {
 }
 
 impl Logging {
-    /// The filter for `rust_log` (the `RUST_LOG` value), else the `-v`/`-q`
-    /// level `explicit`, else the `configured` level, else `info`.
+    /// The filter for `rust_log` (the `RUST_LOG` value) unless it is blank,
+    /// else the `-v`/`-q` level `explicit`, else the `configured` level,
+    /// else `info`.
     ///
     /// A level keeps `rmcp` at `debug` or quieter: its trace events hold whole
     /// requests and results, secrets included, so only `rust_log` shows them.
@@ -26,6 +27,7 @@ impl Logging {
         let (level, invalid) = default_level(explicit, configured);
         let rmcp_level = level.min(LevelFilter::DEBUG);
         let filter = rust_log
+            .filter(|directives| !directives.trim().is_empty())
             .and_then(|directives| EnvFilter::try_new(directives).ok())
             .unwrap_or_else(|| {
                 EnvFilter::new(format!(
@@ -154,6 +156,14 @@ mod tests {
     fn an_unparsable_rust_log_falls_back_to_the_levels() {
         let log = startup_log(Logging::new(Some("=[bad"), None, Some("info")), false);
         assert!(log.contains("radarr-mcp starting"), "{log}");
+    }
+
+    #[test]
+    fn a_blank_rust_log_falls_back_to_the_levels() {
+        for blank in ["", "  "] {
+            let log = startup_log(Logging::new(Some(blank), None, None), false);
+            assert!(log.contains("radarr-mcp starting"), "{blank:?}: {log}");
+        }
     }
 
     #[test]
