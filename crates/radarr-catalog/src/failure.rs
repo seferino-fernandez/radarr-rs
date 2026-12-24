@@ -1,47 +1,17 @@
 //! Why an operation produced no output.
 
-use std::fmt;
-
 /// Why an operation produced no output.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Failure {
     /// The client refused the input or the call failed.
-    Core(radarr_core::Error),
+    #[error(transparent)]
+    Core(#[from] radarr_core::Error),
     /// A JSON body did not decode into the typed value the operation sends.
     ///
     /// The message never quotes the body: the serde error, which may, is only
     /// reachable through [`source`](std::error::Error::source).
-    Serialize(serde_json::Error),
-}
-
-impl fmt::Display for Failure {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Core(error) => error.fmt(f),
-            Self::Serialize(_) => f.write_str("the JSON body does not have the expected shape"),
-        }
-    }
-}
-
-impl std::error::Error for Failure {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Core(error) => error.source(),
-            Self::Serialize(error) => Some(error),
-        }
-    }
-}
-
-impl From<radarr_core::Error> for Failure {
-    fn from(error: radarr_core::Error) -> Self {
-        Self::Core(error)
-    }
-}
-
-impl From<serde_json::Error> for Failure {
-    fn from(error: serde_json::Error) -> Self {
-        Self::Serialize(error)
-    }
+    #[error("the JSON body does not have the expected shape")]
+    Serialize(#[from] serde_json::Error),
 }
 
 #[cfg(test)]
