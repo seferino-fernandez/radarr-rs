@@ -1,12 +1,15 @@
 //! Server host, authentication, logging, update, proxy, and backup
 //! settings.
 
+use std::fmt;
+
 use crate::models;
 use serde::{Deserialize, Serialize};
 
 /// The instance-wide host configuration Radarr runs with.
 ///
-/// `Debug` masks credentials by the same rules as [`crate::Redacted`].
+/// `Debug` hides the API key, the passwords and the OIDC client secret, so
+/// logging the settings never prints them.
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -119,8 +122,28 @@ pub struct HostConfigResource {
     pub extra: models::UnknownFields,
 }
 
-impl std::fmt::Debug for HostConfigResource {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted("HostConfigResource", self, formatter)
+impl fmt::Debug for HostConfigResource {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut shown = self.clone();
+        for secret in [
+            &mut shown.password,
+            &mut shown.password_confirmation,
+            &mut shown.api_key,
+            &mut shown.ssl_cert_password,
+            &mut shown.proxy_password,
+            &mut shown.oidc_client_secret,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            "[REDACTED]".clone_into(secret);
+        }
+        // Unknown values can be secrets too; their own `Debug` prints names only.
+        let extra = std::mem::take(&mut shown.extra);
+        let settings = serde_json::to_value(shown).map_err(|_unserializable| fmt::Error)?;
+        f.debug_tuple("HostConfigResource")
+            .field(&settings)
+            .field(&extra)
+            .finish()
     }
 }

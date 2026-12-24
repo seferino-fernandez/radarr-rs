@@ -20,7 +20,7 @@ async fn list_delay_profiles_reads_every_profile() {
         common::received(&server),
         [sent("GET", "/api/v3/delayprofile", &[])]
     );
-    assert_eq!(output.as_value()[0]["order"], 1);
+    assert_eq!(output[0]["order"], 1);
 }
 
 #[tokio::test]
@@ -37,8 +37,8 @@ async fn delete_delay_profile_deletes_it_and_reports_the_id() {
         [sent("DELETE", "/api/v3/delayprofile/3", &[])]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "delete", "delayProfileIds": [3], "count": 1, "queued": false })
+        output,
+        json!({ "operation": "delete", "delayProfileIds": [3], "count": 1, "queued": false })
     );
 }
 
@@ -64,7 +64,7 @@ async fn reorder_delay_profile_puts_the_profile_after_another() {
             &[("after", "2")]
         )]
     );
-    assert_eq!(output.as_value()[1]["id"], 3);
+    assert_eq!(output[1]["id"], 3);
 }
 
 #[tokio::test]

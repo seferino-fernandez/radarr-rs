@@ -1,12 +1,15 @@
 //! A generic settings field used to describe and hold one configuration
 //! value for a provider (indexer, download client, import list, etc.).
 
+use std::fmt;
+
 use crate::models;
 use serde::{Deserialize, Serialize};
 
 /// One configuration field of a provider's dynamic settings form.
 ///
-/// `Debug` masks credentials by the same rules as [`crate::Redacted`].
+/// `Debug` hides the value unless [`privacy`](Self::privacy) is absent, `normal`
+/// or `userName`, so logging a field never prints a password or API key.
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,8 +59,55 @@ pub struct Field {
     pub extra: models::UnknownFields,
 }
 
-impl std::fmt::Debug for Field {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted("Field", self, formatter)
+impl fmt::Debug for Field {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            order,
+            name,
+            label,
+            unit,
+            help_text,
+            help_text_warning,
+            help_link,
+            value,
+            r#type,
+            advanced,
+            select_options,
+            select_options_provider_action,
+            section,
+            hidden,
+            privacy,
+            placeholder,
+            is_float,
+            extra,
+        } = self;
+        let shown = matches!(
+            privacy,
+            None | Some(models::PrivacyLevel::Normal | models::PrivacyLevel::UserName)
+        );
+        let concealed = value.as_ref().map(|_| "[REDACTED]");
+        f.debug_struct("Field")
+            .field("order", order)
+            .field("name", name)
+            .field("label", label)
+            .field("unit", unit)
+            .field("help_text", help_text)
+            .field("help_text_warning", help_text_warning)
+            .field("help_link", help_link)
+            .field("value", if shown { value } else { &concealed })
+            .field("type", r#type)
+            .field("advanced", advanced)
+            .field("select_options", select_options)
+            .field(
+                "select_options_provider_action",
+                select_options_provider_action,
+            )
+            .field("section", section)
+            .field("hidden", hidden)
+            .field("privacy", privacy)
+            .field("placeholder", placeholder)
+            .field("is_float", is_float)
+            .field("extra", extra)
+            .finish()
     }
 }

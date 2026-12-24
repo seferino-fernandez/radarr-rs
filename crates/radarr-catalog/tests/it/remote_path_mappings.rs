@@ -17,5 +17,5 @@ async fn delete_remote_path_mapping_deletes_it_and_reports_the_id() {
         common::received(&server),
         [sent("DELETE", "/api/v3/remotepathmapping/2", &[])]
     );
-    assert_eq!(output.as_value()["remotePathMappingIds"], json!([2]));
+    assert_eq!(output["remotePathMappingIds"], json!([2]));
 }

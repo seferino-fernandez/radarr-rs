@@ -28,7 +28,7 @@ async fn list_exclusions_reads_one_page() {
             &[("page", "2"), ("pageSize", "10")]
         )]
     );
-    assert_eq!(output.as_value()["total_records"], 11);
+    assert_eq!(output["total_records"], 11);
 }
 
 #[tokio::test]
@@ -51,7 +51,7 @@ async fn list_all_exclusions_reads_them_unpaged() {
         common::received(&server),
         [sent("GET", "/api/v3/exclusions", &[])]
     );
-    assert_eq!(output.as_value()["count"], 2);
+    assert_eq!(output["count"], 2);
 }
 
 #[tokio::test]
@@ -66,8 +66,8 @@ async fn delete_exclusion_deletes_it_and_reports_the_id() {
         [sent("DELETE", "/api/v3/exclusions/4", &[])]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "delete", "exclusionIds": [4], "count": 1, "queued": false })
+        output,
+        json!({ "operation": "delete", "exclusionIds": [4], "count": 1, "queued": false })
     );
 }
 
@@ -85,7 +85,7 @@ async fn bulk_delete_exclusions_sends_the_ids() {
         [sent("DELETE", "/api/v3/exclusions/bulk", &[])]
     );
     assert_eq!(common::body(&server, 0), json!({ "ids": [4, 5] }));
-    assert_eq!(output.as_value()["exclusionIds"], json!([4, 5]));
+    assert_eq!(output["exclusionIds"], json!([4, 5]));
 }
 
 #[tokio::test]

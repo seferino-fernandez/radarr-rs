@@ -5,10 +5,8 @@ use serde::{Deserialize, Serialize};
 
 /// A notification provider instance, its dynamic settings, and which
 /// events it is triggered on.
-///
-/// `Debug` masks credentials by the same rules as [`crate::Redacted`].
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationResource {
     /// Radarr's database id for this notification.
@@ -99,10 +97,4 @@ pub struct NotificationResource {
         skip_serializing_if = "models::UnknownFields::is_empty"
     )]
     pub extra: models::UnknownFields,
-}
-
-impl std::fmt::Debug for NotificationResource {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted("NotificationResource", self, formatter)
-    }
 }

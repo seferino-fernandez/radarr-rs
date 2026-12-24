@@ -44,8 +44,8 @@ async fn list_commands_reads_every_command_and_keeps_the_matching_ones() {
 
     assert_eq!(common::received(&server), [sent("GET", COMMAND, &[])]);
     assert_eq!(
-        output.as_value(),
-        &json!([{ "id": 2, "name": "MoviesSearch", "status": "started", "trigger": "manual" }])
+        output,
+        json!([{ "id": 2, "name": "MoviesSearch", "status": "started", "trigger": "manual" }])
     );
 }
 
@@ -58,7 +58,7 @@ async fn list_commands_without_filters_keeps_every_command() {
         .await
         .unwrap();
 
-    assert_eq!(output.as_value().as_array().map(Vec::len), Some(2));
+    assert_eq!(output.as_array().map(Vec::len), Some(2));
 }
 
 #[tokio::test]
@@ -77,7 +77,7 @@ async fn get_command_reads_one_command() {
         common::received(&server),
         [sent("GET", "/api/v3/command/9", &[])]
     );
-    assert_eq!(output.as_value()["status"], "completed");
+    assert_eq!(output["status"], "completed");
 }
 
 #[tokio::test]
@@ -92,8 +92,8 @@ async fn cancel_command_deletes_it_and_reports_the_id() {
         [sent("DELETE", "/api/v3/command/9", &[])]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "cancel", "commandIds": [9], "count": 1, "queued": false })
+        output,
+        json!({ "operation": "cancel", "commandIds": [9], "count": 1, "queued": false })
     );
 }
 
@@ -111,7 +111,7 @@ async fn search_movie_queues_a_movies_search() {
         common::body(&server, 0),
         json!({ "name": "MoviesSearch", "movieIds": [5, 6] })
     );
-    assert_eq!(output.as_value(), &queued("search"));
+    assert_eq!(output, queued("search"));
 }
 
 #[tokio::test]
@@ -137,7 +137,7 @@ async fn search_missing_queues_a_missing_movies_search() {
         common::body(&server, 0),
         json!({ "name": "MissingMoviesSearch" })
     );
-    assert_eq!(output.as_value(), &queued("search"));
+    assert_eq!(output, queued("search"));
 }
 
 #[tokio::test]
@@ -159,7 +159,7 @@ async fn refresh_movie_queues_a_refresh_of_one_movie_or_all() {
         json!({ "name": "RefreshMovie", "movieIds": [5] })
     );
     assert_eq!(common::body(&server, 1), json!({ "name": "RefreshMovie" }));
-    assert_eq!(output.as_value(), &queued("refresh"));
+    assert_eq!(output, queued("refresh"));
 }
 
 #[tokio::test]
@@ -177,7 +177,7 @@ async fn rescan_movie_queues_a_rescan_of_one_movie_or_all() {
         json!({ "name": "RescanMovie", "movieId": 5 })
     );
     assert_eq!(common::body(&server, 1), json!({ "name": "RescanMovie" }));
-    assert_eq!(output.as_value(), &queued("rescan"));
+    assert_eq!(output, queued("rescan"));
 }
 
 #[tokio::test]
@@ -192,7 +192,7 @@ async fn rename_files_queues_a_rename_of_the_movie() {
         common::body(&server, 0),
         json!({ "name": "RenameMovie", "movieIds": [5] })
     );
-    assert_eq!(output.as_value(), &queued("rename"));
+    assert_eq!(output, queued("rename"));
 }
 
 #[tokio::test]
@@ -203,7 +203,7 @@ async fn sync_rss_queues_an_rss_sync() {
     let output = commands::RssSync::handle(&client, ()).await.unwrap();
 
     assert_eq!(common::body(&server, 0), json!({ "name": "RssSync" }));
-    assert_eq!(output.as_value(), &queued("rss-sync"));
+    assert_eq!(output, queued("rss-sync"));
 }
 
 #[tokio::test]
@@ -226,7 +226,7 @@ async fn run_command_sends_the_body_fields_next_to_the_name() {
         common::body(&server, 0),
         json!({ "name": "DownloadedMoviesScan", "path": "/downloads" })
     );
-    assert_eq!(output.as_value(), &queued("run"));
+    assert_eq!(output, queued("run"));
 }
 
 #[tokio::test]
@@ -237,8 +237,8 @@ async fn a_queued_command_without_an_id_is_still_counted_as_queued() {
     let output = commands::RssSync::handle(&client, ()).await.unwrap();
 
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "rss-sync", "count": 1, "queued": true })
+        output,
+        json!({ "operation": "rss-sync", "count": 1, "queued": true })
     );
 }
 
@@ -270,7 +270,7 @@ async fn commit_manual_import_queues_the_files_with_their_import_mode() {
             "importMode": "copy"
         })
     );
-    assert_eq!(output.as_value(), &queued("import"));
+    assert_eq!(output, queued("import"));
 }
 
 #[cfg(feature = "mcp")]

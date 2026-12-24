@@ -1,6 +1,5 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
@@ -19,7 +18,7 @@ expression: shown
       "name": "password",
       "order": 1,
       "privacy": "password",
-      "value": "********"
+      "value": "fixture-secret"
     }
   ],
   "id": 2,

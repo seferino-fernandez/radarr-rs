@@ -1,11 +1,11 @@
-//! Table and CSV views: how the CLI projects an operation's redacted output.
+//! Table and CSV views: how the CLI projects an operation's output.
 //!
-//! A view is data, never a renderer, and it only ever reads the redacted
+//! A view is data, never a renderer, and it only ever reads the output's
 //! JSON, never the typed result.
 
 use serde_json::Value;
 
-/// How the CLI shows an operation's redacted output as a table or CSV.
+/// How the CLI shows an operation's output as a table or CSV.
 #[derive(Clone, Copy, Debug)]
 pub enum View {
     /// One row per item of an array, or one row for any other value.

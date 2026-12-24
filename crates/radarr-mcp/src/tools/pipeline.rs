@@ -153,14 +153,12 @@ fn refused(message: String) -> Admission<'static> {
 mod tests {
     use std::collections::BTreeMap;
 
-    use radarr_core::{Redacted, Secrets};
     use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock};
     use serde_json::{Value, json};
 
     use crate::config::ConfirmDestructive;
     use crate::tools::confirm::ConfirmationChannel;
     use crate::tools::handler::{AppTools, Settings};
-    use crate::tools::json::Json;
     use crate::tools::pipeline::Admission;
     use crate::tools::test_support::{SETTINGS, tools, tools_with};
 
@@ -394,14 +392,10 @@ mod tests {
         assert_eq!(other.content[0].as_text().unwrap().text, "API error (500)");
     }
 
-    /// The successful tool result carrying `value`.
-    fn output(value: &Value) -> CallToolResult {
-        Json(Redacted::new(value, &Secrets::default()).unwrap()).into_result()
-    }
-
     #[test]
     fn a_queued_result_points_at_the_command_tool() {
-        let result = output(&json!({"operation": "refresh", "count": 1, "queued": true}));
+        let result =
+            CallToolResult::structured(json!({"operation": "refresh", "count": 1, "queued": true}));
         let finished = tools().finish("radarr_refresh_movie", result);
         assert_eq!(finished.content.len(), 2);
         assert!(
@@ -411,7 +405,7 @@ mod tests {
                 .text
                 .contains("radarr_get_command")
         );
-        let plain = output(&json!({"queued": false}));
+        let plain = CallToolResult::structured(json!({"queued": false}));
         assert_eq!(
             tools().finish("radarr_refresh_movie", plain).content.len(),
             1
@@ -424,7 +418,7 @@ mod tests {
             max_response_bytes: 65_536,
             ..SETTINGS
         });
-        let result = output(&json!({"blob": "x".repeat(70 * 1024)}));
+        let result = CallToolResult::structured(json!({"blob": "x".repeat(70 * 1024)}));
         assert_eq!(result.is_error, Some(false));
         let finished = tools.finish("radarr_list_movies", result);
         assert_eq!(finished.is_error, Some(true));

@@ -14,7 +14,6 @@ mod error;
 mod handler;
 #[cfg(test)]
 mod inventory_tests;
-mod json;
 #[cfg(test)]
 mod matrix_tests;
 mod pipeline;

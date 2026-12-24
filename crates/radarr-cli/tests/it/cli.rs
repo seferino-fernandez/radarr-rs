@@ -420,15 +420,6 @@ fn settings_host_help_renders() {
 }
 
 #[test]
-fn settings_host_set_help_says_masked_secrets_are_kept() {
-    radarr()
-        .args(["settings", "host", "set", "--help"])
-        .assert()
-        .success()
-        .stdout(contains("secrets left as ******** keep their stored value"));
-}
-
-#[test]
 fn settings_ui_help_renders() {
     radarr()
         .args(["settings", "ui", "--help"])
@@ -784,7 +775,7 @@ fn notifications_and_metadata_help_omit_bulk_commands() {
 }
 
 #[test]
-fn provider_create_update_and_get_help_state_the_body_and_mask_rules() {
+fn provider_create_and_update_help_state_the_body_and_placeholder_rules() {
     for noun in [
         "indexers",
         "download-clients",
@@ -805,11 +796,6 @@ fn provider_create_update_and_get_help_state_the_body_and_mask_rules() {
                         .and(contains("`********`")),
                 );
         }
-        radarr()
-            .args([noun, "get", "--help"])
-            .assert()
-            .success()
-            .stdout(contains("secrets masked"));
     }
 }
 
@@ -1114,7 +1100,7 @@ fn stored_host_config() -> serde_json::Value {
 }
 
 #[test]
-fn settings_host_set_round_trips_masked_get_output_with_real_secrets() {
+fn settings_host_get_output_goes_back_through_set_unchanged() {
     let current = stored_host_config();
     let radarr = Radarr::new();
     radarr
@@ -1126,49 +1112,25 @@ fn settings_host_set_round_trips_masked_get_output_with_real_secrets() {
         );
 
     let get = radarr.run(["settings", "host", "get", "--output", "json"]);
-    let masked = get.success();
-    assert!(
-        masked.contains("\"allowedHosts\"") && !masked.contains("proxy-password"),
-        "{masked}"
-    );
-    let masked_json: serde_json::Value = serde_json::from_str(masked).unwrap();
-    assert_eq!(
-        masked_json["password"],
-        serde_json::json!(radarr_core::REDACTION_MASK)
-    );
-    assert_eq!(
-        masked_json["proxyPassword"],
-        serde_json::json!(radarr_core::REDACTION_MASK)
-    );
+    let shown: serde_json::Value = serde_json::from_str(get.success()).unwrap();
+    assert_eq!(shown, current);
 
     let set = radarr.run_with_stdin(
         [
             "-y", "settings", "host", "set", "--file", "-", "--output", "json",
         ],
-        masked,
+        get.success(),
     );
-    assert!(!set.success().contains("proxy-password"), "{set:?}");
+    let updated: serde_json::Value = serde_json::from_str(set.success()).unwrap();
+    assert_eq!(updated, current);
 
-    // One GET for `settings host get`, one for `settings host set` to restore the
-    // masked secrets.
     assert_eq!(
         sent_to(&radarr, &Method::GET, "/api/v3/config/host").len(),
-        2
+        1
     );
     let puts = sent_to(&radarr, &Method::PUT, "/api/v3/config/host/1");
     assert_eq!(puts.len(), 1, "{puts:?}");
-    let body = puts[0].body().expect("the PUT has a body");
-    for (key, value) in [
-        ("allowedHosts", ""),
-        ("trustedNetworks", ""),
-        ("password", "admin-password"),
-        ("passwordConfirmation", ""),
-        ("apiKey", "0123456789abcdef0123456789abcdef"),
-        ("sslCertPassword", "cert-password"),
-        ("proxyPassword", "proxy-password"),
-    ] {
-        assert_eq!(body[key], serde_json::json!(value), "{key} in {body}");
-    }
+    assert_eq!(puts[0].body(), Some(&current));
 }
 
 /// A `MovieFileResource` as Radarr returns it from `GET /moviefile`.
@@ -1639,60 +1601,38 @@ fn filesystem_media_files_populated_and_empty() {
 }
 
 /// Serves `provider` from `GET {endpoint}` and `GET {endpoint}/{id}`, then
-/// checks `get` and `list` in every format. JSON shows the mask and never
-/// `raw`; csv and table carry no provider fields, so they only must not show
-/// `raw`.
+/// checks `get` and `list` write it as JSON unchanged.
 #[expect(clippy::expect_used, reason = "the fixture has an id")]
-fn assert_provider_secret_masked(
+fn assert_provider_shown_as_returned(
     command: &str,
     endpoint: &str,
     get_args: &[&str],
     provider: &serde_json::Value,
-    raw: &str,
 ) {
     let radarr = Radarr::new();
     let id = provider
         .get("id")
         .and_then(serde_json::Value::as_i64)
         .expect("fixture id");
+    let listed = serde_json::json!([provider]);
     radarr
         .respond(
             Method::GET,
             &format!("{endpoint}/{id}"),
             Canned::json(provider),
         )
-        .respond(
-            Method::GET,
-            endpoint,
-            Canned::json(&serde_json::json!([provider])),
-        );
+        .respond(Method::GET, endpoint, Canned::json(&listed));
 
-    let run = |args: &[&str], format: &str| -> String {
-        radarr
-            .run([&["--output", format, command][..], args].concat())
-            .success()
-            .to_owned()
-    };
-
-    for args in [get_args, &["list"]] {
-        let stdout = run(args, "json");
-        assert!(
-            stdout.contains("********"),
-            "{command} {args:?} json shows the mask: {stdout}"
-        );
-        for format in ["json", "csv", "table"] {
-            let shown = run(args, format);
-            assert!(
-                !shown.contains(raw),
-                "{command} {args:?} {format} hides the secret: {shown}"
-            );
-        }
+    for (args, expected) in [(get_args, provider), (&["list"], &listed)] {
+        let output = radarr.run([&["--output", "json", command][..], args].concat());
+        let shown: serde_json::Value = serde_json::from_str(output.success()).expect("JSON output");
+        assert_eq!(&shown, expected, "{command} {args:?}");
     }
 }
 
 #[test]
-fn indexers_get_and_list_mask_secret_fields() {
-    assert_provider_secret_masked(
+fn indexers_get_and_list_show_every_field_as_returned() {
+    assert_provider_shown_as_returned(
         "indexers",
         "/api/v3/indexer",
         &["get", "7"],
@@ -1704,13 +1644,12 @@ fn indexers_get_and_list_mask_secret_fields() {
                 {"order": 1, "name": "apiKey", "label": "API Key", "privacy": "apiKey", "value": "raw-secret-indexer"}
             ]
         }),
-        "raw-secret-indexer",
     );
 }
 
 #[test]
-fn download_clients_get_and_list_mask_secret_fields() {
-    assert_provider_secret_masked(
+fn download_clients_get_and_list_show_every_field_as_returned() {
+    assert_provider_shown_as_returned(
         "download-clients",
         "/api/v3/downloadclient",
         &["get", "2"],
@@ -1722,13 +1661,12 @@ fn download_clients_get_and_list_mask_secret_fields() {
                 {"order": 1, "name": "password", "label": "Password", "privacy": "password", "value": "raw-secret-downloadclient"}
             ]
         }),
-        "raw-secret-downloadclient",
     );
 }
 
 #[test]
-fn import_lists_get_and_list_mask_secret_fields() {
-    assert_provider_secret_masked(
+fn import_lists_get_and_list_show_every_field_as_returned() {
+    assert_provider_shown_as_returned(
         "import-lists",
         "/api/v3/importlist",
         &["get", "3"],
@@ -1740,13 +1678,12 @@ fn import_lists_get_and_list_mask_secret_fields() {
                 {"order": 1, "name": "accessToken", "label": "Access Token", "privacy": "apiKey", "value": "raw-secret-importlist"}
             ]
         }),
-        "raw-secret-importlist",
     );
 }
 
 #[test]
-fn notifications_get_and_list_mask_secret_fields() {
-    assert_provider_secret_masked(
+fn notifications_get_and_list_show_every_field_as_returned() {
+    assert_provider_shown_as_returned(
         "notifications",
         "/api/v3/notification",
         &["get", "4"],
@@ -1758,13 +1695,12 @@ fn notifications_get_and_list_mask_secret_fields() {
                 {"order": 1, "name": "userKey", "label": "User Key", "privacy": "userName", "value": "visible-user-key"}
             ]
         }),
-        "raw-secret-notification",
     );
 }
 
 #[test]
-fn metadata_get_and_list_mask_secret_fields() {
-    assert_provider_secret_masked(
+fn metadata_get_and_list_show_every_field_as_returned() {
+    assert_provider_shown_as_returned(
         "metadata",
         "/api/v3/metadata",
         &["get", "5"],
@@ -1776,6 +1712,5 @@ fn metadata_get_and_list_mask_secret_fields() {
                 {"order": 1, "name": "password", "label": "Password", "privacy": "password", "value": "raw-secret-metadata"}
             ]
         }),
-        "raw-secret-metadata",
     );
 }

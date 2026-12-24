@@ -8,10 +8,8 @@ use super::builder::RadarrClientBuilder;
 use super::transport::{Request, Transport};
 #[cfg(feature = "config")]
 use crate::Result;
-use crate::SecretString;
 #[cfg(feature = "config")]
 use crate::config::Config;
-use crate::redact::Secrets;
 
 /// Provides common Radarr operations through one cheaply cloneable client.
 ///
@@ -22,18 +20,13 @@ use crate::redact::Secrets;
 /// Async methods require a Tokio runtime. Dropping a mutating request future
 /// may leave the server-side outcome unknown; read the resource before retrying.
 #[derive(Clone)]
-pub struct RadarrClient(Arc<Inner>);
-
-struct Inner {
-    transport: Transport,
-    secrets: Secrets,
-}
+pub struct RadarrClient(Arc<Transport>);
 
 impl std::fmt::Debug for RadarrClient {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // The transport's key header is marked sensitive, so it prints masked.
+        // The transport's key header is marked sensitive, so it prints hidden.
         f.debug_struct("RadarrClient")
-            .field("transport", &self.0.transport)
+            .field("transport", &self.0)
             .finish_non_exhaustive()
     }
 }
@@ -90,22 +83,12 @@ impl RadarrClient {
         .build()
     }
 
-    pub(super) fn from_parts(transport: Transport, api_key: SecretString) -> Self {
-        Self(Arc::new(Inner {
-            transport,
-            secrets: Secrets::new(api_key),
-        }))
+    pub(super) fn from_transport(transport: Transport) -> Self {
+        Self(Arc::new(transport))
     }
 
     pub(super) fn transport(&self) -> &Transport {
-        &self.0.transport
-    }
-
-    /// Returns the secrets that [`Redacted`](crate::Redacted) output masks for
-    /// this client: its API key.
-    #[must_use]
-    pub fn secrets(&self) -> &Secrets {
-        &self.0.secrets
+        &self.0
     }
 
     /// Starts a raw [`Request`] to any Radarr endpoint, at the path made of

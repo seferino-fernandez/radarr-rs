@@ -21,8 +21,8 @@ default = ["config"]
 # identifier newtypes, so a CLI parses them without its own copies.
 clap = ["dep:clap"]
 config = ["dep:dirs", "dep:toml"]
-# Implement `schemars::JsonSchema` for `Redacted<T>`, the model enums and the
-# identifier newtypes, so tool schemas describe them.
+# Implement `schemars::JsonSchema` for the model enums and the identifier
+# newtypes, so tool schemas describe them.
 schema = ["dep:schemars"]
 # `radarr_core::testing`: an in-memory transport that records requests and
 # serves canned responses, for tests without a server.
@@ -33,7 +33,6 @@ harness = false
 name = "decode"
 
 [dependencies]
-aho-corasick.workspace = true
 bytes.workspace = true
 clap = { workspace = true, optional = true }
 dirs = { workspace = true, optional = true }

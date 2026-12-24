@@ -18,7 +18,7 @@ async fn movies_without_paging_returns_every_record() {
 
     let output = movies::List::handle(&client, params).await.unwrap();
 
-    assert_eq!(output.as_value(), &json!({"items": records, "count": 3}));
+    assert_eq!(output, json!({"items": records, "count": 3}));
 }
 
 #[tokio::test]
@@ -45,8 +45,8 @@ async fn list_movies_reads_the_library_and_cuts_the_page() {
         [sent("GET", "/api/v3/movie", &[("tmdbId", "949")])]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({ "items": [{ "id": 3 }], "count": 1, "page": 2, "page_size": 2, "total_records": 3 })
+        output,
+        json!({ "items": [{ "id": 3 }], "count": 1, "page": 2, "page_size": 2, "total_records": 3 })
     );
 }
 
@@ -70,7 +70,7 @@ async fn delete_movie_sends_both_flags() {
             &[("deleteFiles", "true"), ("addImportExclusion", "false")]
         )]
     );
-    assert_eq!(output.as_value()["movieIds"], json!([7]));
+    assert_eq!(output["movieIds"], json!([7]));
 }
 
 #[tokio::test]
@@ -93,5 +93,5 @@ async fn bulk_delete_movies_deletes_through_the_editor() {
         common::body(&server, 0),
         json!({ "movieIds": [1, 2], "deleteFiles": false, "addImportExclusion": true })
     );
-    assert_eq!(output.as_value()["count"], 2);
+    assert_eq!(output["count"], 2);
 }

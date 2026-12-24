@@ -337,7 +337,7 @@ fn a_note_needs_a_cli_face() {
 }
 
 #[test]
-fn provider_create_and_update_help_say_how_masked_secrets_are_handled() {
+fn provider_create_and_update_help_explain_the_stored_secret_placeholder() {
     for spec in specs() {
         let Some(face) = spec.cli else { continue };
         let is_provider_write = ["create", "update"].contains(&face.name)

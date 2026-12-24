@@ -20,5 +20,5 @@ async fn list_indexer_flags_reads_every_flag() {
         common::received(&server),
         [sent("GET", "/api/v3/indexerflag", &[])]
     );
-    assert_eq!(output.as_value()[0]["name"], "G_Freeleech");
+    assert_eq!(output[0]["name"], "G_Freeleech");
 }

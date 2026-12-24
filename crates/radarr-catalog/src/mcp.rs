@@ -4,12 +4,13 @@
 use std::borrow::Cow;
 use std::future::Future;
 
+use radarr_core::RadarrClient;
 use radarr_core::client::Paging;
-use radarr_core::{RadarrClient, Redacted};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::operation::to_json;
 use crate::{Failure, Operation};
 
 /// An operation the `radarr-mcp` server exposes as a tool.
@@ -33,24 +34,21 @@ pub trait McpOperation: Operation {
     /// Shapes the output into the tool result.
     fn result(output: Self::Output, shape: Self::Shape) -> Self::Result;
 
-    /// Runs the tool and redacts its shaped result once.
+    /// Runs the tool and returns its shaped result as JSON.
     ///
     /// # Errors
     ///
     /// Returns the [`Failure`] [`McpOperation::params`] refuses the arguments
     /// with, and [`Failure::Core`] when the call fails or the result cannot
-    /// be serialized for redaction.
+    /// be serialized.
     fn handle_tool(
         client: &RadarrClient,
         args: Self::Args,
-    ) -> impl Future<Output = Result<Redacted<Self::Result>, Failure>> + Send {
+    ) -> impl Future<Output = Result<serde_json::Value, Failure>> + Send {
         async move {
             let (params, shape) = Self::params(args)?;
             let output = Self::call(client, params).await?;
-            Ok(Redacted::new(
-                &Self::result(output, shape),
-                client.secrets(),
-            )?)
+            to_json(&Self::result(output, shape))
         }
     }
 }
@@ -240,7 +238,7 @@ impl<T> JsonSchema for Full<T> {
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "object",
-            "description": "The Radarr resource, with secrets masked."
+            "description": "The Radarr resource, as Radarr returns it."
         })
     }
 }

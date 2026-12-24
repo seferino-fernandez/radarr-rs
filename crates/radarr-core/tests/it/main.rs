@@ -12,7 +12,6 @@ mod enum_canonical;
 mod enum_fallback;
 mod filesystem;
 mod fixture_schemas;
-mod host_config_guard;
 mod model_extra;
 mod movie_file_edit;
 mod not_found;

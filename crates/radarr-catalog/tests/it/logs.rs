@@ -49,7 +49,7 @@ async fn list_logs_reads_one_page_at_a_level() {
             &[("page", "2"), ("pageSize", "10"), ("level", "warn")]
         )]
     );
-    assert_eq!(output.as_value()["total_records"], 11);
+    assert_eq!(output["total_records"], 11);
 }
 
 #[tokio::test]
@@ -86,8 +86,8 @@ async fn get_log_file_reads_the_named_file_and_keeps_its_tail() {
         [sent("GET", "/api/v3/log/file/radarr.txt", &[])]
     );
     assert_eq!(
-        output.as_value(),
-        &json!({
+        output,
+        json!({
             "filename": "radarr.txt", "totalLines": 3, "returnedLines": 1,
             "truncated": true, "content": "three\n"
         })
@@ -117,7 +117,7 @@ async fn get_log_file_reads_the_newest_update_file_when_none_is_named() {
             sent("GET", "/api/v3/log/file/update/new.txt", &[])
         ]
     );
-    assert_eq!(output.as_value()["filename"], "new.txt");
+    assert_eq!(output["filename"], "new.txt");
 }
 
 #[tokio::test]

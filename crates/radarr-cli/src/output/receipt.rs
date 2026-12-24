@@ -1,6 +1,6 @@
 //! Receipts: what a write that reports an operation instead of resources did.
 //!
-//! A receipt is read back from its redacted JSON,
+//! A receipt is read back from its JSON,
 //! `{"operation": "delete", "movieIds": [5], "count": 1, "queued": false}`.
 //! JSON keeps that key order; table and CSV use the headers `Operation`,
 //! `<Noun> ID`, `Count`, `Queued` with one row per id and the count repeated

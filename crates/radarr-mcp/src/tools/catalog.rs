@@ -18,7 +18,6 @@ use serde_json::Value;
 use super::arguments::decode;
 use super::error::ToolError;
 use super::handler::AppTools;
-use super::json::Json;
 use super::schema::{close_object_map, output_schema};
 
 /// A tool call whose arguments are decoded, ready to run.
@@ -162,8 +161,8 @@ fn prepare<'a, O: McpOperation>(
     let args = decode::<O::Args>(arguments)?;
     Ok(Box::pin(async move {
         match O::handle_tool(&tools.client, args).await {
-            Ok(result) => Json(result).into_result(),
-            Err(failure) => ToolError::from_failure(&failure, tools.client.secrets()).into_result(),
+            Ok(result) => CallToolResult::structured(result),
+            Err(failure) => ToolError::from_failure(&failure).into_result(),
         }
     }))
 }

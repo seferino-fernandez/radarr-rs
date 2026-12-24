@@ -20,5 +20,5 @@ async fn list_languages_reads_every_language() {
         common::received(&server),
         [sent("GET", "/api/v3/language", &[])]
     );
-    assert_eq!(output.as_value()[0]["name"], "English");
+    assert_eq!(output[0]["name"], "English");
 }

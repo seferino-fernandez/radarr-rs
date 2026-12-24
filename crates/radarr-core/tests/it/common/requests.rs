@@ -81,16 +81,6 @@ pub(crate) fn assert_query(server: &InMemory, method: &str, path: &str, expected
     }
 }
 
-/// `resource` as shown: passed through [`radarr_core::Redacted`] and read back,
-/// as a caller does with output it copies into a write. `None` when either
-/// step fails.
-pub(crate) fn shown<R: serde::Serialize + serde::de::DeserializeOwned>(resource: &R) -> Option<R> {
-    let value = radarr_core::Redacted::new(resource, &radarr_core::Secrets::default())
-        .ok()?
-        .into_value();
-    serde_json::from_value(value).ok()
-}
-
 /// Builds an identifier newtype from a literal the test knows is positive.
 #[expect(
     clippy::expect_used,
@@ -102,26 +92,6 @@ where
     T::Error: std::fmt::Debug,
 {
     T::try_from(value).expect("test ids are positive")
-}
-
-/// Adds `key` to `extra`, including a key a model types, as a hand-built
-/// body can hold it: `UnknownFields` is built only by deserializing.
-#[expect(
-    clippy::expect_used,
-    reason = "a JSON object always round-trips through UnknownFields"
-)]
-pub(crate) fn insert_extra(
-    extra: &mut radarr_core::models::UnknownFields,
-    key: impl Into<String>,
-    value: serde_json::Value,
-) {
-    let mut map: serde_json::Map<String, serde_json::Value> = extra
-        .iter()
-        .map(|(name, kept)| (name.clone(), kept.clone()))
-        .collect();
-    map.insert(key.into(), value);
-    *extra = serde_json::from_value(serde_json::Value::Object(map))
-        .expect("an object deserializes as UnknownFields");
 }
 
 /// The requests `server` received for `method` + `path`, asserting there

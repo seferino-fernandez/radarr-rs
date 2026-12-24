@@ -24,15 +24,14 @@ not to be.
 
 ## In scope
 
-Anything that could expose a Radarr API key or another secret this project
-says it masks (in logs, error messages, command output or MCP tool results),
-let an MCP client run a destructive tool that read-only mode or confirmation
+Anything that could write a Radarr API key or another secret to the logs of
+`radarr` or `radarr-mcp` without `RUST_LOG` asking for it, let an MCP client run a destructive tool that read-only mode or confirmation
 should have blocked, or send requests somewhere other than the configured
 Radarr server.
 
-Some secrets are returned as Radarr sends them, because Radarr does not mark
-them as secret. The [README](README.md#secret-redaction) lists them; they are
-a known limit rather than a vulnerability.
+Command output, MCP tool results and Radarr's own error messages hold what
+Radarr returned, secrets included. That is intended, and the
+[README](README.md#secrets-in-output) describes it.
 
 Vulnerabilities in Radarr itself belong to the
 [Radarr project](https://github.com/Radarr/Radarr).

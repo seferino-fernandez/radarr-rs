@@ -182,11 +182,12 @@ async fn a_queued_command_points_at_the_command_tool() {
 }
 
 #[tokio::test]
-async fn a_provider_list_masks_secrets_and_the_configured_api_key() {
+async fn a_provider_list_returns_what_radarr_sent() {
     let server = Radarr::new();
+    let indexers = fixture("indexer_list/secret_api_key");
     server
         .expect(Method::GET, "/api/v3/indexer")
-        .reply(Canned::json(&fixture("indexer_list/secret_api_key")));
+        .reply(Canned::json(&indexers));
     let tools = tools_for(&server);
 
     let result = call(
@@ -197,10 +198,7 @@ async fn a_provider_list_masks_secrets_and_the_configured_api_key() {
     .await;
 
     assert_eq!(result.is_error, Some(false), "{}", text(&result));
-    let body = text(&result);
-    assert!(!body.contains("SENTINEL-SECRET"), "{body}");
-    assert!(!body.contains("test-key"), "{body}");
-    assert!(body.contains("https://indexer.example"), "{body}");
+    assert_eq!(result.structured_content.unwrap()["items"], indexers);
 }
 
 #[tokio::test]

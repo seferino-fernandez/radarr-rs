@@ -24,7 +24,7 @@ use tokio::io::{AsyncWrite, AsyncWriteExt};
 use url::Url;
 
 use super::base_url::BaseUrl;
-use super::error_body::{ErrorBodyRedactor, read_capped};
+use super::error_body::reply_error;
 use super::reply::Reply;
 use super::request_spec::RequestSpec;
 use crate::Result;
@@ -45,15 +45,13 @@ pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Sends requests to one Radarr instance.
 ///
-/// Holds the backend that answers requests, the base URL, the request and
-/// transfer timeouts, and the redactor that masks the key and other secrets
-/// in error bodies.
+/// Holds the backend that answers requests, the base URL, and the request and
+/// transfer timeouts.
 pub(crate) struct Transport {
     backend: Backend,
     base: BaseUrl,
     timeout: Duration,
     transfer_timeout: Duration,
-    redactor: ErrorBodyRedactor,
 }
 
 /// What answers a request.
@@ -90,7 +88,6 @@ impl fmt::Debug for Transport {
             .field("base", &self.base.as_str())
             .field("timeout", &self.timeout)
             .field("transfer_timeout", &self.transfer_timeout)
-            .field("redactor", &self.redactor)
             .finish()
     }
 }
@@ -122,7 +119,6 @@ impl Transport {
                 per_request_key,
             },
             base,
-            api_key,
             http,
         ))
     }
@@ -132,46 +128,18 @@ impl Transport {
     pub(crate) fn in_memory(
         in_memory: crate::testing::InMemory,
         base: BaseUrl,
-        api_key: &SecretString,
         http: &HttpConfig,
     ) -> Self {
-        Self::with_backend(Backend::InMemory(in_memory), base, api_key, http)
+        Self::with_backend(Backend::InMemory(in_memory), base, http)
     }
 
-    fn with_backend(
-        backend: Backend,
-        base: BaseUrl,
-        api_key: &SecretString,
-        http: &HttpConfig,
-    ) -> Self {
+    fn with_backend(backend: Backend, base: BaseUrl, http: &HttpConfig) -> Self {
         Self {
             backend,
             base,
             timeout: http.timeout,
             transfer_timeout: http.transfer_timeout,
-            redactor: ErrorBodyRedactor::new(api_key.clone()),
         }
-    }
-
-    /// The error for an unsuccessful `reply`: [`Error::Authentication`]
-    /// for a 401, [`Error::Forbidden`] for a 403, and otherwise an
-    /// [`Error::Api`] with the body read only up to the error-body cap; a
-    /// failure reading it is [`Error::Http`] or [`Error::Timeout`].
-    pub(crate) async fn api_error(&self, reply: Reply) -> Error {
-        let status = reply.status();
-        if let Some(error) = access_error(status) {
-            return error;
-        }
-        match read_capped(reply).await {
-            Ok(body) => self.redactor.api_error(status, &body),
-            Err(error) => Error::from(error),
-        }
-    }
-
-    /// The error for `status` and a `body` already read in full, mapped as
-    /// [`api_error`](Self::api_error) maps it.
-    pub(crate) fn api_error_from_body(&self, status: StatusCode, body: &[u8]) -> Error {
-        access_error(status).unwrap_or_else(|| self.redactor.api_error(status, body))
     }
 
     /// Starts a request to the route template `route`, written in full from
@@ -279,15 +247,6 @@ fn dot_segment_error() -> Error {
     Error::InvalidInput {
         field: "path",
         message: "`.` and `..` are not allowed as path segments".to_owned(),
-    }
-}
-
-/// [`Error::Authentication`] for a 401 and [`Error::Forbidden`] for a 403.
-fn access_error(status: StatusCode) -> Option<Error> {
-    match status {
-        StatusCode::UNAUTHORIZED => Some(Error::Authentication),
-        StatusCode::FORBIDDEN => Some(Error::Forbidden),
-        _ => None,
     }
 }
 
@@ -544,7 +503,6 @@ impl Request<'_> {
     /// statuses to [`Error::Api`].
     async fn send_checked(mut self) -> Result<Reply> {
         let not_found = self.not_found.take();
-        let transport = self.transport;
         let reply = self.send_unchecked().await?;
         if reply.status().is_success() {
             return Ok(reply);
@@ -555,7 +513,7 @@ impl Request<'_> {
         {
             return Err(Error::NotFound { kind, id });
         }
-        Err(transport.api_error(reply).await)
+        Err(reply_error(reply).await)
     }
 
     /// Sends the request, mapping a 3xx to [`Error::Redirected`] and HTTP 429

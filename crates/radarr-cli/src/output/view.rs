@@ -1,4 +1,4 @@
-//! Writes a redacted result as its catalogue view says: rows of columns, a
+//! Writes a result as its catalogue view says: rows of columns, a
 //! card of fields, a receipt, plain text, or JSON.
 
 use std::io::Write;

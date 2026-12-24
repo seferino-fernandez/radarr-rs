@@ -4,10 +4,8 @@ use crate::models;
 use serde::{Deserialize, Serialize};
 
 /// An import list and the settings Radarr uses when syncing movies from it.
-///
-/// `Debug` masks credentials by the same rules as [`crate::Redacted`].
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportListResource {
     /// Radarr's database id for this import list.
@@ -64,10 +62,4 @@ pub struct ImportListResource {
         skip_serializing_if = "models::UnknownFields::is_empty"
     )]
     pub extra: models::UnknownFields,
-}
-
-impl std::fmt::Debug for ImportListResource {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted("ImportListResource", self, formatter)
-    }
 }

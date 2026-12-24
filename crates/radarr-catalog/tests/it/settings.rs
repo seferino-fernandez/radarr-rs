@@ -23,7 +23,7 @@ macro_rules! section_tests {
                 let output = Get::<$section>::handle(&client, ()).await.unwrap();
 
                 assert_eq!(common::received(&server), [sent("GET", path, &[])]);
-                assert_eq!(output.as_value()["id"], 1);
+                assert_eq!(output["id"], 1);
             }
         }
     };
@@ -63,22 +63,20 @@ mod host {
 }
 
 #[tokio::test]
-async fn get_host_config_masks_the_api_key() {
+async fn get_host_config_returns_its_secrets_as_radarr_sent_them() {
     let (server, client) = common::start();
-    common::ok(
-        &server,
-        "GET",
-        "/api/v3/config/host",
-        &json!({ "id": 1, "apiKey": "sentinel-host-key" }),
-    );
+    let config = json!({
+        "id": 1,
+        "apiKey": "host-key",
+        "password": "stored-hash",
+        "proxyPassword": "proxy-password",
+        "oidcClientSecret": "********",
+    });
+    common::ok(&server, "GET", "/api/v3/config/host", &config);
 
     let output = Get::<Host>::handle(&client, ()).await.unwrap();
 
-    assert!(
-        !output.as_value().to_string().contains("sentinel-host-key"),
-        "{}",
-        output.as_value()
-    );
+    assert_eq!(output, config);
 }
 
 #[cfg(feature = "mcp")]

@@ -19,7 +19,7 @@ async fn grabbing_a_release_returns_a_receipt_keyed_by_its_guid() {
     let output = releases::Grab::handle(&client, grab).await.unwrap();
 
     assert_eq!(
-        output.as_value(),
-        &json!({ "operation": "grab", "releaseGuids": [guid], "count": 1, "queued": false })
+        output,
+        json!({ "operation": "grab", "releaseGuids": [guid], "count": 1, "queued": false })
     );
 }

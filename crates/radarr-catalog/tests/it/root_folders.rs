@@ -20,7 +20,7 @@ async fn list_root_folders_reads_every_folder() {
         common::received(&server),
         [sent("GET", "/api/v3/rootfolder", &[])]
     );
-    assert_eq!(output.as_value()[0]["path"], "/movies");
+    assert_eq!(output[0]["path"], "/movies");
 }
 
 #[tokio::test]
@@ -34,5 +34,5 @@ async fn delete_root_folder_deletes_it_and_reports_the_id() {
         common::received(&server),
         [sent("DELETE", "/api/v3/rootfolder/2", &[])]
     );
-    assert_eq!(output.as_value()["rootFolderIds"], json!([2]));
+    assert_eq!(output["rootFolderIds"], json!([2]));
 }

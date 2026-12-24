@@ -63,10 +63,11 @@ radarr -o json settings naming get > naming.json
 radarr settings naming set --file naming.json
 ```
 
-Provider secrets come back masked as `********`. To create a provider, start from
-`schema --implementation <X> -o json` and fill in the real secrets; to update one,
-leave `********` in place to keep the stored secret. A masked value Radarr would
-store is refused before any request.
+Output shows what Radarr returned, secrets included. Radarr returns `********`
+in place of a provider's stored password or API key. To create a provider, start
+from `schema --implementation <X> -o json` and fill in the real secrets; a create
+that still holds `********` is refused before any request. To update one, leave
+`********` in place to keep the stored value.
 
 `radarr <group> <verb> --help` documents every flag; the main commands end
 their long help with examples.
@@ -99,7 +100,7 @@ any request:
 
 ## Output formats
 
-Every result is redacted once and written as its catalogue view says: a table
+Every result is written as its catalogue view says: a table
 of columns, a card of fields (`Field | Value`), a receipt, plain text, or JSON.
 Tables show booleans as `Yes`/`No`, never print JSON in a cell, are drawn at
 full width when stdout is not a terminal and cut to one line per row (`…`)

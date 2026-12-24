@@ -137,11 +137,11 @@ impl RadarrClientBuilder {
         }
         #[cfg(any(test, feature = "test-util"))]
         if let Some(in_memory) = self.in_memory {
-            let transport = Transport::in_memory(in_memory, base, &api_key, &self.http);
-            return Ok(RadarrClient::from_parts(transport, api_key));
+            let transport = Transport::in_memory(in_memory, base, &self.http);
+            return Ok(RadarrClient::from_transport(transport));
         }
         let transport = Transport::new(base, &api_key, &self.http, self.http_client)?;
-        Ok(RadarrClient::from_parts(transport, api_key))
+        Ok(RadarrClient::from_transport(transport))
     }
 }
 

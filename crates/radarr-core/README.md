@@ -55,9 +55,9 @@ A caller that already has a `reqwest::Client` passes it with
   resource kind and requested id.
 - [`Error::Api`]: any other non-success HTTP status,
   carrying an [`ApiError`]. Its `status()` and `message()` accessors return
-  the status and the response body, read up to 8 KiB, with the API key, URL
-  credentials and values under secret-named keys masked. Only this crate can
-  build one.
+  the status and the response body as Radarr sent it, which can echo submitted
+  secrets. A body over 8 KiB is replaced by a notice. Only this crate can build
+  one.
 - [`Error::RateLimited`]: HTTP 429, with a `Duration` in `retry_after`, read from
   `Retry-After` as delta-seconds or an HTTP date (a past date gives zero),
   falling back to 60 seconds when the header is missing or unreadable.
@@ -66,9 +66,8 @@ A caller that already has a `reqwest::Client` passes it with
   the typed method's route (`"raw request"` for [`RadarrClient::request`])
   and keeps a [`DeserializationError`] as its source: serde's category,
   position and expected type, never a value from the body.
-- [`Error::Refused`]: a masked-secret guard rejected a write, naming keys
-  and locations only. Changed-settings and host-config guards first read
-  the stored resource.
+- [`Error::Refused`]: a provider create held `********`, which Radarr returns
+  in place of a stored secret. Names the fields; nothing was sent.
 - [`Error::InvalidInput`]: input rejected locally before the request it
   guards is sent, naming the field; some methods read the current resource
   before rejecting the input.
@@ -103,9 +102,6 @@ the resource back before retrying.
   [`models`] and [`SecretString`] for a glob import.
 - [`providers`] provides typed operations shared by the five provider kinds,
   reached through [`RadarrClient::providers`].
-- [`Redacted`] masks credentials with one set of rules and is how output is
-  built; [`Redacted::redact_text`] masks free text, and the masked-secret
-  guards let [`ServerConfig::set`] restore masked host secrets before a write.
 - [`SecretString`] (from `secrecy`) keeps the API key out of debug output and
   zeroes it on drop.
 - `testing`, with the `test-util` feature, provides `InMemory`, a transport
@@ -166,7 +162,7 @@ the resource back before retrying.
   `Config` is built by hand. The API key is a `secrecy::SecretString`.
 - **`Error`**: one non-exhaustive crate-level error type covering transport
   failures and timeouts, 401/403, other API failures, typed by-id `NotFound`,
-  masked-secret guard `Refused` (key names only), `Deserialization` naming the
+  `Refused` for a provider create holding `********`, `Deserialization` naming the
   route without body values, rate limiting (HTTP 429) with a `Duration`,
   typed `Config` errors, and `InvalidInput` naming the field.
 
@@ -236,7 +232,4 @@ Set the API key via `RADARR_API_KEY`, `RADARR_API_KEY_FILE`, or `api_key` in
 [`SecretString`]: https://docs.rs/radarr-core/latest/radarr_core/type.SecretString.html
 [`providers`]: https://docs.rs/radarr-core/latest/radarr_core/providers/index.html
 [`RadarrClient::providers`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClient.html#method.providers
-[`Redacted`]: https://docs.rs/radarr-core/latest/radarr_core/struct.Redacted.html
-[`Redacted::redact_text`]: https://docs.rs/radarr-core/latest/radarr_core/struct.Redacted.html#method.redact_text
-[`ServerConfig::set`]: https://docs.rs/radarr-core/latest/radarr_core/client/config/struct.ServerConfig.html#method.set
 [`BaseUrl`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.BaseUrl.html

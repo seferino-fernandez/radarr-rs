@@ -136,7 +136,7 @@ macro_rules! catalogue_kind {
                     name: concat!("get_", $snake_one),
                     long_about: None,
                     title: concat!("Get ", $one),
-                    about: concat!("Show one ", $one, ", secrets masked"),
+                    about: concat!("Show one ", $one),
                 },
                 schema: Verb {
                     name: concat!("get_", $snake_one, "_schema"),
@@ -164,9 +164,8 @@ macro_rules! catalogue_kind {
                     name: concat!("update_", $snake_one),
                     long_about: Some(concat!(
                         "Replace ", $a, " ", $one, " with a JSON body, read from a file or `-` for stdin; Radarr tests it first.\n\n",
-                        "Start from `radarr ", $group, " get <ID> -o json` and leave `********` in place to keep a ",
-                        "stored secret. A masked secret is refused before any request when the settings it would ",
-                        "be sent with change."
+                        "Start from `radarr ", $group, " get <ID> -o json`. Radarr shows a stored password or API key ",
+                        "as `********`; leave it in place to keep the stored value."
                     )),
                     title: concat!("Update ", $one),
                     about: concat!(
@@ -740,7 +739,7 @@ merged!(
     )
     .mcp(
         "radarr_list_providers",
-        "List the configured indexers, download clients, import lists, notifications or metadata consumers, by kind, as compact summaries unless verbose; secrets are masked.",
+        "List the configured indexers, download clients, import lists, notifications or metadata consumers, by kind, as compact summaries unless verbose.",
     ),
 );
 
@@ -756,7 +755,7 @@ merged!(
     )
     .mcp(
         "radarr_get_provider",
-        "Get one provider of the given kind by id, with all its fields; secrets are masked as ********.",
+        "Get one provider of the given kind by id, with all its fields; Radarr shows a stored password or API key as ********.",
     ),
 );
 
@@ -804,7 +803,7 @@ merged!(
     )
     .mcp(
         "radarr_update_provider",
-        "Replace a provider by id with the whole object from radarr_get_provider, edited; secrets left as ******** keep their stored value. Radarr tests the connection first unless force_save.",
+        "Replace a provider by id with the whole object from radarr_get_provider, edited; a password or API key left as ******** keeps its stored value. Radarr tests the connection first unless force_save.",
     ),
 );
 
@@ -1326,7 +1325,7 @@ mod mcp_face {
         /// Provider id.
         #[schemars(range(min = 1))]
         pub id: i32,
-        /// The whole provider, edited; secrets left `********` keep their stored value.
+        /// The whole provider, edited; a password or API key left `********` keeps its stored value.
         pub resource: serde_json::Value,
         /// Save even when Radarr's connection test fails.
         #[serde(default)]

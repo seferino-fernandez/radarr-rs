@@ -303,16 +303,21 @@ clients). With the default `[mcp] confirm_destructive = "auto"`, clients
 without that capability run them directly; `"require"` refuses them instead and
 `"off"` never asks.
 
-## Secret redaction
+## Secrets in output
 
-The CLI and the MCP server mask secrets in what they print or return, following
-Radarr's own API: only provider fields Radarr marks `password` or `apiKey` are
-masked. OAuth tokens Radarr marks only `hidden` (Trakt, Plex, Simkl and TMDb
-user import lists; Trakt notifications) and Discord, Slack and Webhook
-notification URLs are returned as Radarr sends them. Every output, from any
-command or tool, also has values under credential-named keys, URL userinfo,
-credential-named URL query values and path segments, and the configured API key
-masked.
+The CLI and the MCP server return what Radarr returns, unchanged. That includes
+secrets: `radarr settings host get` and the `radarr_get_config` tool show
+Radarr's API key, its proxy and certificate passwords and its login password
+hash. An MCP client sees them too, so connect only clients you would trust with
+them.
+
+Radarr itself hides some stored secrets, such as a provider's password or API
+key, and returns `********` in their place. Send that back on an update to keep
+the stored value.
+
+Neither binary logs the API key it connects with. The MCP server also keeps
+request and result payloads out of its log unless `RUST_LOG` asks for them; see
+[Logging](#logging).
 
 ## Configuration
 

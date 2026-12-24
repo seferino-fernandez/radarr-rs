@@ -2,8 +2,9 @@
 
 use std::future::Future;
 
-use radarr_core::{RadarrClient, Redacted};
+use radarr_core::RadarrClient;
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::{Failure, Spec};
 
@@ -11,7 +12,7 @@ use crate::{Failure, Spec};
 pub trait Operation: Sized + 'static {
     /// The typed input [`Operation::call`] takes.
     type Params: Send;
-    /// The result, before redaction.
+    /// The result.
     type Output: Serialize + Send;
     /// Names, help, policy and default view.
     const SPEC: Spec;
@@ -26,20 +27,34 @@ pub trait Operation: Sized + 'static {
         params: Self::Params,
     ) -> impl Future<Output = radarr_core::Result<Self::Output>> + Send;
 
-    /// Runs the operation and redacts its result once, against the client's
-    /// API key and the key and text rules.
+    /// Runs the operation and returns its result as JSON.
     ///
     /// # Errors
     ///
     /// Returns [`Failure::Core`] when the call fails or its result cannot be
-    /// serialized for redaction.
+    /// serialized.
     fn handle(
         client: &RadarrClient,
         params: Self::Params,
-    ) -> impl Future<Output = Result<Redacted<Self::Output>, Failure>> + Send {
+    ) -> impl Future<Output = Result<Value, Failure>> + Send {
         async move {
             let output = Self::call(client, params).await?;
-            Ok(Redacted::new(&output, client.secrets())?)
+            to_json(&output)
         }
     }
+}
+
+/// Serializes an operation's `output`.
+///
+/// # Errors
+///
+/// Returns [`Failure::Core`] when it cannot be represented as JSON, such as
+/// a map with non-string keys.
+pub(crate) fn to_json<T: Serialize>(output: &T) -> Result<Value, Failure> {
+    serde_json::to_value(output).map_err(|error| {
+        Failure::Core(radarr_core::Error::InvalidInput {
+            field: "output",
+            message: error.to_string(),
+        })
+    })
 }
