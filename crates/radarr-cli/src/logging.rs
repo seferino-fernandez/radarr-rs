@@ -67,9 +67,9 @@ impl Write for Kept {
 }
 
 /// Installs the subscriber on this thread until the returned guard drops,
-/// warning on `err` when the configured level is invalid. `RUST_LOG` in
-/// `env` overrides the resolved level, and a non-empty `NO_COLOR` turns
-/// colour off.
+/// warning on `err` when the configured level is invalid. A `RUST_LOG` in
+/// `env` that is not blank overrides the resolved level, and a non-empty
+/// `NO_COLOR` turns colour off.
 #[must_use = "the subscriber is uninstalled when the guard drops"]
 pub(crate) fn init(
     err: &mut dyn Write,
@@ -88,6 +88,7 @@ pub(crate) fn init(
     });
     let filter = env
         .get("RUST_LOG")
+        .filter(|directives| !directives.trim().is_empty())
         .and_then(|directives| tracing_subscriber::EnvFilter::try_new(directives).ok())
         .unwrap_or_else(|| tracing_subscriber::EnvFilter::new(directives(level)));
     let (writer, is_terminal) = sink.writer();

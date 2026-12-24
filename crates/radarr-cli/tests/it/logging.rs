@@ -63,6 +63,15 @@ fn rust_log_in_the_environment_wins_over_the_resolved_level() {
 }
 
 #[test]
+fn a_blank_rust_log_leaves_the_resolved_level_in_place() {
+    for blank in ["", "  "] {
+        let err = stderr(keyed().env("RUST_LOG", blank).args(["-vvv", "status"]));
+
+        assert!(err.contains("request failed"), "{blank:?}: {err}");
+    }
+}
+
+#[test]
 fn an_invalid_configured_level_warns_once_and_logs_errors_only() {
     let err = stderr(keyed().env("RADARR_LOG_LEVEL", "loud").arg("status"));
 
