@@ -5,15 +5,17 @@
 /// It is the only source of an MCP tool's annotations (`readOnlyHint`,
 /// `destructiveHint`, `idempotentHint`, `openWorldHint`) and of the CLI's
 /// destructive confirmation. Operations use one of the associated presets,
-/// never a hand-built value. Reads explicitly set `destructive` to
-/// `Some(false)`.
+/// never a hand-built value.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each field is one of the four independent MCP tool hints"
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Policy {
     /// The operation only reads.
     pub read_only: bool,
-    /// The operation may destroy data or interrupt service; reads set it to
-    /// `Some(false)`.
-    pub destructive: Option<bool>,
+    /// The operation may destroy data or interrupt service.
+    pub destructive: bool,
     /// Repeating the operation with the same input has no further effect.
     pub idempotent: bool,
     /// The operation may reach services outside Radarr, such as TMDB,
@@ -25,7 +27,7 @@ impl Policy {
     /// Reads Radarr's own state.
     pub const READ: Self = Self {
         read_only: true,
-        destructive: Some(false),
+        destructive: false,
         idempotent: true,
         open_world: false,
     };
@@ -38,7 +40,7 @@ impl Policy {
     /// Creates something without reaching outside Radarr.
     pub const CLOSED_CREATE: Self = Self {
         read_only: false,
-        destructive: Some(false),
+        destructive: false,
         idempotent: false,
         open_world: false,
     };
@@ -64,25 +66,25 @@ impl Policy {
     /// An external action or queued command that can lose data, such as
     /// moving files on import or running an arbitrary command.
     pub const DESTRUCTIVE_EXTERNAL_ACTION: Self = Self {
-        destructive: Some(true),
+        destructive: true,
         ..Self::EXTERNAL_ACTION
     };
     /// Replaces state in a way that loses data.
     pub const DESTRUCTIVE_UPDATE: Self = Self {
-        destructive: Some(true),
+        destructive: true,
         ..Self::CLOSED_UPDATE
     };
     /// Permanently deletes something.
     pub const DELETE: Self = Self {
         read_only: false,
-        destructive: Some(true),
+        destructive: true,
         idempotent: true,
         open_world: false,
     };
     /// Restarts or stops the Radarr process.
     pub const PROCESS_ACTION: Self = Self {
         read_only: false,
-        destructive: Some(true),
+        destructive: true,
         idempotent: false,
         open_world: false,
     };
@@ -91,7 +93,7 @@ impl Policy {
     /// the MCP server asks for confirmation before running it.
     #[must_use]
     pub const fn needs_confirmation(&self) -> bool {
-        matches!(self.destructive, Some(true))
+        self.destructive
     }
 }
 
@@ -121,37 +123,22 @@ mod tests {
     #[test]
     fn presets_carry_their_standard_hints() {
         let hints = |p: Policy| (p.read_only, p.destructive, p.idempotent, p.open_world);
-        assert_eq!(hints(Policy::READ), (true, Some(false), true, false));
-        assert_eq!(hints(Policy::SEARCH), (true, Some(false), true, true));
-        assert_eq!(
-            hints(Policy::CLOSED_CREATE),
-            (false, Some(false), false, false)
-        );
-        assert_eq!(
-            hints(Policy::CLOSED_UPDATE),
-            (false, Some(false), true, false)
-        );
-        assert_eq!(
-            hints(Policy::EXTERNAL_CREATE),
-            (false, Some(false), false, true)
-        );
-        assert_eq!(
-            hints(Policy::EXTERNAL_UPDATE),
-            (false, Some(false), true, true)
-        );
+        assert_eq!(hints(Policy::READ), (true, false, true, false));
+        assert_eq!(hints(Policy::SEARCH), (true, false, true, true));
+        assert_eq!(hints(Policy::CLOSED_CREATE), (false, false, false, false));
+        assert_eq!(hints(Policy::CLOSED_UPDATE), (false, false, true, false));
+        assert_eq!(hints(Policy::EXTERNAL_CREATE), (false, false, false, true));
+        assert_eq!(hints(Policy::EXTERNAL_UPDATE), (false, false, true, true));
         assert_eq!(Policy::EXTERNAL_ACTION, Policy::EXTERNAL_CREATE);
         assert_eq!(
             hints(Policy::DESTRUCTIVE_EXTERNAL_ACTION),
-            (false, Some(true), false, true)
+            (false, true, false, true)
         );
-        assert_eq!(
-            hints(Policy::PROCESS_ACTION),
-            (false, Some(true), false, false)
-        );
+        assert_eq!(hints(Policy::PROCESS_ACTION), (false, true, false, false));
         assert_eq!(
             hints(Policy::DESTRUCTIVE_UPDATE),
-            (false, Some(true), true, false)
+            (false, true, true, false)
         );
-        assert_eq!(hints(Policy::DELETE), (false, Some(true), true, false));
+        assert_eq!(hints(Policy::DELETE), (false, true, true, false));
     }
 }

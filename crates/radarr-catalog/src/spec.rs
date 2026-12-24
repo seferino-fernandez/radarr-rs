@@ -1,35 +1,6 @@
 //! What both adapters know about an operation, besides its types.
 
-use std::borrow::Cow;
-
 use crate::{Policy, View};
-
-/// Text that is either written out or built once from shared vocabulary.
-#[derive(Clone, Copy, Debug)]
-pub enum Text {
-    /// Literal text.
-    Static(&'static str),
-    /// Text built when asked for, such as help naming a generic operation's
-    /// resource.
-    Computed(fn() -> String),
-}
-
-impl Text {
-    /// Returns the text, building a computed one on each call.
-    #[must_use]
-    pub fn get(&self) -> Cow<'static, str> {
-        match self {
-            Self::Static(text) => Cow::Borrowed(text),
-            Self::Computed(build) => Cow::Owned(build()),
-        }
-    }
-}
-
-impl From<&'static str> for Text {
-    fn from(text: &'static str) -> Self {
-        Self::Static(text)
-    }
-}
 
 /// Where an operation appears in the CLI's command tree.
 #[derive(Clone, Copy, Debug)]
@@ -43,9 +14,6 @@ pub struct CliFace {
     pub name: &'static str,
     /// A top-level command that runs the same operation, such as `status`.
     pub shortcut: Option<&'static str>,
-    /// Explicit position in the group's command list; otherwise the
-    /// operation's position in [`visit`](fn@crate::visit) decides.
-    pub display_order: Option<usize>,
     /// A line written to stderr after the command's output, such as what to
     /// do next; stdout keeps only the result.
     pub note: Option<&'static str>,
@@ -59,7 +27,7 @@ pub struct McpFace {
     /// Sentence-case title, set as the tool's title and annotation title.
     pub title: &'static str,
     /// Tool description: what the tool does and what to call next.
-    pub description: Text,
+    pub description: &'static str,
 }
 
 /// Everything both adapters know about one operation, besides its types.
@@ -70,7 +38,7 @@ pub struct Spec {
     /// Sentence-case title without a trailing period.
     pub title: &'static str,
     /// One-line help.
-    pub about: Text,
+    pub about: &'static str,
     /// Long help shown by `--help`, when it says more than `about`.
     pub long_about: Option<&'static str>,
     /// Safety policy: one of the [`Policy`] presets.
@@ -97,7 +65,7 @@ impl Spec {
         Self {
             name,
             title,
-            about: Text::Static(about),
+            about,
             long_about: None,
             policy,
             cli: None,
@@ -124,7 +92,6 @@ impl Spec {
                 section: None,
                 name,
                 shortcut: None,
-                display_order: None,
                 note: None,
             }),
             ..self
@@ -146,7 +113,6 @@ impl Spec {
                 section: Some(section),
                 name,
                 shortcut: None,
-                display_order: None,
                 note: None,
             }),
             ..self
@@ -193,7 +159,7 @@ impl Spec {
             mcp: Some(McpFace {
                 tool,
                 title: self.title,
-                description: Text::Static(description),
+                description,
             }),
             ..self
         }
