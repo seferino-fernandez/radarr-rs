@@ -84,9 +84,9 @@ pub(crate) fn start(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Startup {
-    match completions::dynamic(env, Args::command(), argv, current_dir, out) {
-        Ok(true) => return Startup::Exit(ExitCode::SUCCESS),
-        Ok(false) => {}
+    match completions::dynamic(env, Args::command(), argv, current_dir) {
+        Ok(Some(answer)) => return Startup::Exit(print(&answer, out, err)),
+        Ok(None) => {}
         Err(error) => return Startup::Exit(fail(err, error)),
     }
     let args = match Args::command()
@@ -98,8 +98,8 @@ pub(crate) fn start(
     };
     match &args.command {
         Some(Command::Completions { shell }) => {
-            completions::run(*shell, Args::command(), out);
-            return Startup::Exit(ExitCode::SUCCESS);
+            let script = completions::run(*shell, Args::command());
+            return Startup::Exit(print(&script, out, err));
         }
         Some(Command::Man { out_dir }) => {
             return Startup::Exit(match man::run(Args::command(), out_dir) {
@@ -133,6 +133,17 @@ pub(crate) fn start(
         logging,
         read_only: config.mcp.read_only,
     }))
+}
+
+/// Writes completion output to `out` and returns the exit status. A closed
+/// pipe is a normal end of output; any other failed write is an error.
+fn print(output: &[u8], out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
+    match out.write_all(output).and_then(|()| out.flush()) {
+        Err(error) if error.kind() != io::ErrorKind::BrokenPipe => {
+            fail(err, format_args!("failed writing to stdout: {error}"))
+        }
+        Ok(()) | Err(_) => ExitCode::SUCCESS,
+    }
 }
 
 /// Writes clap's help, version or usage error, and returns its status.
