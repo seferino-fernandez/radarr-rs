@@ -2,15 +2,7 @@
 
 use std::process::ExitCode;
 
-use radarr_core::env::MapEnv;
-
-/// A configuration that fails to load: the base URL scheme is not http(s).
-fn bad_config() -> MapEnv {
-    MapEnv::new()
-        .with("RADARR_CONFIG", "/nonexistent/radarr-in-process.toml")
-        .with("RADARR_BASE_URL", "ftp://bad")
-        .with("RADARR_API_KEY", "test-key")
-}
+use crate::common::empty_config;
 
 struct Run {
     code: ExitCode,
@@ -18,12 +10,18 @@ struct Run {
     err: String,
 }
 
+/// Runs `args` with a configuration that fails to load: the base URL scheme is
+/// not http(s).
 fn run(args: &[&str], stdin: &str) -> Run {
+    let (_config, env) = empty_config();
+    let bad_config = env
+        .with("RADARR_BASE_URL", "ftp://bad")
+        .with("RADARR_API_KEY", "test-key");
     let mut out = Vec::new();
     let mut err = Vec::new();
     let code = radarr_cli::run_with_env(
         args.iter().copied(),
-        &bad_config(),
+        &bad_config,
         &mut out,
         &mut err,
         radarr_cli::Input::new(&mut stdin.as_bytes()),

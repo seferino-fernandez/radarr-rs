@@ -4,10 +4,9 @@
 use predicates::prelude::PredicateBooleanExt;
 use predicates::str::contains;
 use radarr_core::Method;
-use radarr_core::env::MapEnv;
 use radarr_core::testing::{Canned, RequestSpec};
 
-use crate::common::{Radarr, radarr};
+use crate::common::{Radarr, empty_config, radarr};
 
 #[test]
 fn version_prints() {
@@ -72,8 +71,8 @@ fn missing_api_key_errors_clearly() {
 /// run gets past configuration and fails only reaching the discard port.
 #[test]
 fn api_key_flag_ignores_an_unreadable_api_key_file() {
-    let env = MapEnv::new()
-        .with("RADARR_CONFIG", "/nonexistent/radarr-cli-test-config.toml")
+    let (_config, env) = empty_config();
+    let env = env
         .with("RADARR_BASE_URL", "http://127.0.0.1:9")
         .with("RADARR_API_KEY_FILE", "/nonexistent/radarr-api-key");
     let mut out = Vec::new();

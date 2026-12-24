@@ -135,7 +135,8 @@ table in the repository README says which failures fall under each code.
 ## Configuration
 
 Config file default location: `~/.config/radarr/config.toml`
-(override with `--config <PATH>` or `RADARR_CONFIG`).
+(override with `--config <PATH>` or `RADARR_CONFIG`). The default file may be
+missing; a file you name must exist and be readable.
 
 Resolution precedence (highest first): CLI flag, then `RADARR_*` env, then `RADARR_*_FILE` env, then `config.toml`, then built-in defaults.
 

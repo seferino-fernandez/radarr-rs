@@ -5,11 +5,10 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 
 use radarr_core::Method;
-use radarr_core::env::MapEnv;
 use radarr_core::testing::Canned;
 use serde_json::{Value, json};
 
-use crate::common::{KEY, Radarr, Run};
+use crate::common::{KEY, Radarr, Run, empty_config};
 
 /// A Radarr answering `POST endpoint` with `body`.
 fn posting(endpoint: &str, body: &Value) -> Radarr {
@@ -138,11 +137,8 @@ fn backups_restore_needs_its_backup_id_or_archive() {
 
 /// Runs `radarr` in-process with `args` against the Radarr at `base_url`.
 fn run_against(base_url: &str, args: &[&str]) -> Run {
-    let env = MapEnv::new()
-        .with(
-            "RADARR_CONFIG",
-            "/nonexistent/radarr-cli-system-lifecycle-config.toml",
-        )
+    let (_config, env) = empty_config();
+    let env = env
         .with("RADARR_BASE_URL", base_url)
         .with("RADARR_API_KEY", KEY);
     let argv: Vec<&str> = std::iter::once("radarr")

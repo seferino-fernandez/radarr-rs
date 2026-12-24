@@ -8,6 +8,7 @@ use assert_cmd::assert::Assert;
 use radarr_core::env::MapEnv;
 use radarr_core::testing::{Canned, InMemory, RequestSpec};
 use radarr_core::{Method, RadarrClient, SecretString};
+use tempfile::NamedTempFile;
 
 /// The API key of every [`Radarr`]'s client.
 pub(crate) const KEY: &str = "test-key";
@@ -142,16 +143,24 @@ impl Radarr {
     }
 }
 
-/// `radarr` run in-process with an environment holding only a config path
-/// that does not exist and a base URL on the discard port, so no test reads
-/// a real setting or config file and a request that reaches the network
-/// fails fast.
+/// An empty config file and an environment naming it, so no test reads a real
+/// config file. The file is removed when the guard is dropped.
+#[expect(clippy::expect_used, reason = "the temporary directory is writable")]
+pub(crate) fn empty_config() -> (NamedTempFile, MapEnv) {
+    let file = NamedTempFile::new().expect("create an empty config file");
+    let env = MapEnv::new().with("RADARR_CONFIG", file.path().to_string_lossy());
+    (file, env)
+}
+
+/// `radarr` run in-process with an environment holding only an empty config
+/// file and a base URL on the discard port, so no test reads a real setting
+/// or config file and a request that reaches the network fails fast.
 pub(crate) fn radarr() -> Invocation {
+    let (config, env) = empty_config();
     Invocation {
         args: vec!["radarr".to_owned()],
-        env: MapEnv::new()
-            .with("RADARR_CONFIG", "/nonexistent/radarr-cli-test-config.toml")
-            .with("RADARR_BASE_URL", "http://127.0.0.1:9"),
+        env: env.with("RADARR_BASE_URL", "http://127.0.0.1:9"),
+        _config: config,
     }
 }
 
@@ -160,6 +169,7 @@ pub(crate) fn radarr() -> Invocation {
 pub(crate) struct Invocation {
     args: Vec<String>,
     env: MapEnv,
+    _config: NamedTempFile,
 }
 
 impl Invocation {
