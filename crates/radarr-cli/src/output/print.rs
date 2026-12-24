@@ -51,10 +51,16 @@ impl TableWidth {
     /// [`TableWidth::Full`].
     pub(crate) fn detect() -> Self {
         if io::stdout().is_terminal() {
-            Self::Terminal(Table::new().width().unwrap_or(80))
+            Self::of_terminal(Table::new().width())
         } else {
             Self::Full
         }
+    }
+
+    /// The width of a terminal that reports `columns`, taken as 80 when it
+    /// reports none or 0.
+    fn of_terminal(columns: Option<u16>) -> Self {
+        Self::Terminal(columns.filter(|columns| *columns > 0).unwrap_or(80))
     }
 }
 
@@ -268,6 +274,17 @@ mod tests {
         assert!(rendered.contains('…'), "{rendered}");
         for line in rendered.lines() {
             assert!(line.chars().count() <= 40, "{line:?}");
+        }
+    }
+
+    #[test]
+    fn a_terminal_without_a_known_width_is_eighty_columns_wide() {
+        for (reported, columns) in [(Some(120), 120), (Some(0), 80), (None, 80)] {
+            assert_eq!(
+                TableWidth::of_terminal(reported),
+                TableWidth::Terminal(columns),
+                "{reported:?}"
+            );
         }
     }
 
