@@ -172,6 +172,6 @@ impl Operation for RestoreArchive {
     }
 }
 
-cli!(RestoreArchive, CliRestoreBackupArchiveArgs, |args| Ok(args
-    .file
-    .clone()));
+cli!(RestoreArchive, CliRestoreBackupArchiveArgs, |args| Ok(
+    args.file
+));

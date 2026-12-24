@@ -402,7 +402,7 @@ impl Operation for BulkDelete {
     }
 }
 
-cli!(BulkDelete, ExclusionIdsArgs, |args| Ok(args.ids.clone()));
+cli!(BulkDelete, ExclusionIdsArgs, |args| Ok(args.ids));
 mcp!(
     BulkDelete, ExclusionIdsArgs => Receipt,
     |args| Ok((args.ids, ())),

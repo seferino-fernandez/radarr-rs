@@ -208,7 +208,7 @@ impl From<CliImportListEditArgs> for ProviderEdit {
 impl<K: CatalogueKind> CliOperation for List<K> {
     type Args = NoArgs;
 
-    fn params(_args: &NoArgs, _stdin: &mut dyn Read) -> Result<(), Failure> {
+    fn params(_args: NoArgs, _stdin: &mut dyn Read) -> Result<(), Failure> {
         Ok(())
     }
 }
@@ -216,7 +216,7 @@ impl<K: CatalogueKind> CliOperation for List<K> {
 impl<K: CatalogueKind> CliOperation for Get<K> {
     type Args = CliProviderIdArgs<ProviderId<K>>;
 
-    fn params(args: &Self::Args, _stdin: &mut dyn Read) -> Result<ProviderId<K>, Failure> {
+    fn params(args: Self::Args, _stdin: &mut dyn Read) -> Result<ProviderId<K>, Failure> {
         Ok(args.id)
     }
 }
@@ -225,17 +225,17 @@ impl<K: CatalogueKind> CliOperation for Schema<K> {
     type Args = CliProviderSchemaArgs;
 
     fn params(
-        args: &CliProviderSchemaArgs,
+        args: CliProviderSchemaArgs,
         _stdin: &mut dyn Read,
     ) -> Result<Option<String>, Failure> {
-        Ok(args.implementation.clone())
+        Ok(args.implementation)
     }
 }
 
 impl<K: CatalogueKind> CliOperation for Create<K> {
     type Args = CliProviderBodyArgs;
 
-    fn params(args: &CliProviderBodyArgs, stdin: &mut dyn Read) -> Result<Self::Params, Failure> {
+    fn params(args: CliProviderBodyArgs, stdin: &mut dyn Read) -> Result<Self::Params, Failure> {
         Ok((read_json(&args.file, stdin)?, args.force_save.into()))
     }
 }
@@ -243,7 +243,7 @@ impl<K: CatalogueKind> CliOperation for Create<K> {
 impl<K: CatalogueKind> CliOperation for Update<K> {
     type Args = CliProviderUpdateArgs<ProviderId<K>>;
 
-    fn params(args: &Self::Args, stdin: &mut dyn Read) -> Result<Self::Params, Failure> {
+    fn params(args: Self::Args, stdin: &mut dyn Read) -> Result<Self::Params, Failure> {
         Ok((
             args.id,
             read_json(&args.file, stdin)?,
@@ -255,7 +255,7 @@ impl<K: CatalogueKind> CliOperation for Update<K> {
 impl<K: CatalogueKind> CliOperation for Delete<K> {
     type Args = CliProviderIdArgs<ProviderId<K>>;
 
-    fn params(args: &Self::Args, _stdin: &mut dyn Read) -> Result<ProviderId<K>, Failure> {
+    fn params(args: Self::Args, _stdin: &mut dyn Read) -> Result<ProviderId<K>, Failure> {
         Ok(args.id)
     }
 }
@@ -263,7 +263,7 @@ impl<K: CatalogueKind> CliOperation for Delete<K> {
 impl<K: CatalogueKind> CliOperation for Test<K> {
     type Args = CliProviderIdArgs<ProviderId<K>>;
 
-    fn params(args: &Self::Args, _stdin: &mut dyn Read) -> Result<ProviderId<K>, Failure> {
+    fn params(args: Self::Args, _stdin: &mut dyn Read) -> Result<ProviderId<K>, Failure> {
         Ok(args.id)
     }
 
@@ -276,7 +276,7 @@ impl<K: CatalogueKind> CliOperation for Test<K> {
 impl<K: CatalogueKind> CliOperation for TestAll<K> {
     type Args = NoArgs;
 
-    fn params(_args: &NoArgs, _stdin: &mut dyn Read) -> Result<(), Failure> {
+    fn params(_args: NoArgs, _stdin: &mut dyn Read) -> Result<(), Failure> {
         Ok(())
     }
 
@@ -293,15 +293,15 @@ impl<K: CatalogueKind> CliOperation for TestAll<K> {
 impl<K: BulkCatalogueKind> CliOperation for BulkEdit<K> {
     type Args = K::CliEditArgs;
 
-    fn params(args: &K::CliEditArgs, _stdin: &mut dyn Read) -> Result<ProviderEdit, Failure> {
-        Ok(args.clone().into())
+    fn params(args: K::CliEditArgs, _stdin: &mut dyn Read) -> Result<ProviderEdit, Failure> {
+        Ok(args.into())
     }
 }
 
 impl<K: BulkCatalogueKind> CliOperation for BulkDelete<K> {
     type Args = CliProviderIdsArgs<ProviderId<K>>;
 
-    fn params(args: &Self::Args, _stdin: &mut dyn Read) -> Result<Vec<ProviderId<K>>, Failure> {
-        Ok(args.ids.clone())
+    fn params(args: Self::Args, _stdin: &mut dyn Read) -> Result<Vec<ProviderId<K>>, Failure> {
+        Ok(args.ids)
     }
 }

@@ -148,9 +148,9 @@ impl Operation for List {
 
 cli!(List, CliListQueueArgs, |args| Ok(ListQueue {
     query: QueueQuery {
-        movie_ids: args.movie_ids.clone(),
-        status: args.status.clone(),
-        protocol: args.protocol.clone(),
+        movie_ids: args.movie_ids,
+        status: args.status,
+        protocol: args.protocol,
         include_unknown_movie_items: args.include_unknown_movie_items.then_some(true),
         ..QueueQuery::default()
     },
@@ -256,7 +256,7 @@ impl From<RemoveQueueItemsArgs> for RemoveQueueItems {
     }
 }
 
-cli!(Delete, RemoveQueueItemsArgs, |args| Ok(args.clone().into()));
+cli!(Delete, RemoveQueueItemsArgs, |args| Ok(args.into()));
 mcp!(
     Delete, RemoveQueueItemsArgs => Receipt,
     |args| Ok((args.into(), ())),
@@ -293,7 +293,7 @@ impl Operation for Grab {
     }
 }
 
-cli!(Grab, QueueItemIdsArgs, |args| Ok(args.ids.clone()));
+cli!(Grab, QueueItemIdsArgs, |args| Ok(args.ids));
 mcp!(
     Grab, QueueItemIdsArgs => Receipt,
     |args| Ok((args.ids, ())),

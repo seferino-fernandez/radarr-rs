@@ -43,7 +43,7 @@ impl Operation for Title {
     }
 }
 
-cli!(Title, ParseTitleArgs, |args| Ok(args.title.clone()));
+cli!(Title, ParseTitleArgs, |args| Ok(args.title));
 mcp!(
     Title, ParseTitleArgs => Full<ParseResource>,
     |args| Ok((args.title, ())),

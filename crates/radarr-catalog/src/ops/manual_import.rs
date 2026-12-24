@@ -82,11 +82,11 @@ impl Operation for List {
 }
 
 #[cfg(any(feature = "cli", feature = "mcp"))]
-impl From<&ListManualImportArgs> for ManualImportQuery {
-    fn from(args: &ListManualImportArgs) -> Self {
+impl From<ListManualImportArgs> for ManualImportQuery {
+    fn from(args: ListManualImportArgs) -> Self {
         Self {
-            folder: args.folder.clone(),
-            download_id: args.download_id.clone(),
+            folder: args.folder,
+            download_id: args.download_id,
             movie_id: args.movie_id,
             filter_existing_files: args.filter_existing_files,
         }
@@ -96,7 +96,7 @@ impl From<&ListManualImportArgs> for ManualImportQuery {
 cli!(List, ListManualImportArgs, |args| Ok(args.into()));
 mcp!(
     List, ListManualImportArgs => Items<Full<ManualImportResource>>,
-    |args| Ok(((&args).into(), ())),
+    |args| Ok((args.into(), ())),
     |output, _shape: ()| Items::from(output).map(Full),
 );
 

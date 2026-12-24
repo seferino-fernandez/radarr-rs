@@ -22,7 +22,7 @@ pub trait CliOperation: Operation {
     /// Returns [`Failure::Core`] when a body file cannot be read or an
     /// argument is refused, and [`Failure::Serialize`] when a body does not
     /// decode.
-    fn params(args: &Self::Args, stdin: &mut dyn Read) -> Result<Self::Params, Failure>;
+    fn params(args: Self::Args, stdin: &mut dyn Read) -> Result<Self::Params, Failure>;
 
     /// Names what a destructive operation acts on, such as `5` or `5 and its
     /// files`, for its confirmation prompt after the title.
@@ -341,7 +341,7 @@ mod tests {
         #[test]
         fn the_host_settings_body_is_read_from_stdin() {
             let host = settings::SetHost::params(
-                &args(&["--file", "-"]),
+                args(&["--file", "-"]),
                 &mut Cursor::new(r#"{"id": 1, "port": 7878}"#),
             )
             .unwrap();

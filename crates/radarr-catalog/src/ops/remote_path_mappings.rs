@@ -165,9 +165,9 @@ impl Operation for Create {
 }
 
 cli!(Create, CreateRemotePathMappingArgs, |args| Ok(mapping(
-    args.host.clone(),
-    args.remote_path.clone(),
-    args.local_path.clone()
+    args.host,
+    args.remote_path,
+    args.local_path
 )));
 mcp!(
     Create, CreateRemotePathMappingArgs => Full<RemotePathMappingResource>,
@@ -205,11 +205,7 @@ impl Operation for Update {
 
 cli!(Update, UpdateRemotePathMappingArgs, |args| Ok((
     args.id,
-    mapping(
-        args.host.clone(),
-        args.remote_path.clone(),
-        args.local_path.clone()
-    )
+    mapping(args.host, args.remote_path, args.local_path)
 )));
 mcp!(
     Update, UpdateRemotePathMappingArgs => Full<RemotePathMappingResource>,

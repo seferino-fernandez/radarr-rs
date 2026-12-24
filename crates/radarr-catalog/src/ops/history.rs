@@ -140,8 +140,8 @@ impl Operation for List {
 
 cli!(List, CliListHistoryArgs, |args| Ok(ListHistory {
     movie_id: args.movie_id,
-    event_type: args.event_type.clone(),
-    download_id: args.download_id.clone(),
+    event_type: args.event_type,
+    download_id: args.download_id,
     paging: if args.movie_id.is_some() {
         args.page.paging()
     } else {

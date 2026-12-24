@@ -253,9 +253,7 @@ impl Operation for NamingExamples {
     }
 }
 
-cli!(NamingExamples, NamingExamplesArgs, |args| Ok(args
-    .clone()
-    .into()));
+cli!(NamingExamples, NamingExamplesArgs, |args| Ok(args.into()));
 mcp!(
     NamingExamples, NamingExamplesArgs => crate::mcp::Full<NamingExampleResource>,
     |args| Ok((args.into(), ())),
@@ -432,7 +430,7 @@ mod cli_face {
     impl<C: Section> CliOperation for Get<C> {
         type Args = NoArgs;
 
-        fn params(_args: &NoArgs, _stdin: &mut dyn Read) -> Result<(), Failure> {
+        fn params(_args: NoArgs, _stdin: &mut dyn Read) -> Result<(), Failure> {
             Ok(())
         }
     }
@@ -440,10 +438,7 @@ mod cli_face {
     impl<C: PlainSection> CliOperation for Set<C> {
         type Args = CliSettingsBodyArgs;
 
-        fn params(
-            args: &CliSettingsBodyArgs,
-            stdin: &mut dyn Read,
-        ) -> Result<C::Resource, Failure> {
+        fn params(args: CliSettingsBodyArgs, stdin: &mut dyn Read) -> Result<C::Resource, Failure> {
             read_json(&args.file, stdin)
         }
     }
@@ -452,7 +447,7 @@ mod cli_face {
         type Args = CliSettingsBodyArgs;
 
         fn params(
-            args: &CliSettingsBodyArgs,
+            args: CliSettingsBodyArgs,
             stdin: &mut dyn Read,
         ) -> Result<Self::Params, Failure> {
             read_json(&args.file, stdin)

@@ -136,7 +136,7 @@ impl Operation for Create {
     }
 }
 
-cli!(Create, CreateTagArgs, |args| Ok(args.label.clone()));
+cli!(Create, CreateTagArgs, |args| Ok(args.label));
 mcp!(
     Create, CreateTagArgs => Full<TagResource>,
     |args| Ok((args.label, ())),
@@ -177,10 +177,7 @@ impl Operation for Update {
     }
 }
 
-cli!(Update, UpdateTagArgs, |args| Ok((
-    args.id,
-    args.label.clone()
-)));
+cli!(Update, UpdateTagArgs, |args| Ok((args.id, args.label)));
 mcp!(
     Update, UpdateTagArgs => Full<TagResource>,
     |args| Ok(((args.id, args.label), ())),

@@ -39,10 +39,10 @@ args! {
 }
 
 #[cfg(any(feature = "cli", feature = "mcp"))]
-impl From<&BrowseFilesystemArgs> for BrowseQuery {
-    fn from(args: &BrowseFilesystemArgs) -> Self {
+impl From<BrowseFilesystemArgs> for BrowseQuery {
+    fn from(args: BrowseFilesystemArgs) -> Self {
         Self {
-            path: args.path.clone(),
+            path: args.path,
             include_files: args.include_files.then_some(true),
             allow_folders_without_trailing_slashes: args
                 .allow_folders_without_trailing_slashes
@@ -82,7 +82,7 @@ impl Operation for Browse {
 cli!(Browse, BrowseFilesystemArgs, |args| Ok(args.into()));
 mcp!(
     Browse, BrowseFilesystemArgs => Full<FileSystemResult>,
-    |args| Ok(((&args).into(), ())),
+    |args| Ok((args.into(), ())),
     |output, _shape: ()| Full(output),
 );
 
@@ -114,7 +114,7 @@ impl Operation for Type {
     }
 }
 
-cli!(Type, FilesystemPathArgs, |args| Ok(args.path.clone()));
+cli!(Type, FilesystemPathArgs, |args| Ok(args.path));
 mcp!(
     Type, FilesystemPathArgs => Full<FileSystemTypeResource>,
     |args| Ok((args.path, ())),
@@ -149,7 +149,7 @@ impl Operation for MediaFiles {
     }
 }
 
-cli!(MediaFiles, FilesystemPathArgs, |args| Ok(args.path.clone()));
+cli!(MediaFiles, FilesystemPathArgs, |args| Ok(args.path));
 mcp!(
     MediaFiles, FilesystemPathArgs => Items<Full<FileSystemMediaFileResource>>,
     |args| Ok((args.path, ())),

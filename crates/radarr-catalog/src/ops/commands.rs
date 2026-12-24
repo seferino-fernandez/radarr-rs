@@ -227,7 +227,7 @@ impl From<ListCommandsArgs> for CommandFilter {
     }
 }
 
-cli!(List, ListCommandsArgs, |args| Ok(args.clone().into()));
+cli!(List, ListCommandsArgs, |args| Ok(args.into()));
 mcp!(
     List, ListCommandsArgs => Items<Full<CommandResource>>,
     |args| Ok((args.into(), ())),
@@ -331,9 +331,7 @@ impl Operation for SearchMovies {
     }
 }
 
-cli!(SearchMovies, SearchMoviesArgs, |args| Ok(args
-    .movie_ids
-    .clone()));
+cli!(SearchMovies, SearchMoviesArgs, |args| Ok(args.movie_ids));
 mcp!(
     SearchMovies, SearchMoviesArgs => Receipt,
     |args| Ok((args.movie_ids, ())),
@@ -583,7 +581,7 @@ impl Operation for Run {
 }
 
 cli!(Run, CliRunCommandArgs, |args| Ok((
-    args.name.clone(),
+    args.name,
     args.body.as_deref().map(serde_json::from_str).transpose()?
 )));
 mcp!(

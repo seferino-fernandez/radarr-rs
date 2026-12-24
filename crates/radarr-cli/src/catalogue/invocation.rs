@@ -91,9 +91,9 @@ impl<O: CliOperation> Invocation for Parsed<O> {
     }
 
     fn prepare(self: Box<Self>, stdin: &mut dyn Read) -> CliResult<Box<dyn Prepared>> {
-        let params = O::params(&self.args, stdin).map_err(|failure| unusable_input(&failure))?;
         let target = O::target(&self.args)
             .or_else(|| (!self.targets.is_empty()).then(|| self.targets.join(", ")));
+        let params = O::params(self.args, stdin).map_err(|failure| unusable_input(&failure))?;
         Ok(Box::new(Ready::<O> {
             params,
             path: path_of(&self.face),

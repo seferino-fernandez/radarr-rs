@@ -137,11 +137,11 @@ impl Operation for List {
 }
 
 #[cfg(any(feature = "cli", feature = "mcp"))]
-impl From<&ListMovieFilesArgs> for MovieFileQuery {
-    fn from(args: &ListMovieFilesArgs) -> Self {
+impl From<ListMovieFilesArgs> for MovieFileQuery {
+    fn from(args: ListMovieFilesArgs) -> Self {
         Self {
-            movie_ids: args.movie_ids.clone(),
-            movie_file_ids: args.movie_file_ids.clone(),
+            movie_ids: args.movie_ids,
+            movie_file_ids: args.movie_file_ids,
         }
     }
 }
@@ -149,7 +149,10 @@ impl From<&ListMovieFilesArgs> for MovieFileQuery {
 cli!(List, ListMovieFilesArgs, |args| Ok(args.into()));
 mcp!(
     List, ListMovieFilesArgs => Items<MovieFile>,
-    |args| Ok(((&args).into(), args.verbose)),
+    |args| {
+        let verbose = args.verbose;
+        Ok((args.into(), verbose))
+    },
     |output, verbose: bool| Items::from(output).map(|file| Shown::of(file, verbose)),
 );
 
@@ -321,7 +324,7 @@ impl Operation for BulkDelete {
     }
 }
 
-cli!(BulkDelete, MovieFileIdsArgs, |args| Ok(args.ids.clone()));
+cli!(BulkDelete, MovieFileIdsArgs, |args| Ok(args.ids));
 mcp!(
     BulkDelete, MovieFileIdsArgs => Receipt,
     |args| Ok((args.ids, ())),
