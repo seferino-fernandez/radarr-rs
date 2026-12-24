@@ -16,27 +16,34 @@ struct Server {
     lines: Receiver<String>,
 }
 
+/// The binary with a cleared environment holding only an API key, and the
+/// coverage profile path when a coverage run set one, so the child's coverage
+/// is recorded too.
+fn binary() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_radarr-mcp"));
+    command
+        .env_clear()
+        .env("RADARR_API_KEY", "test-key")
+        .env("RADARR_BASE_URL", "http://127.0.0.1:9");
+    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile);
+    }
+    command
+}
+
 impl Server {
-    /// Starts the binary with a cleared environment holding only an API key,
-    /// and the coverage profile path when a coverage run set one, so the
-    /// child's coverage is recorded too.
+    /// Starts the binary with piped stdin and stdout.
     #[expect(
         clippy::expect_used,
         reason = "the binary was built for this test and runs with piped stdio"
     )]
     fn start() -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_radarr-mcp"));
-        command
-            .env_clear()
-            .env("RADARR_API_KEY", "test-key")
-            .env("RADARR_BASE_URL", "http://127.0.0.1:9")
+        let mut child = binary()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
-            command.env("LLVM_PROFILE_FILE", profile);
-        }
-        let mut child = command.spawn().expect("radarr-mcp starts");
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("radarr-mcp starts");
         let stdin = child.stdin.take().expect("a piped stdin");
         let stdout = child.stdout.take().expect("a piped stdout");
         let (sender, lines) = channel();
@@ -134,4 +141,16 @@ fn the_binary_initializes_and_lists_its_tools_over_stdio() {
         "{listed}"
     );
     assert!(server.disconnect().success());
+}
+
+#[test]
+fn logs_written_to_a_pipe_carry_no_colour() {
+    let ended = binary()
+        .stdin(Stdio::null())
+        .output()
+        .expect("radarr-mcp runs");
+
+    let log = String::from_utf8_lossy(&ended.stderr);
+    assert!(log.contains("radarr-mcp starting"), "{log}");
+    assert!(!log.contains('\u{1b}'), "{log}");
 }

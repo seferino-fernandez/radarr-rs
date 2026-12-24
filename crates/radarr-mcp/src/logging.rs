@@ -6,10 +6,12 @@ use tracing::level_filters::LevelFilter;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::MakeWriter;
 
-/// The filter a server logs through, and the configured level it ignored.
+/// The filter a server logs through, the configured level it ignored, and
+/// whether its log lines carry ANSI colour.
 pub(crate) struct Logging {
     filter: EnvFilter,
     invalid: Option<String>,
+    ansi: bool,
 }
 
 impl Logging {
@@ -37,6 +39,16 @@ impl Logging {
         Self {
             filter,
             invalid: invalid.map(str::to_owned),
+            ansi: false,
+        }
+    }
+
+    /// Colours the log lines when they go to a terminal and `no_color` (the
+    /// `NO_COLOR` value) is unset or empty.
+    pub(crate) fn coloured(self, to_terminal: bool, no_color: Option<&str>) -> Self {
+        Self {
+            ansi: to_terminal && no_color.is_none_or(str::is_empty),
+            ..self
         }
     }
 
@@ -48,6 +60,7 @@ impl Logging {
     {
         let subscriber = tracing_subscriber::fmt()
             .with_writer(writer)
+            .with_ansi(self.ansi)
             .with_env_filter(self.filter)
             .finish();
         (subscriber, self.invalid)
@@ -164,6 +177,18 @@ mod tests {
             let log = startup_log(Logging::new(Some(blank), None, None), false);
             assert!(log.contains("radarr-mcp starting"), "{blank:?}: {log}");
         }
+    }
+
+    #[test]
+    fn colour_needs_a_terminal_and_no_no_color() {
+        let coloured = |to_terminal, no_color| {
+            let logging = Logging::new(None, None, None).coloured(to_terminal, no_color);
+            startup_log(logging, false).contains('\u{1b}')
+        };
+        assert!(coloured(true, None));
+        assert!(coloured(true, Some("")));
+        assert!(!coloured(true, Some("1")));
+        assert!(!coloured(false, None));
     }
 
     #[test]

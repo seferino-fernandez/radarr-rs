@@ -3,7 +3,7 @@
 
 use std::ffi::OsString;
 use std::fmt::Display;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -55,7 +55,13 @@ impl Server {
     /// Logs to the process's stderr, then serves over stdio until the client
     /// disconnects.
     fn serve(self) -> ExitCode {
-        let (subscriber, invalid) = self.logging.subscriber(io::stderr);
+        let (subscriber, invalid) = self
+            .logging
+            .coloured(
+                io::stderr().is_terminal(),
+                SystemEnv.get("NO_COLOR").as_deref(),
+            )
+            .subscriber(io::stderr);
         if let Err(error) = tracing::subscriber::set_global_default(subscriber) {
             return fail(&mut io::stderr(), error);
         }
