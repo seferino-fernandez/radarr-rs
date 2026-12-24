@@ -5,6 +5,7 @@
 
 use std::borrow::Cow;
 use std::fmt;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -21,6 +22,19 @@ const UNMATCHED_DATA_MESSAGE: &str =
 
 /// Stands for a variant or field name left out of a decode error.
 const OMITTED: &str = "********";
+
+/// How a transport failure names each I/O error that says what went wrong.
+const IO_CAUSES: [(ErrorKind, &str); 9] = [
+    (ErrorKind::ConnectionRefused, "connection refused"),
+    (ErrorKind::ConnectionReset, "connection reset"),
+    (ErrorKind::ConnectionAborted, "connection aborted"),
+    (ErrorKind::BrokenPipe, "connection closed early"),
+    (ErrorKind::UnexpectedEof, "connection closed early"),
+    (ErrorKind::HostUnreachable, "host unreachable"),
+    (ErrorKind::NetworkUnreachable, "network unreachable"),
+    (ErrorKind::NetworkDown, "network down"),
+    (ErrorKind::TimedOut, "timed out"),
+];
 
 /// An unsuccessful response from Radarr: its status and its error body, as
 /// Radarr sent it.
@@ -501,9 +515,9 @@ impl Error {
     ///
     /// It never holds a URL, a response body beyond the [`ApiError`]
     /// message, or serde text, and it leaves out the error's
-    /// [`source()`](std::error::Error::source). A transport failure keeps its
-    /// cause kind, such as "connection refused", "timed out", "TLS handshake
-    /// failed" or "DNS lookup failed".
+    /// [`source()`](std::error::Error::source). A transport failure names its
+    /// cause when it is a known one, such as "connection refused", "connection
+    /// closed early", "TLS handshake failed" or "DNS lookup failed".
     pub fn public_message(&self) -> Cow<'_, str> {
         match self {
             Self::Http(error) => match transport_cause(error) {
@@ -528,34 +542,37 @@ impl Error {
     }
 }
 
-/// The kind of transport failure behind `error`, read from its cause chain.
+/// The name of the innermost known cause behind `error`.
 fn transport_cause(error: &reqwest::Error) -> Option<&'static str> {
     if error.is_timeout() {
         return Some("timed out");
     }
-    let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
-    while let Some(current) = cause {
-        if let Some(io) = current.downcast_ref::<std::io::Error>() {
-            if io.kind() == std::io::ErrorKind::ConnectionRefused {
-                return Some("connection refused");
-            }
-            if io.kind() == std::io::ErrorKind::TimedOut {
-                return Some("timed out");
-            }
-        }
-        let text = current.to_string().to_ascii_lowercase();
-        if text.contains("dns error") || text.contains("failed to lookup address") {
-            return Some("DNS lookup failed");
-        }
-        if text.contains("certificate") || text.contains("tls") || text.contains("handshake") {
-            return Some("TLS handshake failed");
-        }
-        if text.contains("connection refused") {
-            return Some("connection refused");
-        }
-        cause = current.source();
+    let mut named = None;
+    let mut next = std::error::Error::source(error);
+    while let Some(cause) = next {
+        named = cause_name(cause).or(named);
+        next = cause.source();
     }
-    None
+    named
+}
+
+/// The name of one `cause`, from its text or, for an I/O error, its kind.
+fn cause_name(cause: &(dyn std::error::Error + 'static)) -> Option<&'static str> {
+    let text = cause.to_string().to_ascii_lowercase();
+    if text.contains("dns error") || text.contains("failed to lookup address") {
+        return Some("DNS lookup failed");
+    }
+    if text.contains("certificate") || text.contains("tls") || text.contains("handshake") {
+        return Some("TLS handshake failed");
+    }
+    // The HTTP library reports an answer that never came without an I/O error.
+    if text.contains("connection closed") {
+        return Some("connection closed early");
+    }
+    let kind = cause.downcast_ref::<std::io::Error>()?.kind();
+    IO_CAUSES
+        .iter()
+        .find_map(|(known, name)| (*known == kind).then_some(*name))
 }
 
 /// The [`Result`](std::result::Result) of every fallible operation, with the
@@ -564,9 +581,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[cfg(test)]
 mod tests {
+    use std::io::ErrorKind;
+
     use reqwest::StatusCode;
 
-    use super::{ConfigError, DeserializationError, Error, TimeoutKind};
+    use super::{ConfigError, DeserializationError, Error, TimeoutKind, cause_name};
     use crate::client::error_body::body_error;
 
     /// The [`Error::Api`] the transport builds for `status` and `body`.
@@ -731,6 +750,27 @@ mod tests {
         assert!(message.contains("connection refused"), "{message}");
         assert!(!message.contains("http://"), "{message}");
         assert!(!format!("{err:?}").contains("http://"), "{err:?}");
+    }
+
+    #[test]
+    fn an_io_cause_is_named_by_its_kind_unless_its_text_says_more() {
+        let name = |error: std::io::Error| cause_name(&error);
+        assert_eq!(
+            name(ErrorKind::HostUnreachable.into()),
+            Some("host unreachable")
+        );
+        assert_eq!(
+            name(ErrorKind::NetworkUnreachable.into()),
+            Some("network unreachable")
+        );
+        assert_eq!(
+            name(std::io::Error::new(
+                ErrorKind::UnexpectedEof,
+                "tls handshake eof"
+            )),
+            Some("TLS handshake failed")
+        );
+        assert_eq!(name(ErrorKind::Other.into()), None);
     }
 
     #[tokio::test]

@@ -80,14 +80,11 @@ pub(crate) fn error_text(error: &CliError) -> String {
     text
 }
 
-/// The causes below a core error. A transport failure's public message
-/// already names its cause kind, and the transport's own chain repeats it in
-/// lower-level words, so that chain is left out.
+/// The causes below a core error. When a transport failure's public message
+/// names its cause, the transport's own chain only repeats it in lower-level
+/// words, so that chain is left out.
 fn core_causes(error: &radarr_core::Error) -> Vec<String> {
-    if matches!(
-        error,
-        radarr_core::Error::Http(_) | radarr_core::Error::Timeout { .. }
-    ) {
+    if matches!(error, radarr_core::Error::Http(_)) && error.public_message() != error.to_string() {
         return Vec::new();
     }
     chain(error.source())

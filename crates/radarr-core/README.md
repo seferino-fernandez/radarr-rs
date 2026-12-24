@@ -79,8 +79,8 @@ client construction.
 A variant's `Display` either includes its inner error or exposes it as
 `source()`, never both, so a cause chain prints each cause once.
 [`Error::public_message`] is the text to show a user or an MCP client: it
-keeps a transport failure's kind ("connection refused", "timed out") but
-never a URL, a raw body or serde text. [`Error::outcome_unknown`] is true
+names a transport failure's cause when it is a known one ("connection
+refused", "connection closed early") but never a URL, a raw body or serde text. [`Error::outcome_unknown`] is true
 when a failed request may still have reached Radarr (a request or transfer
 timeout, or a transport failure after connecting).
 

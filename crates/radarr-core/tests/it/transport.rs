@@ -1086,6 +1086,77 @@ async fn the_debug_event_names_the_route_and_elapsed_ms_but_never_the_query() {
     assert!(!logged.contains("apikey"), "{logged}");
 }
 
+/// The error a GET to `url` that expects JSON ends in.
+#[expect(
+    clippy::expect_used,
+    reason = "every caller's server fails the request"
+)]
+async fn failure_at(url: &str) -> Error {
+    client_at(url)
+        .request(Method::GET, ["api", "v3", "movie"])
+        .send::<serde_json::Value>()
+        .await
+        .expect_err("the server gives no usable answer")
+}
+
+#[tokio::test]
+async fn a_connection_closed_early_is_named() {
+    let unanswered = common::raw_server(drop);
+    let cut_short = common::raw_server(|mut stream| {
+        stream
+            .write_all(unfinished("200 OK").as_bytes())
+            .expect("send the start of the answer");
+    });
+    for url in [unanswered, cut_short] {
+        let err = failure_at(&url).await;
+        assert_eq!(
+            err.public_message(),
+            "HTTP transport error: connection closed early",
+            "{err:?}"
+        );
+        assert!(err.outcome_unknown(), "{err:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_reset_connection_is_named() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let address = listener.local_addr().expect("a bound address");
+    std::thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("a connection");
+        // Closing a socket that holds unread bytes resets it.
+        stream.peek(&mut [0]).expect("the request arrives");
+    });
+    let err = failure_at(&format!("http://{address}")).await;
+    assert_eq!(
+        err.public_message(),
+        "HTTP transport error: connection reset",
+        "{err:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_answer_that_is_not_http_keeps_its_cause_as_source() {
+    let url = common::raw_server(|mut stream| {
+        stream
+            .write_all(b"SSH-2.0-OpenSSH_9.9\r\n")
+            .expect("send the greeting");
+    });
+    let err = failure_at(&url).await;
+    assert_eq!(err.public_message(), "HTTP transport error");
+    let mut causes = Vec::new();
+    let mut next = std::error::Error::source(&err);
+    while let Some(cause) = next {
+        causes.push(cause.to_string());
+        next = cause.source();
+    }
+    assert!(
+        causes.contains(&"invalid HTTP version parsed".to_owned()),
+        "{causes:?}"
+    );
+    assert!(!causes.concat().contains("127.0.0.1"), "{causes:?}");
+}
+
 #[tokio::test]
 async fn a_failed_send_logs_the_public_message() {
     let captured = Captured::default();
