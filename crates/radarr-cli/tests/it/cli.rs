@@ -697,6 +697,17 @@ fn the_binary_answers_completion_requests_without_config_and_runs_commands() {
 }
 
 #[test]
+fn the_binary_styles_help_when_its_stdout_takes_colour() {
+    let help = binary()
+        .env("CLICOLOR_FORCE", "1")
+        .arg("--help")
+        .output()
+        .expect("radarr runs");
+    assert!(help.status.success(), "{help:?}");
+    assert!(help.stdout.contains(&0x1b), "{help:?}");
+}
+
+#[test]
 fn completions_generates_nushell_script() {
     radarr()
         .args(["completions", "nushell"])

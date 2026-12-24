@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
+use anstream::{AutoStream, ColorChoice};
 use clap::parser::ValueSource;
 use clap::{CommandFactory, FromArgMatches};
 use radarr_core::env::{Env, MapEnv, SystemEnv};
@@ -36,7 +37,9 @@ pub fn command() -> clap::Command {
 ///
 /// Results go to `out` and errors to `err`. JSON bodies given as `-` and
 /// the answer to a destructive command's prompt are read from `stdin`. Log
-/// lines stream to the process's stderr.
+/// lines stream to the process's stderr. Help and usage errors are coloured,
+/// and tables cut to the terminal's width, as the process's stdout and stderr
+/// allow, so pass those as `out` and `err`.
 ///
 /// The exit status is 0 on success, 1 on a runtime error, 2 on a usage error,
 /// 3 for a failed check and 4 for queued work.
@@ -70,15 +73,16 @@ where
     let session = Session {
         connect: Connect::Load(&SystemEnv),
         logs: &Sink::Stderr,
+        style: Style::of_process(),
     };
     run_inner(argv, session, out, err, stdin)
 }
 
 /// Runs the CLI like [`run`], reading environment variables from `env` instead of the process.
 ///
-/// The `RADARR_*` configuration variables, `RUST_LOG` and `NO_COLOR` all
-/// come from `env`. Log lines are written to `err`, uncoloured, when the
-/// command finishes.
+/// The `RADARR_*` configuration variables and `RUST_LOG` come from `env`.
+/// All output is uncoloured and tables are drawn at full width. Log lines are
+/// written to `err` when the command finishes.
 ///
 /// # Panics
 ///
@@ -97,6 +101,7 @@ where
     let session = Session {
         connect: Connect::Load(env),
         logs: &Sink::captured(),
+        style: Style::PLAIN,
     };
     run_inner(argv, session, out, err, stdin)
 }
@@ -104,8 +109,9 @@ where
 /// Runs the CLI like [`run`], sending every API request through `client`.
 ///
 /// The configuration is never loaded: only `-v`/`-q` set the log level, and
-/// no environment variable is read. Log lines are written to `err`,
-/// uncoloured, when the command finishes.
+/// no environment variable is read. All output is uncoloured and tables are
+/// drawn at full width. Log lines are written to `err` when the command
+/// finishes.
 ///
 /// # Panics
 ///
@@ -124,6 +130,7 @@ where
     let session = Session {
         connect: Connect::Use(client),
         logs: &Sink::captured(),
+        style: Style::PLAIN,
     };
     run_inner(argv, session, out, err, stdin)
 }
@@ -136,10 +143,40 @@ enum Connect<'a> {
     Use(RadarrClient),
 }
 
-/// Where an API command's client comes from and where it logs.
+/// Where an API command's client comes from, where it logs and how its
+/// output looks.
 struct Session<'a> {
     connect: Connect<'a>,
     logs: &'a Sink,
+    style: Style,
+}
+
+/// How output looks: the colour of clap's messages on each stream, and the
+/// width of tables.
+#[derive(Clone, Copy)]
+struct Style {
+    out: ColorChoice,
+    err: ColorChoice,
+    width: TableWidth,
+}
+
+impl Style {
+    /// Uncoloured text and full-width tables, for writers that are not the
+    /// process's own streams.
+    const PLAIN: Self = Self {
+        out: ColorChoice::Never,
+        err: ColorChoice::Never,
+        width: TableWidth::Full,
+    };
+
+    /// What the process's stdout and stderr can show.
+    fn of_process() -> Self {
+        Self {
+            out: AutoStream::choice(&io::stdout()),
+            err: AutoStream::choice(&io::stderr()),
+            width: TableWidth::detect(),
+        }
+    }
 }
 
 /// Lends a borrowed [`Env`] trait object to the generic config loader.
@@ -169,7 +206,7 @@ where
             logs.flush_into(err);
             finish(result, err)
         }
-        Err(error) => usage(&error, out, err),
+        Err(error) => usage(&error, session.style, out, err),
     }
 }
 
@@ -196,12 +233,12 @@ where
 
 /// Writes clap's help, version or usage error where clap would, with its
 /// exit status: 0 for help and version, 2 for a usage error.
-fn usage(error: &clap::Error, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
+fn usage(error: &clap::Error, style: Style, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
     let code = ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2));
     let (sink, choice): (&mut dyn Write, _) = if error.use_stderr() {
-        (err, anstream::AutoStream::choice(&io::stderr()))
+        (err, style.err)
     } else {
-        (out, anstream::AutoStream::choice(&io::stdout()))
+        (out, style.out)
     };
     let text = clap_text(error, choice);
     match sink.write_all(text.as_bytes()).and_then(|()| sink.flush()) {
@@ -215,9 +252,9 @@ fn usage(error: &clap::Error, out: &mut dyn Write, err: &mut dyn Write) -> ExitC
 }
 
 /// Clap's message, styled unless `choice` turns colour off.
-fn clap_text(error: &clap::Error, choice: anstream::ColorChoice) -> String {
+fn clap_text(error: &clap::Error, choice: ColorChoice) -> String {
     let rendered = error.render();
-    if choice == anstream::ColorChoice::Never {
+    if choice == ColorChoice::Never {
         rendered.to_string()
     } else {
         rendered.ansi().to_string()
@@ -237,6 +274,7 @@ fn execute(
         cli,
         explicit_output,
     } = parsed;
+    let width = session.style.width;
     let (outcome, format) = match cli.command {
         Command::Local(Local::Completions { shell }) => {
             (Outcome::raw(completions::run(shell, command())), cli.output)
@@ -264,7 +302,7 @@ fn execute(
             (call(invocation, api, session, stdin, err)?, format)
         }
     };
-    emit(&outcome, format, TableWidth::detect(), out, err)
+    emit(&outcome, format, width, out, err)
 }
 
 /// The global options an API command uses.
@@ -280,7 +318,7 @@ struct Api {
 fn call(
     invocation: Box<dyn Invocation>,
     api: Api,
-    Session { connect, logs }: Session<'_>,
+    Session { connect, logs, .. }: Session<'_>,
     mut stdin: Input<'_>,
     err: &mut dyn Write,
 ) -> CliResult<Outcome> {
@@ -328,8 +366,6 @@ fn fail(error: &CliError, err: &mut dyn Write) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use anstream::ColorChoice;
-
     use super::*;
     use crate::output::OutputFormat;
 
@@ -398,13 +434,14 @@ mod tests {
             panic!("--help must stop parsing");
         };
         let mut err = Vec::new();
-        assert_eq!(usage(&help, &mut Closed, &mut err), ExitCode::SUCCESS);
+        let code = usage(&help, Style::PLAIN, &mut Closed, &mut err);
+        assert_eq!(code, ExitCode::SUCCESS);
         assert_eq!(err, b"");
     }
 
     #[test]
     fn a_usage_error_that_cannot_reach_stderr_exits_one() {
-        let code = usage(&unknown_flag(), &mut Vec::new(), &mut Closed);
+        let code = usage(&unknown_flag(), Style::PLAIN, &mut Vec::new(), &mut Closed);
         assert_eq!(code, ExitCode::FAILURE);
     }
 
