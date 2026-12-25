@@ -15,19 +15,19 @@ pub struct TagDetailsResource {
     /// The tag's label.
     pub label: Option<String>,
     /// Ids of the delay profiles this tag is applied to.
-    pub delay_profile_ids: Option<Vec<i32>>,
+    pub delay_profile_ids: Option<Vec<models::DelayProfileId>>,
     /// Ids of the import lists this tag is applied to.
-    pub import_list_ids: Option<Vec<i32>>,
+    pub import_list_ids: Option<Vec<models::ImportListId>>,
     /// Ids of the notifications this tag is applied to.
-    pub notification_ids: Option<Vec<i32>>,
+    pub notification_ids: Option<Vec<models::NotificationId>>,
     /// Ids of the release profiles this tag is applied to.
-    pub release_profile_ids: Option<Vec<i32>>,
+    pub release_profile_ids: Option<Vec<models::ReleaseProfileId>>,
     /// Ids of the indexers this tag is applied to.
-    pub indexer_ids: Option<Vec<i32>>,
+    pub indexer_ids: Option<Vec<models::IndexerId>>,
     /// Ids of the download clients this tag is applied to.
-    pub download_client_ids: Option<Vec<i32>>,
+    pub download_client_ids: Option<Vec<models::DownloadClientId>>,
     /// Ids of the auto-tagging specifications this tag is applied by.
-    pub auto_tag_ids: Option<Vec<i32>>,
+    pub auto_tag_ids: Option<Vec<models::AutoTaggingId>>,
     /// Ids of the movies this tag is applied to.
     pub movie_ids: Option<Vec<models::MovieId>>,
     /// Server fields this model doesn't type, kept so a GET-then-PUT round trip
