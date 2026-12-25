@@ -181,6 +181,12 @@ impl MovieFiles<'_> {
     /// Dropping the future cancels local response handling and sends no
     /// further groups. Radarr may already have applied earlier groups' deletes,
     /// or the in-flight one, so reconcile server state before retrying.
+    ///
+    /// Cancelling the token of
+    /// [`with_cancellation`](super::RadarrClient::with_cancellation) sends no
+    /// further group either, but lets the in-flight one finish: once a group is
+    /// deleted, the error is [`Error::PartialBulkDelete`] with the ids deleted
+    /// and [`Error::Cancelled`] as its source.
     pub async fn bulk_delete(
         &self,
         ids: Vec<models::MovieFileId>,

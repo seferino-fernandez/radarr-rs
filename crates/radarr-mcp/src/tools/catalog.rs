@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use radarr_catalog::mcp::{McpOperation, NoArgs};
 use radarr_catalog::{Visitor, question, visit};
+use radarr_core::RadarrClient;
 use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, JsonObject, Tool, ToolAnnotations};
@@ -17,23 +18,22 @@ use serde_json::Value;
 
 use super::arguments::decode;
 use super::error::{refusal, render, tool_error};
-use super::handler::AppTools;
 use super::schema::{close_object_map, output_schema};
 
-/// A tool call whose arguments are decoded, ready to run.
-pub(super) type ToolFuture<'a> = Pin<Box<dyn Future<Output = CallToolResult> + Send + 'a>>;
+/// A tool call whose arguments are checked, ready to run.
+pub(super) type ToolFuture = Pin<Box<dyn Future<Output = CallToolResult> + Send>>;
 
 /// A tool call whose arguments are checked, ready to be confirmed and run.
-pub(super) struct Prepared<'a> {
+pub(super) struct Prepared {
     /// Runs the call.
-    pub(super) call: ToolFuture<'a>,
-    /// The question that confirms it.
-    pub(super) question: String,
+    pub(super) call: ToolFuture,
+    /// The question that confirms it, for a tool whose policy is destructive.
+    pub(super) question: Option<String>,
 }
 
-/// Decodes and checks a call's arguments, or returns the `invalid_arguments`
-/// message of arguments the operation refuses.
-pub(super) type Prepare = for<'a> fn(&'a AppTools, &JsonObject) -> Result<Prepared<'a>, String>;
+/// Decodes and checks a call's arguments for a call through the client, or
+/// returns the `invalid_arguments` message of arguments the operation refuses.
+pub(super) type Prepare = fn(RadarrClient, &JsonObject) -> Result<Prepared, String>;
 
 /// One tool: its advertised definition and the facts every call checks.
 pub(crate) struct Entry {
@@ -41,12 +41,10 @@ pub(crate) struct Entry {
     pub(crate) tool: Tool,
     /// The argument names its input schema declares, in schema order.
     pub(crate) declared_keys: Box<[Box<str>]>,
-    /// Whether a call asks the client to confirm first: its policy is
-    /// destructive.
-    pub(crate) needs_confirm: bool,
     /// Whether its policy only reads.
     pub(crate) read_only: bool,
-    /// Decodes its arguments and builds the call.
+    /// Decodes its arguments, runs the operation's own checks and builds the
+    /// call.
     pub(crate) prepare: Prepare,
     /// The tool that lists what this tool reads or changes.
     pub(crate) list_tool: Option<&'static str>,
@@ -158,7 +156,6 @@ fn entry<O: McpOperation>() -> Option<(&'static str, Entry)> {
         Entry {
             tool,
             declared_keys,
-            needs_confirm: policy.needs_confirmation(),
             read_only: policy.read_only,
             prepare: prepare::<O>,
             list_tool: None,
@@ -182,16 +179,19 @@ fn input_schema<A: JsonSchema + 'static>() -> Arc<JsonObject> {
 
 /// Decodes and checks the arguments of operation `O` and builds the call that
 /// runs it.
-fn prepare<'a, O: McpOperation>(
-    tools: &'a AppTools,
+fn prepare<O: McpOperation>(
+    client: RadarrClient,
     arguments: &JsonObject,
-) -> Result<Prepared<'a>, String> {
+) -> Result<Prepared, String> {
     let args = decode::<O::Args>(arguments)?;
     let (params, shape) = O::params(args).map_err(|failure| refusal(&failure))?;
     O::check(&params).map_err(|error| refusal(&error.into()))?;
-    let question = question::<O>(&params);
+    let question = O::SPEC
+        .policy
+        .needs_confirmation()
+        .then(|| question::<O>(&params));
     let call = Box::pin(async move {
-        match O::handle_tool(&tools.client, params, shape).await {
+        match O::handle_tool(&client, params, shape).await {
             Ok(result) => CallToolResult::structured(result),
             Err(error) => tool_error(render(&error)),
         }
@@ -234,26 +234,6 @@ fn list_tool(name: &str, names: &[&'static str]) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::{Catalog, list_tool};
-
-    #[test]
-    fn exactly_the_destructive_tools_need_confirmation() {
-        let catalog = Catalog::new();
-        for (name, entry) in &catalog.entries {
-            let hints = entry.tool.annotations.as_ref().unwrap();
-            assert_eq!(
-                entry.needs_confirm,
-                hints.destructive_hint == Some(true),
-                "{name}"
-            );
-            assert_eq!(
-                entry.read_only,
-                hints.read_only_hint == Some(true),
-                "{name}"
-            );
-        }
-        assert!(catalog.entries["radarr_delete_movie"].needs_confirm);
-        assert!(!catalog.entries["radarr_list_tags"].needs_confirm);
-    }
 
     #[test]
     fn declared_keys_follow_the_input_schema() {

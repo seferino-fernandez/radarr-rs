@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use super::connection::{McpConnection, default_settings};
+use super::connection::{McpConnection, asks_to_confirm, default_settings};
 use super::handler::Settings;
 use super::test_support::{KEY, Radarr, fixture, logged};
 
@@ -254,6 +254,23 @@ async fn every_tool_runs_its_body_with_accepted_arguments() {
     assert_eq!(failures, [] as [String; 0], "{failures:#?}");
 }
 
+#[tokio::test]
+async fn exactly_the_destructive_tools_ask_first() {
+    let server = Radarr::new();
+    server.fallback(Canned::json(&json!([])));
+    let mut client = connect(&server, false, true).await;
+    let mut wrong = Vec::new();
+    for tool in client.list().await {
+        let name = tool["name"].as_str().expect("a tool name");
+        let arguments = accepted(name, &tool["inputSchema"]);
+        let response = client.call(name, &arguments).await;
+        if asks_to_confirm(&response) != (tool["annotations"]["destructiveHint"] == true) {
+            wrong.push(format!("{name} {arguments}: {response}"));
+        }
+    }
+    assert_eq!(wrong, [] as [String; 0], "{wrong:#?}");
+}
+
 /// Destructive calls and the message that confirms each.
 fn confirmations() -> [(&'static str, Value, &'static str); 3] {
     [
@@ -433,8 +450,57 @@ async fn accept(listener: &TcpListener) -> (TcpStream, String) {
     (socket, request.to_owned())
 }
 
+/// Answers the request on `socket` with the JSON `body` and closes it.
+async fn answer(mut socket: TcpStream, body: &str) {
+    let reply = format!(
+        "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    socket.write_all(reply.as_bytes()).await.unwrap();
+}
+
+/// Calls that read from Radarr before they change anything: the tool, its
+/// arguments, the read and what Radarr answers.
+fn reads_before_writes() -> [(&'static str, Value, &'static str, Value); 5] {
+    let movie = json!({"id": 1, "tmdbId": 603, "title": "The Matrix"});
+    let provider = json!({"id": 1, "implementation": "Newznab", "fields": []});
+    let page = json!({"page": 1, "pageSize": 1000, "totalRecords": 1, "records": [{"id": 1}]});
+    [
+        (
+            "radarr_bulk_delete_movie_files",
+            json!({"ids": [7]}),
+            "GET /api/v3/moviefile?movieFileIds=7",
+            json!([{"id": 7, "movieId": 1}]),
+        ),
+        (
+            "radarr_add_movie",
+            json!({"tmdb_id": 603, "quality_profile_id": 1, "root_folder_path": "/movies"}),
+            "GET /api/v3/movie/lookup/tmdb?tmdbId=603",
+            movie.clone(),
+        ),
+        (
+            "radarr_set_movie_monitored",
+            json!({"id": 1, "monitored": false}),
+            "GET /api/v3/movie/1",
+            movie,
+        ),
+        (
+            "radarr_clear_blocklist",
+            json!({}),
+            "GET /api/v3/blocklist",
+            page,
+        ),
+        (
+            "radarr_test_provider",
+            json!({"kind": "indexer", "id": 1}),
+            "GET /api/v3/indexer/1",
+            provider,
+        ),
+    ]
+}
+
 #[tokio::test]
-async fn a_call_cancelled_after_its_request_is_sent_runs_to_its_end() {
+async fn a_call_cancelled_while_it_reads_never_sends_its_change() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let radarr = RadarrClient::builder()
         .api_key(SecretString::from(KEY))
@@ -443,22 +509,22 @@ async fn a_call_cancelled_after_its_request_is_sent_runs_to_its_end() {
         .unwrap();
     let mut client = McpConnection::over(radarr).await;
 
-    let call = client
-        .begin("radarr_bulk_delete_movie_files", &json!({"ids": [7]}))
-        .await;
-    let (mut lookup, first) = accept(&listener).await;
-    assert_eq!(first, "GET /api/v3/moviefile?movieFileIds=7");
-    client.cancel(call).await;
-    let files = r#"[{"id":7,"movieId":1}]"#;
-    let reply = format!(
-        "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{files}",
-        files.len()
-    );
-    lookup.write_all(reply.as_bytes()).await.unwrap();
-    drop(lookup);
+    for (tool, arguments, read, found) in reads_before_writes() {
+        let call = client.begin(tool, &arguments).await;
+        let (socket, first) = accept(&listener).await;
+        assert!(first.starts_with(read), "{tool}: {first}");
+        client.cancel(call).await;
+        answer(socket, &found.to_string()).await;
 
-    let (_socket, second) = accept(&listener).await;
-    assert_eq!(second, "DELETE /api/v3/moviefile/bulk");
+        // The next requests belong to the next calls, not to the cancelled one.
+        for _ in 0..2 {
+            let list = client.begin("radarr_list_tags", &json!({})).await;
+            let (socket, next) = accept(&listener).await;
+            assert_eq!(next, "GET /api/v3/tag", "after a cancelled {tool}");
+            answer(socket, "[]").await;
+            client.response(list).await;
+        }
+    }
 }
 
 #[tokio::test]

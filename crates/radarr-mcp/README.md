@@ -57,11 +57,14 @@ is logged as a warning with its cause.
 Every call is checked in the same order before anything runs: the read-only
 gate, unknown argument keys, argument decoding, then what the tool itself
 refuses, such as a manual import without files. A call that fails a check never
-prompts and never spends a confirmation. It gets an `invalid_arguments` tool
-error naming the field and what was expected, never the value sent.
+prompts and never spends a confirmation. An argument it cannot use is an
+`invalid_arguments` tool error naming the field and, where it is known, what was
+expected, never the value sent.
 
-A call the client cancels before its request is sent does not run, even if the
-open form is accepted afterwards. A request already sent runs to its end.
+A call the client cancels sends nothing more: not its first request, even if the
+open form is accepted afterwards, nor the change after a lookup, nor the deletes
+left when files of several movies are deleted. A request already sent runs to
+its end. A cancelled call gets no reply, so list to see what it changed.
 
 ### Errors and large results
 

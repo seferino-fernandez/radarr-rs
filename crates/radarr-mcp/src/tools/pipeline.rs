@@ -1,9 +1,10 @@
 //! The checks every tool call passes before it runs, in order: the
-//! read-only gate, undeclared argument keys, decoding, then confirmation.
-//! Each check runs before anything with an effect, so a malformed call never
+//! read-only gate, undeclared argument keys, decoding, the operation's own
+//! checks, then confirmation. Each check runs before anything with an effect, so a malformed call never
 //! prompts the user and a refused call never reaches Radarr. After the call
 //! runs, [`AppTools::finish`] adds next-step hints and applies the budget.
 
+use radarr_core::CancellationToken;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject,
 };
@@ -23,13 +24,15 @@ impl AppTools {
     /// Checks `request` for the tool `entry` up to and including
     /// confirmation, decoding its arguments once.
     ///
-    /// `channel` describes how the client can answer a confirmation form.
+    /// `channel` describes how the client can answer a confirmation form. The
+    /// call sends no further request once `cancel` is cancelled.
     pub(super) fn admit(
         &self,
         entry: &Entry,
         request: &CallToolRequestParams,
         channel: ConfirmationChannel,
-    ) -> Admission<'_> {
+        cancel: CancellationToken,
+    ) -> Admission {
         if self.settings.read_only && !entry.read_only {
             return refused(format!(
                 "read_only: the server runs in read-only mode and tool '{}' modifies radarr",
@@ -41,11 +44,15 @@ impl AppTools {
         if let Some(refusal) = undeclared_keys(arguments, &entry.declared_keys) {
             return refused(refusal);
         }
-        let Prepared { call, question } = match (entry.prepare)(self, arguments) {
+        let client = self.client.clone().with_cancellation(cancel);
+        let Prepared { call, question } = match (entry.prepare)(client, arguments) {
             Ok(prepared) => prepared,
             Err(refusal) => return refused(refusal),
         };
-        match self.gate(entry, channel) {
+        let Some(question) = question else {
+            return Admission::Run(call);
+        };
+        match self.gate(channel) {
             Gate::Run => return Admission::Run(call),
             Gate::LegacyElicit => {
                 let message = confirmation_message(&question, &request.name, arguments);
@@ -76,12 +83,9 @@ impl AppTools {
         }
     }
 
-    /// Whether a call to `entry` runs, asks for a confirmation first, or is
+    /// Whether a destructive call runs, asks for a confirmation first, or is
     /// refused.
-    fn gate(&self, entry: &Entry, channel: ConfirmationChannel) -> Gate {
-        if !entry.needs_confirm {
-            return Gate::Run;
-        }
+    fn gate(&self, channel: ConfirmationChannel) -> Gate {
         match (self.settings.confirm_destructive, channel) {
             (ConfirmDestructive::Off, _)
             | (ConfirmDestructive::Auto, ConfirmationChannel::None) => Gate::Run,
@@ -122,19 +126,19 @@ impl AppTools {
 }
 
 /// What an admitted tool call does next.
-pub(super) enum Admission<'a> {
+pub(super) enum Admission {
     /// Runs the decoded call.
-    Run(ToolFuture<'a>),
+    Run(ToolFuture),
     /// Asks a legacy `2025-06-18` client to confirm the message over its peer
     /// connection, then runs the decoded call if accepted. The message holds
     /// the arguments, secrets included, so it goes nowhere but to the client.
-    ElicitThenRun(ToolFuture<'a>, String),
+    ElicitThenRun(ToolFuture, String),
     /// Ends the call with this response: a tool error, or the request to
     /// confirm it.
     Respond(CallToolResponse),
 }
 
-/// Whether a call must be confirmed before it runs.
+/// Whether a destructive call must be confirmed before it runs.
 enum Gate {
     Run,
     Mrtr,
@@ -143,7 +147,7 @@ enum Gate {
 }
 
 /// The tool error ending a call with `message`.
-fn refused(message: String) -> Admission<'static> {
+fn refused(message: String) -> Admission {
     Admission::Respond(tool_error(message).into())
 }
 
@@ -151,6 +155,7 @@ fn refused(message: String) -> Admission<'static> {
 mod tests {
     use std::collections::BTreeMap;
 
+    use radarr_core::CancellationToken;
     use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock};
     use serde_json::{Value, json};
 
@@ -161,17 +166,17 @@ mod tests {
     use crate::tools::test_support::{SETTINGS, tools, tools_with};
 
     /// Admits `request` for its catalogued tool.
-    fn admit<'a>(
-        tools: &'a AppTools,
+    fn admit(
+        tools: &AppTools,
         request: &CallToolRequestParams,
         channel: ConfirmationChannel,
-    ) -> Admission<'a> {
+    ) -> Admission {
         let entry = &tools.catalog.entries[request.name.as_ref()];
-        tools.admit(entry, request, channel)
+        tools.admit(entry, request, channel, CancellationToken::new())
     }
 
     /// Whether `admit` lets the call run.
-    fn runs(admitted: &Admission<'_>) -> bool {
+    fn runs(admitted: &Admission) -> bool {
         matches!(admitted, Admission::Run(_))
     }
 
@@ -193,7 +198,7 @@ mod tests {
     }
 
     /// The text of the tool error `admit` ends the call with.
-    fn refusal(admitted: Admission<'_>) -> String {
+    fn refusal(admitted: Admission) -> String {
         let Admission::Respond(CallToolResponse::Complete(result)) = admitted else {
             panic!("expected a completed tool error");
         };

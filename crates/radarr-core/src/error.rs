@@ -427,6 +427,12 @@ pub enum Error {
         source: DeserializationError,
     },
 
+    /// The request was not sent because the client's cancellation token was
+    /// cancelled, which
+    /// [`with_cancellation`](crate::RadarrClient::with_cancellation) sets.
+    #[error("cancelled before the request was sent")]
+    Cancelled,
+
     /// Configuration is invalid.
     #[error(transparent)]
     Config(#[from] ConfigError),
@@ -531,6 +537,7 @@ impl Error {
             | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
             | Self::Deserialization { .. }
+            | Self::Cancelled
             | Self::Config(_)
             | Self::Io(_)
             | Self::MissingApiKey
@@ -563,6 +570,7 @@ impl Error {
             | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
             | Self::Deserialization { .. }
+            | Self::Cancelled
             | Self::Config(_)
             | Self::MissingApiKey
             | Self::PartialBulkDelete { .. }
@@ -814,6 +822,7 @@ mod tests {
         assert!(timeout(TimeoutKind::Transfer).outcome_unknown());
         assert!(!timeout(TimeoutKind::Connect).outcome_unknown());
         assert!(!Error::Authentication.outcome_unknown());
+        assert!(!Error::Cancelled.outcome_unknown());
         assert!(!api_error(500, "boom").outcome_unknown());
     }
 

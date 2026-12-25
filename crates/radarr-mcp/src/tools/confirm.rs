@@ -18,14 +18,13 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use super::error::CANCELLED;
+
 const CONFIRM_KEY: &str = "confirm";
 const SEAL_TTL: Duration = Duration::from_secs(300);
 const UNAVAILABLE: &str = "confirmation_unavailable: cannot ask for a confirmation";
 const INVALID: &str =
     "confirmation_invalid: stale or invalid confirmation state; call the tool again";
-
-/// The tool error of a call its client cancelled before its request was sent.
-pub(super) const CANCELLED: &str = "cancelled: the call was cancelled before its request was sent";
 
 /// How many accepted confirmations are remembered; the oldest is forgotten
 /// first. A forgotten one can be replayed only until its seal expires.

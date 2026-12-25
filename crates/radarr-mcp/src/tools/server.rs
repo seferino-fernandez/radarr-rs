@@ -1,6 +1,6 @@
 //! Adapts [`AppTools`] to the MCP server protocol: every call passes the
-//! pipeline in order (read-only gate, undeclared keys, decode, confirm), runs
-//! its decoded call unless the client has cancelled it, then is finished
+//! pipeline in order (read-only gate, undeclared keys, decode, the operation's
+//! own checks, confirm), runs until the client cancels it, then is finished
 //! (hints, budget).
 
 use rmcp::model::{
@@ -13,7 +13,7 @@ use rmcp::{
     service::RequestContext,
 };
 
-use super::confirm::{CANCELLED, confirmation_channel, elicit_legacy};
+use super::confirm::{confirmation_channel, elicit_legacy};
 use super::error::tool_error;
 use super::handler::AppTools;
 use super::pipeline::Admission;
@@ -64,7 +64,8 @@ impl ServerHandler for AppTools {
         let Some(entry) = self.catalog.entries.get(request.name.as_ref()) else {
             return Err(McpError::invalid_params("tool not found", None));
         };
-        let call = match self.admit(entry, &request, confirmation_channel(&context)) {
+        let channel = confirmation_channel(&context);
+        let call = match self.admit(entry, &request, channel, context.ct.clone()) {
             Admission::Run(call) => call,
             Admission::ElicitThenRun(call, message) => match elicit_legacy(message, &context).await
             {
@@ -73,9 +74,6 @@ impl ServerHandler for AppTools {
             },
             Admission::Respond(response) => return Ok(response),
         };
-        if context.ct.is_cancelled() {
-            return Ok(tool_error(CANCELLED.to_owned()).into());
-        }
         Ok(self.finish(entry, call.await).into())
     }
 

@@ -62,8 +62,7 @@ A caller that already has a `reqwest::Client` passes it with
   `Retry-After` as delta-seconds or an HTTP date (a past date gives zero),
   falling back to 60 seconds when the header is missing or unreadable.
 - [`Error::Deserialization`]: a response body could not be decoded into the
-  expected type, or a local JSON conversion of a request value failed. Names
-  the typed method's route (`"raw request"` for [`RadarrClient::request`])
+  expected type. Names the typed method's route (`"raw request"` for [`RadarrClient::request`])
   and keeps a [`DeserializationError`] as its source: serde's category,
   position and expected type, never a value from the body.
 - [`Error::Refused`]: a provider create held `********`, which Radarr returns
@@ -71,6 +70,8 @@ A caller that already has a `reqwest::Client` passes it with
 - [`Error::InvalidInput`]: input rejected locally before the request it
   guards is sent, naming the field; some methods read the current resource
   before rejecting the input.
+- [`Error::Cancelled`]: the token given to
+  [`RadarrClient::with_cancellation`] was cancelled before the request was sent.
 - [`Error::Unmatched`]: Radarr answered without the one item that was asked for.
   No method of this crate returns it; it is for callers that need one item from
   an answer.
@@ -94,6 +95,11 @@ failure after connecting).
 dropping its future abandons local response handling. A read can be
 retried. A mutating request may already have been applied by Radarr, so read
 the resource back before retrying.
+
+[`RadarrClient::with_cancellation`] stops without abandoning a request: once its
+token is cancelled, a request already sent runs to its end and no further one is
+sent. A method that reads before it writes, or that sends several writes, stops
+between them with [`Error::Cancelled`].
 
 ## Modules
 
@@ -224,6 +230,8 @@ Set the API key via `RADARR_API_KEY`, `RADARR_API_KEY_FILE`, or `api_key` in
 [`DeserializationError`]: https://docs.rs/radarr-core/latest/radarr_core/error/struct.DeserializationError.html
 [`Error::Refused`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Refused
 [`Error::InvalidInput`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.InvalidInput
+[`Error::Cancelled`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Cancelled
+[`RadarrClient::with_cancellation`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClient.html#method.with_cancellation
 [`Error::Unmatched`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Unmatched
 [`Error::PartialBulkDelete`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.PartialBulkDelete
 [`RadarrClientBuilder::build`]: https://docs.rs/radarr-core/latest/radarr_core/client/struct.RadarrClientBuilder.html#method.build
