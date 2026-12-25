@@ -31,6 +31,37 @@ async fn a_long_provider_test_failure_body_is_read_whole() {
 }
 
 #[tokio::test]
+async fn provider_test_400_without_a_failures_array_is_an_api_error() {
+    for body in [
+        r#"{"message": "disk is full"}"#,
+        "<html>disk is full</html>",
+    ] {
+        let (server, client) = common::server();
+        server.respond(
+            Method::GET,
+            "/api/v3/indexer/2",
+            Canned::json(&serde_json::json!({"id": 2})),
+        );
+        server.respond(
+            Method::POST,
+            "/api/v3/indexer/test",
+            Canned::status(400).text(body),
+        );
+
+        let err = client
+            .providers::<Indexer>()
+            .test(common::id(2))
+            .await
+            .unwrap_err();
+        let Error::Api(api) = err else {
+            panic!("expected Error::Api, got {err:?}");
+        };
+        assert_eq!((api.status(), api.message()), (400, body));
+        common::assert_count(&server, &Method::POST, "/api/v3/indexer/test", 1);
+    }
+}
+
+#[tokio::test]
 async fn provider_testall_400_without_results_array_is_api_error() {
     let (server, client) = common::server();
     server.respond(

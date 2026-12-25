@@ -517,7 +517,9 @@ impl<K: ProviderKind> Providers<'_, K> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id, before anything is
-    /// tested.
+    /// tested, and [`Error::Api`] when Radarr answers HTTP 400 without a list
+    /// of validation failures. With one, the result says the provider is not
+    /// valid.
     pub async fn test(&self, id: ProviderId<K>) -> Result<ProviderTestResult> {
         let resource = self.get(id).await?;
         provider_test::test(self.client, K::TEST_ROUTE, &resource).await

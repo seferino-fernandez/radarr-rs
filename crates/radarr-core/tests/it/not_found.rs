@@ -710,28 +710,22 @@ async fn raw_request_decode_is_labelled_raw_request() {
 }
 
 #[tokio::test]
-async fn provider_test_decode_names_the_route_and_keeps_the_source() {
+async fn provider_testall_decode_names_the_route_and_keeps_the_source() {
     let server = InMemory::new();
     server.respond(
-        Method::GET,
-        "/api/v3/indexer/5",
-        Canned::status(200).with_json(&json!({"id": 5})),
-    );
-    server.respond(
         Method::POST,
-        "/api/v3/indexer/test",
-        Canned::status(400).with_json(&json!({"message": "not an array"})),
+        "/api/v3/indexer/testall",
+        Canned::status(200).with_json(&json!({"message": "not an array"})),
     );
     assert_decode(
         &common::client(&server)
             .providers::<Indexer>()
-            .test(common::id(5))
+            .test_all()
             .await
             .unwrap_err(),
-        "/api/v3/indexer/test",
+        "/api/v3/indexer/testall",
     );
-    common::assert_count(&server, &Method::GET, "/api/v3/indexer/5", 1);
-    common::assert_count(&server, &Method::POST, "/api/v3/indexer/test", 1);
+    common::assert_count(&server, &Method::POST, "/api/v3/indexer/testall", 1);
 }
 
 by_id!(
