@@ -61,11 +61,12 @@ impl Commands<'_> {
             .await
     }
 
-    /// `DELETE /api/v3/command/{id}`: cancels a queued or running command.
+    /// `DELETE /api/v3/command/{id}`: cancels a queued command.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`, and
+    /// [`Error::Api`] with status 409 once the command has started.
     pub async fn cancel(&self, id: models::CommandId) -> Result<()> {
         self.client
             .route(Method::DELETE, "/api/v3/command/{id}")
