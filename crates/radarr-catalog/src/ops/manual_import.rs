@@ -9,7 +9,7 @@ use radarr_core::models::{ManualImportReprocessResource, ManualImportResource};
 #[cfg(feature = "mcp")]
 use crate::Items;
 #[cfg(feature = "cli")]
-use crate::cli::read_json;
+use crate::cli::read_json_array;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, decode_objects};
@@ -128,7 +128,7 @@ impl Operation for Reprocess {
     }
 }
 
-cli!(Reprocess, CliReprocessArgs, |args, stdin| read_json(
+cli!(Reprocess, CliReprocessArgs, |args, stdin| read_json_array(
     &args.file, stdin
 ));
 mcp!(

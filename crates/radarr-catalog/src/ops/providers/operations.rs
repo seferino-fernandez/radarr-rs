@@ -180,6 +180,10 @@ impl<K: BulkCatalogueKind> Operation for BulkEdit<K> {
         views::PROVIDERS,
     );
 
+    fn check(edit: &ProviderEdit) -> radarr_core::Result<()> {
+        K::bulk_edit(edit.clone()).map(drop)
+    }
+
     async fn call(
         client: &RadarrClient,
         edit: ProviderEdit,

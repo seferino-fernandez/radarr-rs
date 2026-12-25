@@ -875,11 +875,11 @@ fn provider_bulk_edit_tag_flags_require_each_other_before_configuration_access()
     for noun in ["indexers", "download-clients", "import-lists"] {
         assert_usage_error_before_configuration_access(
             &[noun, "bulk-edit", "--ids", "1", "--tags", "2"],
-            "--apply-tags",
+            "give tags and apply_tags together",
         );
         assert_usage_error_before_configuration_access(
             &[noun, "bulk-edit", "--ids", "1", "--apply-tags", "add"],
-            "--tags",
+            "give tags and apply_tags together",
         );
     }
 }

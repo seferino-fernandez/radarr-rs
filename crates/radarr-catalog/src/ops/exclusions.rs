@@ -5,7 +5,7 @@ use radarr_core::client::Paging;
 use radarr_core::models::{ImportListExclusionId, ImportListExclusionResource};
 
 #[cfg(feature = "cli")]
-use crate::cli::{PageArgs, read_json};
+use crate::cli::{PageArgs, read_json, read_json_array};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
@@ -365,7 +365,7 @@ impl Operation for BulkCreate {
 }
 
 cli!(BulkCreate, CliBulkCreateExclusionsArgs, |args, stdin| {
-    read_json(&args.file, stdin)
+    read_json_array(&args.file, stdin)
 });
 mcp!(
     BulkCreate, McpBulkCreateExclusionsArgs => Items<Full<ImportListExclusionResource>>,

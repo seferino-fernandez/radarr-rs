@@ -9,7 +9,7 @@ use radarr_core::providers::{
 use super::{CatalogueKind, Verb};
 #[cfg(feature = "cli")]
 use super::{CliDownloadClientEditArgs, CliImportListEditArgs, CliIndexerEditArgs};
-use crate::operation::refused;
+use crate::operation::{needs_change, needs_tag_pair, refused};
 
 /// The verbs only bulk-capable kinds have.
 #[derive(Clone, Copy, Debug)]
@@ -124,12 +124,7 @@ impl ProviderEdit {
                 message: format!("{field} does not apply to {noun}"),
             });
         }
-        if self.tags.is_some() != self.apply_tags.is_some() {
-            return Err(radarr_core::Error::InvalidInput {
-                field: "tags",
-                message: "tags and apply_tags go together".to_owned(),
-            });
-        }
+        needs_tag_pair(self.tags.is_some(), self.apply_tags.is_some())?;
         if self.ids.is_empty() {
             return Err(radarr_core::Error::InvalidInput {
                 field: "ids",
@@ -158,7 +153,7 @@ impl BulkCatalogueKind for Indexer {
     fn bulk_edit(edit: ProviderEdit) -> radarr_core::Result<IndexerBulkResource> {
         let foreign = given!(edit: enable, remove_completed_downloads, remove_failed_downloads, enable_auto, root_folder_path, quality_profile_id, minimum_availability);
         let ids = edit.checked::<Self>(&foreign)?;
-        unchanged(&[
+        needs_change(&[
             edit.enable_rss.is_some(),
             edit.enable_automatic_search.is_some(),
             edit.enable_interactive_search.is_some(),
@@ -186,7 +181,7 @@ impl BulkCatalogueKind for DownloadClient {
     fn bulk_edit(edit: ProviderEdit) -> radarr_core::Result<DownloadClientBulkResource> {
         let foreign = given!(edit: enable_rss, enable_automatic_search, enable_interactive_search, enable_auto, root_folder_path, quality_profile_id, minimum_availability);
         let ids = edit.checked::<Self>(&foreign)?;
-        unchanged(&[
+        needs_change(&[
             edit.enable.is_some(),
             edit.priority.is_some(),
             edit.remove_completed_downloads.is_some(),
@@ -214,7 +209,7 @@ impl BulkCatalogueKind for ImportList {
     fn bulk_edit(edit: ProviderEdit) -> radarr_core::Result<ImportListBulkResource> {
         let foreign = given!(edit: enable_rss, enable_automatic_search, enable_interactive_search, priority, remove_completed_downloads, remove_failed_downloads);
         let ids = edit.checked::<Self>(&foreign)?;
-        unchanged(&[
+        needs_change(&[
             edit.enable.is_some(),
             edit.enable_auto.is_some(),
             edit.root_folder_path.is_some(),
@@ -232,17 +227,6 @@ impl BulkCatalogueKind for ImportList {
             quality_profile_id: edit.quality_profile_id,
             minimum_availability: edit.minimum_availability,
             ..ImportListBulkResource::default()
-        })
-    }
-}
-
-fn unchanged(given: &[bool]) -> radarr_core::Result<()> {
-    if given.contains(&true) {
-        Ok(())
-    } else {
-        Err(radarr_core::Error::InvalidInput {
-            field: "ids",
-            message: "name at least one setting to change".to_owned(),
         })
     }
 }

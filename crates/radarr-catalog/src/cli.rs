@@ -7,6 +7,7 @@ use radarr_core::client::Paging;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::operation::refused;
 use crate::{Failure, Operation};
 
 /// An operation the `radarr` CLI exposes.
@@ -117,6 +118,23 @@ pub fn read_json<T: DeserializeOwned>(source: &str, stdin: &mut dyn Read) -> Res
         field: "file",
         source: error,
     })
+}
+
+/// Reads a JSON array as [`read_json`] does, refusing an empty one.
+///
+/// # Errors
+///
+/// Returns [`Failure::Core`] when the array is empty, and the errors of
+/// [`read_json`].
+pub fn read_json_array<T: DeserializeOwned>(
+    source: &str,
+    stdin: &mut dyn Read,
+) -> Result<Vec<T>, Failure> {
+    let items: Vec<T> = read_json(source, stdin)?;
+    if items.is_empty() {
+        return Err(refused("file", "must be a non-empty JSON array").into());
+    }
+    Ok(items)
 }
 
 #[cfg(test)]

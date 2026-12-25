@@ -331,6 +331,63 @@ mod tests {
                 json!({"kind": "indexer", "ids": [-41_276]}),
                 "ids: not a positive identifier",
             ),
+        ]
+    }
+
+    /// Edits that change nothing, half of a tag change, and lookups that name
+    /// nothing or too much, with the refusal of each.
+    fn empty_calls() -> Vec<(&'static str, Value, &'static str)> {
+        vec![
+            (
+                "radarr_bulk_edit_movies",
+                json!({"ids": [1], "move_files": true}),
+                "ids: name at least one setting to change",
+            ),
+            (
+                "radarr_bulk_edit_movies",
+                json!({"ids": [1], "tags": [2]}),
+                "tags: give tags and apply_tags together",
+            ),
+            (
+                "radarr_bulk_edit_movies",
+                json!({"ids": [1], "monitored": true, "apply_tags": "add"}),
+                "tags: give tags and apply_tags together",
+            ),
+            (
+                "radarr_bulk_edit_collections",
+                json!({"ids": [1]}),
+                "ids: name at least one setting to change",
+            ),
+            (
+                "radarr_bulk_edit_custom_formats",
+                json!({"ids": [], "include_custom_format_when_renaming": true}),
+                "ids: name at least one custom format to edit",
+            ),
+            (
+                "radarr_bulk_edit_providers",
+                json!({"kind": "indexer", "ids": [], "priority": 1}),
+                "ids: name at least one of the indexers to edit",
+            ),
+            (
+                "radarr_bulk_edit_providers",
+                json!({"kind": "indexer", "ids": [1]}),
+                "ids: name at least one setting to change",
+            ),
+            (
+                "radarr_bulk_edit_providers",
+                json!({"kind": "indexer", "ids": [1], "tags": [2]}),
+                "tags: give tags and apply_tags together",
+            ),
+            (
+                "radarr_search_movie",
+                json!({"movie_ids": []}),
+                "movie_ids: name at least one movie to search for",
+            ),
+            (
+                "radarr_preview_movie_rename",
+                json!({"movie_ids": []}),
+                "movie_ids: name at least one movie to preview",
+            ),
             (
                 "radarr_list_movie_files",
                 json!({}),
@@ -344,9 +401,13 @@ mod tests {
         ]
     }
 
-    /// The destructive tools that refuse an empty `ids` list, and what each
-    /// says it needs one of.
-    const NEEDS_IDS: [(&str, &str); 5] = [
+    /// The tools that refuse an empty `ids` list on its own, and what each says
+    /// it needs one of.
+    const NEEDS_IDS: [(&str, &str); 9] = [
+        ("radarr_bulk_delete_movies", "movie to delete"),
+        ("radarr_bulk_edit_movies", "movie to edit"),
+        ("radarr_bulk_edit_collections", "collection to edit"),
+        ("radarr_grab_queue_items", "queue item to grab"),
         ("radarr_remove_queue_items", "queue item to remove"),
         ("radarr_bulk_delete_exclusions", "exclusion to delete"),
         (
@@ -370,6 +431,7 @@ mod tests {
         });
         let calls = malformed_calls()
             .into_iter()
+            .chain(empty_calls())
             .map(|(name, arguments, expected)| (name, arguments, expected.to_owned()))
             .chain(without_ids);
         for (name, arguments, expected) in calls {

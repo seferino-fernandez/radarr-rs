@@ -96,11 +96,11 @@ pub struct CliIndexerEditArgs {
     /// Priority; lower is preferred.
     #[arg(long)]
     pub priority: Option<i32>,
-    /// Tag ids, combined as `--apply-tags` says.
-    #[arg(long, value_delimiter = ',', requires = "apply_tags")]
+    /// Tag ids, combined as `--apply-tags` says; give both or neither.
+    #[arg(long, value_delimiter = ',')]
     pub tags: Option<Vec<TagId>>,
     /// How `--tags` combine with each indexer's tags.
-    #[arg(long, requires = "tags")]
+    #[arg(long)]
     pub apply_tags: Option<ApplyTags>,
 }
 
@@ -137,11 +137,11 @@ pub struct CliDownloadClientEditArgs {
     /// Remove failed downloads from the clients.
     #[arg(long)]
     pub remove_failed_downloads: Option<bool>,
-    /// Tag ids, combined as `--apply-tags` says.
-    #[arg(long, value_delimiter = ',', requires = "apply_tags")]
+    /// Tag ids, combined as `--apply-tags` says; give both or neither.
+    #[arg(long, value_delimiter = ',')]
     pub tags: Option<Vec<TagId>>,
     /// How `--tags` combine with each download client's tags.
-    #[arg(long, requires = "tags")]
+    #[arg(long)]
     pub apply_tags: Option<ApplyTags>,
 }
 
@@ -181,11 +181,11 @@ pub struct CliImportListEditArgs {
     /// Minimum availability the lists add movies with.
     #[arg(long)]
     pub minimum_availability: Option<MovieStatusType>,
-    /// Tag ids, combined as `--apply-tags` says.
-    #[arg(long, value_delimiter = ',', requires = "apply_tags")]
+    /// Tag ids, combined as `--apply-tags` says; give both or neither.
+    #[arg(long, value_delimiter = ',')]
     pub tags: Option<Vec<TagId>>,
     /// How `--tags` combine with each import list's tags.
-    #[arg(long, requires = "tags")]
+    #[arg(long)]
     pub apply_tags: Option<ApplyTags>,
 }
 

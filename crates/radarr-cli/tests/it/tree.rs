@@ -256,14 +256,46 @@ fn testing_every_provider_counts_the_failed_ones() {
 }
 
 #[test]
-fn a_movies_bulk_edit_that_changes_nothing_is_refused_before_any_request() {
-    for argv in [
-        &["movies", "bulk-edit", "--ids", "1"][..],
-        &["movies", "bulk-edit", "--ids", "1", "--tags", "2"],
-        &["movies", "bulk-edit", "--ids", "1", "--apply-tags", "add"],
+fn a_bulk_edit_without_a_setting_or_with_half_a_tag_change_is_refused() {
+    let nothing = "name at least one setting to change";
+    let half = "give tags and apply_tags together";
+    let radarr = Radarr::new();
+    for (group, flags, reason) in [
+        ("movies", &[][..], nothing),
+        ("movies", &["--move-files"], nothing),
+        ("movies", &["--tags", "2"], half),
+        (
+            "movies",
+            &["--monitored", "true", "--apply-tags", "add"],
+            half,
+        ),
+        ("collections", &[], nothing),
     ] {
-        let radarr = Radarr::new();
-        radarr.run(argv.iter().copied()).failure(2);
-        assert_eq!(radarr.requests(), [], "{argv:?}");
+        let run = radarr.run_at_terminal([&[group, "bulk-edit", "--ids", "1"], flags].concat(), "");
+        let err = run.failure(2);
+        assert!(err.contains(reason), "{group} {flags:?}: {err}");
+        assert!(!err.contains("[y/N]"), "{group} {flags:?}: {err}");
     }
+    assert_eq!(radarr.requests(), []);
+}
+
+#[test]
+fn an_empty_body_array_is_refused_before_any_request() {
+    let radarr = Radarr::new();
+    for command in [
+        &["movies", "import"][..],
+        &["import-list-movies", "create"],
+        &["exclusions", "bulk-create"],
+        &["manual-import", "reprocess"],
+        &["movie-files", "bulk-edit"],
+        &["quality-definitions", "bulk-edit"],
+    ] {
+        let run = radarr.run_with_stdin([command, &["--file", "-"]].concat(), "[]");
+        let err = run.failure(2);
+        assert!(
+            err.contains("must be a non-empty JSON array"),
+            "{command:?}: {err}"
+        );
+    }
+    assert_eq!(radarr.requests(), []);
 }
