@@ -12,7 +12,7 @@ use super::arguments::undeclared_keys;
 use super::budget::enforce_response_budget;
 use super::catalog::{Entry, Prepared, ToolFuture};
 use super::confirm::{ConfirmationChannel, confirmation_message};
-use super::error::NOT_FOUND;
+use super::error::{NOT_FOUND, tool_error};
 use super::handler::AppTools;
 use crate::config::ConfirmDestructive;
 
@@ -66,7 +66,7 @@ impl AppTools {
             return Admission::Respond(
                 match self.confirmations.request(request, arguments, message) {
                     Ok(input_required) => input_required.into(),
-                    Err(refusal) => error(refusal).into(),
+                    Err(refusal) => tool_error(refusal).into(),
                 },
             );
         };
@@ -143,14 +143,9 @@ enum Gate {
     Refuse,
 }
 
-/// The tool error with `message`.
-pub(super) fn error(message: String) -> CallToolResult {
-    CallToolResult::error(vec![ContentBlock::text(message)])
-}
-
 /// The tool error ending a call with `message`.
 fn refused(message: String) -> Admission<'static> {
-    Admission::Respond(error(message).into())
+    Admission::Respond(tool_error(message).into())
 }
 
 #[cfg(test)]

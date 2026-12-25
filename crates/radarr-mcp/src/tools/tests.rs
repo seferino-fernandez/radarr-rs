@@ -235,3 +235,24 @@ async fn a_missing_resource_names_its_list_tool() {
         text(&result)
     );
 }
+
+#[tokio::test]
+async fn a_refused_write_names_the_field_radarr_refused() {
+    let server = Radarr::new();
+    let problem = json!({
+        "title": "One or more validation errors occurred.",
+        "errors": {"label": ["The label field is required."]}
+    });
+    server
+        .expect(Method::POST, "/api/v3/tag")
+        .reply(Canned::status(400).text(problem.to_string()));
+    let tools = tools_for(&server);
+
+    let result = call(&tools, "radarr_create_tag", json!({"label": "x"})).await;
+
+    assert_eq!(result.is_error, Some(true));
+    assert_eq!(
+        text(&result),
+        "API error (400): label: The label field is required."
+    );
+}

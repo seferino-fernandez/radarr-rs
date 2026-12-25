@@ -3,7 +3,7 @@
 use rmcp::model::CallToolResult;
 
 use super::catalog::Entry;
-use super::pipeline::error;
+use super::error::tool_error;
 
 /// A writer that only counts the bytes written to it, so measuring a value
 /// never builds a second serialization.
@@ -53,7 +53,7 @@ pub(super) fn enforce_response_budget(
     max_bytes: usize,
 ) -> CallToolResult {
     let Some(size) = serialized_len(&result) else {
-        return error("failed to measure tool response".to_owned());
+        return tool_error("failed to measure tool response".to_owned());
     };
     if size <= max_bytes {
         return result;
@@ -67,7 +67,7 @@ pub(super) fn enforce_response_budget(
     };
     messages
         .into_iter()
-        .map(error)
+        .map(tool_error)
         .find(|replacement| serialized_len(replacement).is_some_and(|length| length <= max_bytes))
         .unwrap_or_else(|| CallToolResult::error(Vec::new()))
 }
@@ -109,7 +109,7 @@ fn too_large_change(entry: &Entry, size: usize, max_bytes: usize) -> Vec<String>
 /// with [`CUT`] after it; `None` when not even the mark fits.
 fn cut_error(result: &CallToolResult, max_bytes: usize) -> Option<String> {
     let text = &result.content.first()?.as_text()?.text;
-    let marked = serialized_len(&error(CUT.to_owned()))?;
+    let marked = serialized_len(&tool_error(CUT.to_owned()))?;
     let mut room = max_bytes.checked_sub(marked)?;
     let kept = text.chars().take_while(|character| {
         let fits = escaped_len(*character).and_then(|length| room.checked_sub(length));

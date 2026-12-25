@@ -16,7 +16,7 @@ use schemars::JsonSchema;
 use serde_json::Value;
 
 use super::arguments::decode;
-use super::error::{ToolError, refusal};
+use super::error::{refusal, render, tool_error};
 use super::handler::AppTools;
 use super::schema::{close_object_map, output_schema};
 
@@ -174,7 +174,7 @@ fn prepare<'a, O: McpOperation>(
     let call = Box::pin(async move {
         match O::handle_tool(&tools.client, params, shape).await {
             Ok(result) => CallToolResult::structured(result),
-            Err(error) => ToolError::new(&error).into_result(),
+            Err(error) => tool_error(render(&error)),
         }
     });
     Ok(Prepared { call, question })

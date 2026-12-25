@@ -1,12 +1,9 @@
-//! [`ToolError`]: a failed tool call rendered for the model. It carries the
-//! core error's public message and a next step, never a cause chain, serde
-//! text or a raw response body.
-
-use std::fmt;
+//! The text of a failed tool call: the core error's public message, what
+//! Radarr said, and a next step, never a cause chain or serde text.
 
 use radarr_catalog::Failure;
 use radarr_core::{ApiError, Error};
-use rmcp::model::{CallToolResult, ContentBlock, IntoContents};
+use rmcp::model::{CallToolResult, ContentBlock};
 use serde_json::Value;
 
 use super::arguments::reason;
@@ -15,41 +12,9 @@ use super::arguments::reason;
 /// list tool that finds valid ids.
 pub(super) const NOT_FOUND: &str = "not_found: ";
 
-/// The most of an upstream validation message a tool error carries.
-const MAX_UPSTREAM_MESSAGE_BYTES: usize = 1024;
-
-/// A rendered tool-call error.
-#[derive(Debug)]
-pub(crate) struct ToolError(String);
-
-impl ToolError {
-    /// The tool error for a core `error`.
-    pub(crate) fn new(error: &Error) -> Self {
-        Self(render(error))
-    }
-
-    /// The tool error result carrying this message.
-    pub(crate) fn into_result(self) -> CallToolResult {
-        CallToolResult::error(vec![ContentBlock::text(self.0)])
-    }
-}
-
-impl From<String> for ToolError {
-    fn from(message: String) -> Self {
-        Self(message)
-    }
-}
-
-impl fmt::Display for ToolError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-impl IntoContents for ToolError {
-    fn into_contents(self) -> Vec<ContentBlock> {
-        vec![ContentBlock::text(self.0)]
-    }
+/// The tool error with `message`.
+pub(super) fn tool_error(message: String) -> CallToolResult {
+    CallToolResult::error(vec![ContentBlock::text(message)])
 }
 
 /// The message refusing arguments an operation cannot use. A body that does
@@ -63,7 +28,8 @@ pub(super) fn refusal(failure: &Failure) -> String {
     }
 }
 
-fn render(error: &Error) -> String {
+/// The message of a call that failed with `error`.
+pub(super) fn render(error: &Error) -> String {
     if let Error::InvalidInput { field, message } = error {
         return format!("invalid_arguments: {field}: {message}");
     }
@@ -92,56 +58,72 @@ fn render(error: &Error) -> String {
     }
 }
 
-/// `API error (<status>)` and Radarr's own message, capped. The rest of the
-/// body is left out, so a tool error stays short.
+/// `API error (<status>)` and what Radarr said: its own message when the body
+/// has one, else the whole body.
 fn api_message(api: &ApiError) -> String {
     let status = api.status();
-    match upstream_message(api.message()) {
-        Some(message) => format!("API error ({status}): {}", cap(&message)),
-        None => format!("API error ({status})"),
+    let body = api.message();
+    match upstream_message(body) {
+        Some(message) => format!("API error ({status}): {message}"),
+        None if body.trim().is_empty() => format!("API error ({status})"),
+        None => format!("API error ({status}): {body}"),
     }
 }
 
-/// The message in a JSON error body: its `message`, `detail` or `error`
-/// (text, or an object's `message`), or each `propertyName: errorMessage` of a
-/// validation-failure array.
+/// The message in a JSON error body: each `propertyName: errorMessage` of a
+/// validation-failure array, each `field: message` under `errors`, or its
+/// `message`, `detail` or `error` (text, or an object's `message`), else its
+/// `title`.
 fn upstream_message(body: &str) -> Option<String> {
     let parsed: Value = serde_json::from_str(body).ok()?;
     if let Value::Array(failures) = &parsed {
-        let messages: Vec<String> = failures
-            .iter()
-            .filter_map(|failure| {
-                let message = failure.get("errorMessage")?.as_str()?;
-                Some(match failure.get("propertyName").and_then(Value::as_str) {
-                    Some(property) => format!("{property}: {message}"),
-                    None => message.to_owned(),
-                })
-            })
-            .collect();
-        return (!messages.is_empty()).then(|| messages.join("; "));
+        return joined(failures.iter().filter_map(|failure| {
+            let message = failure.get("errorMessage")?.as_str()?;
+            let property = failure.get("propertyName").and_then(Value::as_str);
+            Some(refused_field(property.unwrap_or_default(), message))
+        }));
     }
-    ["message", "detail", "error"]
-        .into_iter()
-        .filter_map(|key| parsed.get(key))
-        .find_map(|value| {
-            value
-                .as_str()
-                .or_else(|| value.get("message").and_then(Value::as_str))
-        })
-        .map(str::to_owned)
+    field_errors(&parsed).or_else(|| {
+        ["message", "detail", "error", "title"]
+            .into_iter()
+            .filter_map(|key| parsed.get(key))
+            .find_map(|value| {
+                value
+                    .as_str()
+                    .or_else(|| value.get("message").and_then(Value::as_str))
+            })
+            .map(str::to_owned)
+    })
 }
 
-/// The longest prefix of `message` within the cap that ends on a character
-/// boundary.
-fn cap(message: &str) -> &str {
-    if message.len() <= MAX_UPSTREAM_MESSAGE_BYTES {
-        return message;
+/// Each `field: message` under the `errors` of a problem body, where a field
+/// has one message or a list of them.
+fn field_errors(problem: &Value) -> Option<String> {
+    let errors = problem.get("errors")?.as_object()?;
+    joined(errors.iter().flat_map(|(field, messages)| {
+        let messages = messages
+            .as_array()
+            .map_or(std::slice::from_ref(messages), Vec::as_slice);
+        messages
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|message| refused_field(field, message))
+    }))
+}
+
+/// `field: message`, or `message` alone when it names no field.
+fn refused_field(field: &str, message: &str) -> String {
+    if field.is_empty() {
+        message.to_owned()
+    } else {
+        format!("{field}: {message}")
     }
-    let end = (0..=MAX_UPSTREAM_MESSAGE_BYTES)
-        .rev()
-        .find(|index| message.is_char_boundary(*index))
-        .unwrap_or_default();
-    message.get(..end).unwrap_or_default()
+}
+
+/// The `messages` separated by semicolons, `None` when there are none.
+fn joined(messages: impl Iterator<Item = String>) -> Option<String> {
+    let messages: Vec<String> = messages.collect();
+    (!messages.is_empty()).then(|| messages.join("; "))
 }
 
 #[cfg(test)]
@@ -149,13 +131,11 @@ mod tests {
     use radarr_catalog::Failure;
     use radarr_core::testing::Canned;
     use radarr_core::{Error, Method};
-    use rmcp::handler::server::tool::IntoCallToolResult;
-    use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock, IntoContents};
     use serde_json::json;
 
     use crate::tools::test_support::Radarr;
 
-    use super::{ToolError, refusal};
+    use super::{refusal, render};
 
     /// The error the client returns when Radarr answers `status` with `body`.
     async fn api_error(status: u16, body: impl Into<String>) -> Error {
@@ -169,10 +149,6 @@ mod tests {
             .unwrap_err()
     }
 
-    fn rendered(error: &Error) -> String {
-        ToolError::new(error).to_string()
-    }
-
     #[tokio::test]
     async fn an_api_400_surfaces_its_message_but_never_the_raw_body() {
         let body = json!({
@@ -180,7 +156,7 @@ mod tests {
             "attemptedValue": "SENTINEL-VALUE",
             "stack": "at Radarr.Api SENTINEL-STACK",
         });
-        let message = rendered(&api_error(400, body.to_string()).await);
+        let message = render(&api_error(400, body.to_string()).await);
         assert_eq!(message, "API error (400): Path is not valid");
     }
 
@@ -197,7 +173,7 @@ mod tests {
                 "API error (422): Nested",
             ),
         ] {
-            assert_eq!(rendered(&api_error(422, body.to_string()).await), expected);
+            assert_eq!(render(&api_error(422, body.to_string()).await), expected);
         }
     }
 
@@ -208,57 +184,98 @@ mod tests {
             {"propertyName": "RootFolderPath", "errorMessage": "Does not exist"},
         ]);
         assert_eq!(
-            rendered(&api_error(400, body.to_string()).await),
+            render(&api_error(400, body.to_string()).await),
             "API error (400): Path: Invalid path; RootFolderPath: Does not exist"
         );
     }
 
     #[tokio::test]
-    async fn a_body_without_a_message_is_left_out() {
-        assert_eq!(
-            rendered(&api_error(500, "boom SENTINEL").await),
-            "API error (500)"
-        );
-        assert_eq!(rendered(&api_error(500, "").await), "API error (500)");
+    async fn a_problem_body_surfaces_each_refused_field_before_its_title() {
+        let title = "One or more validation errors occurred.";
+        for (body, expected) in [
+            (
+                json!({"title": title, "errors": {"label": ["The label field is required."]}}),
+                "API error (400): label: The label field is required.",
+            ),
+            (
+                json!({"title": title, "errors": {"id": ["Too low.", "Taken."], "path": "Bad."}}),
+                "API error (400): id: Too low.; id: Taken.; path: Bad.",
+            ),
+            (
+                json!({"title": title, "errors": {"": ["A request body is required."]}}),
+                "API error (400): A request body is required.",
+            ),
+            (
+                json!({"title": title, "errors": {}}),
+                "API error (400): One or more validation errors occurred.",
+            ),
+            (
+                json!({"title": title, "detail": "Bad detail"}),
+                "API error (400): Bad detail",
+            ),
+        ] {
+            assert_eq!(render(&api_error(400, body.to_string()).await), expected);
+        }
     }
 
     #[tokio::test]
-    async fn the_upstream_message_is_capped_at_one_kibibyte() {
-        let long = json!({"message": format!("{}é{}", "x".repeat(1023), "y".repeat(100))});
-        let message = rendered(&api_error(400, long.to_string()).await);
-        assert_eq!(message, format!("API error (400): {}", "x".repeat(1023)));
+    async fn a_body_without_a_known_message_is_shown_whole() {
+        for body in [
+            "<h1>Bad gateway</h1>",
+            r#"{"code":7}"#,
+            r#"[{"code":7}]"#,
+            r#""boom""#,
+        ] {
+            assert_eq!(
+                render(&api_error(502, body).await),
+                format!("API error (502): {body}")
+            );
+        }
+        for empty in ["", " \n"] {
+            assert_eq!(render(&api_error(502, empty).await), "API error (502)");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_long_message_is_kept_whole() {
+        let long = "é".repeat(2048);
+        let body = json!({"message": long}).to_string();
+        assert_eq!(
+            render(&api_error(400, body).await),
+            format!("API error (400): {long}")
+        );
     }
 
     #[tokio::test]
     async fn the_upstream_message_is_returned_as_radarr_sent_it() {
         let body = json!({"message": "The Secret: Dare failed at http://host/x?apikey=hunter2"});
         assert_eq!(
-            rendered(&api_error(500, body.to_string()).await),
+            render(&api_error(500, body.to_string()).await),
             "API error (500): The Secret: Dare failed at http://host/x?apikey=hunter2"
         );
     }
 
     #[tokio::test]
     async fn not_found_is_marked_for_the_list_tool_hint() {
-        let typed = rendered(&Error::NotFound {
+        let typed = render(&Error::NotFound {
             kind: "Tag",
             id: "5".into(),
         });
         assert_eq!(typed, "not_found: Tag 5 not found.");
-        let api = rendered(&api_error(404, "").await);
+        let api = render(&api_error(404, "").await);
         assert_eq!(api, "not_found: API error (404)");
     }
 
     #[test]
     fn an_unknown_outcome_says_to_list_before_retrying() {
-        let message = rendered(&Error::Timeout {
+        let message = render(&Error::Timeout {
             kind: radarr_core::error::TimeoutKind::Request,
         });
         assert!(
             message.ends_with("; the request may have reached Radarr, so list before retrying"),
             "{message}"
         );
-        let connect = rendered(&Error::Timeout {
+        let connect = render(&Error::Timeout {
             kind: radarr_core::error::TimeoutKind::Connect,
         });
         assert!(!connect.contains("list before retrying"), "{connect}");
@@ -267,7 +284,7 @@ mod tests {
     #[test]
     fn a_core_error_renders_no_cause_chain() {
         let cause = std::io::Error::other("root cause: upstream detail SENTINEL");
-        assert_eq!(rendered(&Error::Io(cause)), "I/O error (other error)");
+        assert_eq!(render(&Error::Io(cause)), "I/O error (other error)");
     }
 
     #[tokio::test]
@@ -277,7 +294,7 @@ mod tests {
             source: Box::new(api_error(500, json!({"message": "boom"}).to_string()).await),
         };
         assert_eq!(
-            rendered(&error),
+            render(&error),
             "bulk delete failed after deleting ids [101, 102]: API error (500): boom"
         );
     }
@@ -298,26 +315,19 @@ mod tests {
             closed_port()
         );
         let error = Error::from(client.get(url).send().await.unwrap_err());
-        let message = rendered(&error);
+        let message = render(&error);
         assert_eq!(message, "HTTP transport error: connection refused");
     }
 
     #[test]
-    fn a_redirect_is_a_tool_error_not_a_protocol_error() {
-        let error = Error::Redirected {
+    fn a_redirect_names_the_setting_to_change_but_not_its_target() {
+        let message = render(&Error::Redirected {
             status: 302,
             location: Some("https://proxy.example/radarr/".to_owned()),
-        };
-        let result: Result<CallToolResult, ToolError> = Err(ToolError::new(&error));
-        let Ok(CallToolResponse::Complete(result)) = result.into_call_tool_result() else {
-            panic!("a redirect must complete as a tool result");
-        };
-        assert_eq!(result.is_error, Some(true));
+        });
         assert_eq!(
-            result.content,
-            vec![ContentBlock::text(
-                "Radarr redirected the request (HTTP 302); set base_url to the final URL"
-            )]
+            message,
+            "Radarr redirected the request (HTTP 302); set base_url to the final URL"
         );
     }
 
@@ -342,23 +352,7 @@ mod tests {
             message: "needs at least one id".to_owned(),
         };
         let expected = "invalid_arguments: ids: needs at least one id";
-        assert_eq!(rendered(&error), expected);
+        assert_eq!(render(&error), expected);
         assert_eq!(refusal(&error.into()), expected);
-    }
-
-    #[test]
-    fn a_tool_error_result_is_one_flagged_text_block() {
-        let result = ToolError::from("boom".to_owned()).into_result();
-        assert_eq!(result.is_error, Some(true));
-        assert_eq!(result.content, vec![ContentBlock::text("boom")]);
-    }
-
-    #[test]
-    fn a_string_error_is_one_text_block() {
-        let message = "invalid input: keep this message unchanged";
-        assert_eq!(
-            ToolError::from(message.to_owned()).into_contents(),
-            vec![ContentBlock::text(message)]
-        );
     }
 }
