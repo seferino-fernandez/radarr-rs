@@ -310,7 +310,7 @@ without that capability run them directly; `"require"` refuses them instead and
 
 ## Secrets in output
 
-The CLI and the MCP server hide nothing Radarr returns. That includes
+The CLI and the MCP server mask nothing Radarr returns. That includes
 secrets: `radarr settings host get` and the `radarr_get_config` tool show
 Radarr's API key, its proxy and certificate passwords and its login password
 hash. An MCP client sees them too, so connect only clients you would trust with

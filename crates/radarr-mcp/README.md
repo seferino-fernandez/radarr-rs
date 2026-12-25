@@ -445,7 +445,7 @@ sends and, in `extra`, the page fields this server does not model.
 The provider tools take a `kind`: `indexer`, `download_client`, `import_list`,
 `notification` or `metadata` (the bulk tools take only the first three).
 
-Results hide nothing Radarr returns. They are not a byte copy of its JSON: a
+Results mask nothing Radarr returns. They are not a byte copy of its JSON: a
 field that is `null` and an id of `0` are left out, some whole numbers gain a
 `.0`, and dates are written in UTC. Radarr returns `********` in place of a stored
 value in the fields it marks `password` or `apiKey`. It returns other
