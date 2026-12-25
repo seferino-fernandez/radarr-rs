@@ -2,13 +2,17 @@
 //! pipe to an in-memory Radarr: read-only enforcement, and every tool running
 //! its body.
 
-use radarr_core::Method;
+use std::time::Duration;
+
 use radarr_core::testing::Canned;
+use radarr_core::{Method, RadarrClient, SecretString};
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 
 use super::connection::{McpConnection, default_settings};
 use super::handler::Settings;
-use super::test_support::{Radarr, fixture, logged};
+use super::test_support::{KEY, Radarr, fixture, logged};
 
 /// A client of tools served on `server`, read-only when `read_only`, that
 /// can answer confirmation forms when `eliciting`.
@@ -375,6 +379,82 @@ async fn legacy_2025_06_18_elicitation_sends_form_and_handles_declines_and_error
         );
     }
     server.assert_no_requests();
+}
+
+/// A Radarr that accepts every request.
+fn accepting() -> Radarr {
+    let server = Radarr::new();
+    server.fallback(Canned::ok());
+    server
+}
+
+#[tokio::test]
+async fn a_call_cancelled_before_it_starts_sends_nothing() {
+    let server = accepting();
+    let mut client = connect(&server, false, false).await;
+
+    client
+        .call_and_cancel("radarr_delete_tag", &json!({"id": 7}))
+        .await;
+
+    server.assert_no_requests();
+}
+
+#[tokio::test]
+async fn a_call_cancelled_while_its_form_is_open_sends_nothing_once_accepted() {
+    let server = accepting();
+    let mut client =
+        McpConnection::start_with_protocol(&server, default_settings(), "2025-06-18", true).await;
+
+    client
+        .call_and_cancel_the_form("radarr_delete_tag", &json!({"id": 7}))
+        .await;
+
+    server.assert_no_requests();
+}
+
+/// Accepts the next request on `listener`, returning its connection and its
+/// request line without the protocol version.
+async fn accept(listener: &TcpListener) -> (TcpStream, String) {
+    let (mut socket, _peer) = tokio::time::timeout(Duration::from_secs(15), listener.accept())
+        .await
+        .expect("a request before the timeout")
+        .expect("the listener accepts");
+    let mut head = Vec::new();
+    while !head.ends_with(b"\r\n\r\n") {
+        head.push(socket.read_u8().await.expect("the whole request head"));
+    }
+    let head = String::from_utf8(head).expect("an ASCII request head");
+    let (request, _headers) = head.split_once(" HTTP/1.1\r\n").expect("a request line");
+    (socket, request.to_owned())
+}
+
+#[tokio::test]
+async fn a_call_cancelled_after_its_request_is_sent_runs_to_its_end() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let radarr = RadarrClient::builder()
+        .api_key(SecretString::from(KEY))
+        .base_url(format!("http://{}", listener.local_addr().unwrap()))
+        .build()
+        .unwrap();
+    let mut client = McpConnection::over(radarr).await;
+
+    let call = client
+        .begin("radarr_bulk_delete_movie_files", &json!({"ids": [7]}))
+        .await;
+    let (mut lookup, first) = accept(&listener).await;
+    assert_eq!(first, "GET /api/v3/moviefile?movieFileIds=7");
+    client.cancel(call).await;
+    let files = r#"[{"id":7,"movieId":1}]"#;
+    let reply = format!(
+        "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{files}",
+        files.len()
+    );
+    lookup.write_all(reply.as_bytes()).await.unwrap();
+    drop(lookup);
+
+    let (_socket, second) = accept(&listener).await;
+    assert_eq!(second, "DELETE /api/v3/moviefile/bulk");
 }
 
 #[tokio::test]

@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use rmcp::RoleServer;
 use rmcp::model::{
     CallToolRequestParams, ClientCapabilities, ElicitRequest, ElicitRequestParams, ElicitResult,
     ElicitationAction, ElicitationSchema, InputRequest, InputRequiredResult, JsonObject,
     ProtocolVersion, RequestStateCodec, SealOptions,
 };
 use rmcp::service::{RequestContext, ServiceError};
-use rmcp::{Peer, RoleServer};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -23,6 +23,9 @@ const SEAL_TTL: Duration = Duration::from_secs(300);
 const UNAVAILABLE: &str = "confirmation_unavailable: cannot ask for a confirmation";
 const INVALID: &str =
     "confirmation_invalid: stale or invalid confirmation state; call the tool again";
+
+/// The tool error of a call its client cancelled before its request was sent.
+pub(super) const CANCELLED: &str = "cancelled: the call was cancelled before its request was sent";
 
 /// How many accepted confirmations are remembered; the oldest is forgotten
 /// first. A forgotten one can be replayed only until its seal expires.
@@ -164,19 +167,29 @@ fn form_params(message: String) -> Result<ElicitRequestParams, String> {
     })
 }
 
-/// Sends `message` as a synchronous form elicitation to a legacy
-/// `2025-06-18` client and validates that it accepted with `confirm == true`.
+/// Sends `message` as a synchronous form elicitation to the legacy
+/// `2025-06-18` client of `context` and validates that it accepted with
+/// `confirm == true`.
 ///
 /// # Errors
 ///
-/// Returns a `confirmation_declined:` tool-error message when the client
-/// declines, cancels, leaves `confirm` false, times out or errors.
-pub(super) async fn elicit_legacy(message: String, peer: &Peer<RoleServer>) -> Result<(), String> {
+/// Returns [`CANCELLED`] when the client cancels the call meanwhile, whatever
+/// it answers, and a `confirmation_declined:` tool-error message when the
+/// client declines, cancels the form, leaves `confirm` false, times out or
+/// errors.
+pub(super) async fn elicit_legacy(
+    message: String,
+    context: &RequestContext<RoleServer>,
+) -> Result<(), String> {
     let params = form_params(message)?;
-    let result = peer
-        .create_elicitation_with_timeout(params, Some(SEAL_TTL))
-        .await
-        .map_err(|error| map_elicit_error(&error))?;
+    let answer = context
+        .peer
+        .create_elicitation_with_timeout(params, Some(SEAL_TTL));
+    let result = tokio::select! {
+        biased;
+        () = context.ct.cancelled() => return Err(CANCELLED.to_owned()),
+        result = answer => result.map_err(|error| map_elicit_error(&error))?,
+    };
     elicit_verdict(&result).map_err(|reason| format!("confirmation_declined: {reason}"))
 }
 

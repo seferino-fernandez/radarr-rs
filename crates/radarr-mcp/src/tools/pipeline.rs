@@ -147,7 +147,8 @@ enum Gate {
     Refuse,
 }
 
-fn error(message: String) -> CallToolResult {
+/// The tool error with `message`.
+pub(super) fn error(message: String) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(message)])
 }
 

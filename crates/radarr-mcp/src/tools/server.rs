@@ -1,10 +1,11 @@
 //! Adapts [`AppTools`] to the MCP server protocol: every call passes the
 //! pipeline in order (read-only gate, undeclared keys, decode, confirm), runs
-//! its decoded call, then is finished (hints, budget).
+//! its decoded call unless the client has cancelled it, then is finished
+//! (hints, budget).
 
 use rmcp::model::{
-    CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
-    Implementation, PaginatedRequestParams, ProtocolVersion, ServerCapabilities, Tool,
+    CacheScope, CallToolRequestParams, CallToolResponse, Implementation, PaginatedRequestParams,
+    ProtocolVersion, ServerCapabilities, Tool,
 };
 use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler,
@@ -12,9 +13,9 @@ use rmcp::{
     service::RequestContext,
 };
 
-use super::confirm::{confirmation_channel, elicit_legacy};
+use super::confirm::{CANCELLED, confirmation_channel, elicit_legacy};
 use super::handler::AppTools;
-use super::pipeline::Admission;
+use super::pipeline::{Admission, error};
 
 impl AppTools {
     /// The tools `tools/list` advertises in the configured mode.
@@ -62,20 +63,19 @@ impl ServerHandler for AppTools {
         let Some(entry) = self.catalog.entries.get(request.name.as_ref()) else {
             return Err(McpError::invalid_params("tool not found", None));
         };
-        Ok(
-            match self.admit(entry, &request, confirmation_channel(&context)) {
-                Admission::Run(call) => self.finish(&request.name, call.await).into(),
-                Admission::ElicitThenRun(call, message) => {
-                    match elicit_legacy(message, &context.peer).await {
-                        Ok(()) => self.finish(&request.name, call.await).into(),
-                        Err(refusal) => {
-                            CallToolResult::error(vec![ContentBlock::text(refusal)]).into()
-                        }
-                    }
-                }
-                Admission::Respond(response) => response,
+        let call = match self.admit(entry, &request, confirmation_channel(&context)) {
+            Admission::Run(call) => call,
+            Admission::ElicitThenRun(call, message) => match elicit_legacy(message, &context).await
+            {
+                Ok(()) => call,
+                Err(refusal) => return Ok(error(refusal).into()),
             },
-        )
+            Admission::Respond(response) => return Ok(response),
+        };
+        if context.ct.is_cancelled() {
+            return Ok(error(CANCELLED.to_owned()).into());
+        }
+        Ok(self.finish(&request.name, call.await).into())
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
