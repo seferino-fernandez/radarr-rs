@@ -608,7 +608,7 @@ fn decode_seed<'de, S: DeserializeSeed<'de>>(
 }
 
 /// The [`Error::Deserialization`] for a serde failure at `endpoint`.
-pub(crate) fn deserialization(endpoint: &'static str, source: serde_json::Error) -> Error {
+fn deserialization(endpoint: &'static str, source: serde_json::Error) -> Error {
     Error::Deserialization {
         endpoint,
         source: DeserializationError::from(source),

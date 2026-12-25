@@ -507,25 +507,24 @@ impl<K: ProviderKind> Providers<'_, K> {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Deserialization`] when the resource cannot be
-    /// converted to JSON.
+    /// Returns [`Error::NotFound`] for an unknown id, before anything is
+    /// tested.
     pub async fn test(&self, id: ProviderId<K>) -> Result<ProviderTestResult> {
         let resource = self.get(id).await?;
-        let body = serde_json::to_value(&resource)
-            .map_err(|source| crate::client::deserialization(K::ROUTE, source))?;
-        provider_test::test(self.client, K::TEST_ROUTE, body).await
+        provider_test::test(self.client, K::TEST_ROUTE, &resource).await
     }
 
     /// `POST /api/v3/{kind}/testall`: Tests every configured provider.
     ///
     /// The server's `testall` response omits provider names, so blank names
-    /// are backfilled from the provider list.
+    /// are backfilled from the provider list. When that list cannot be read,
+    /// the results are returned with their names blank.
     pub async fn test_all(&self) -> Result<Vec<ProviderTestAllResult<ProviderId<K>>>> {
         let mut results = provider_test::test_all(self.client, K::TEST_ALL_ROUTE).await?;
-        if results.iter().any(|r| r.name.is_empty()) {
-            let names: HashMap<ProviderId<K>, String> = self
-                .list()
-                .await?
+        if results.iter().any(|r| r.name.is_empty())
+            && let Ok(providers) = self.list().await
+        {
+            let names: HashMap<ProviderId<K>, String> = providers
                 .into_iter()
                 .filter_map(|p| Some((p.id()?, p.name()?.to_owned())))
                 .collect();

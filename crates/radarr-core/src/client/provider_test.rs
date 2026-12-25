@@ -42,7 +42,8 @@ pub struct ProviderTestResult {
 /// Reports one provider's result within a test-all operation.
 ///
 /// Radarr never sends a provider name in `testall` responses; the client fills
-/// `name` from the matching provider list, leaving it empty for unknown ids.
+/// `name` from the matching provider list, leaving it empty for unknown ids and
+/// when that list cannot be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderTestAllResult<I> {
     /// The provider's id.
@@ -111,9 +112,9 @@ impl From<WireValidationFailure> for ProviderValidationFailure {
 pub(crate) async fn test(
     client: &RadarrClient,
     route: &'static str,
-    body: serde_json::Value,
+    resource: &impl serde::Serialize,
 ) -> Result<ProviderTestResult> {
-    let request = client.route(Method::POST, route).json(&body);
+    let request = client.route(Method::POST, route).json(resource);
     let response = request.send_unchecked().await?;
     let status = response.status();
     if status.is_success() {

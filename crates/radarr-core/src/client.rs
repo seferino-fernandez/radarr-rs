@@ -104,5 +104,4 @@ pub(crate) use support::{reject_placeholder_secrets, require_id};
 pub use system::System;
 pub use tags::Tags;
 pub use transport::Request;
-pub(crate) use transport::deserialization;
 pub use wanted::{Wanted, WantedQuery};
