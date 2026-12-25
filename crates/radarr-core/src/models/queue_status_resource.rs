@@ -12,17 +12,17 @@ pub struct QueueStatusResource {
     pub id: Option<i32>,
     /// The total number of items in the queue.
     pub total_count: Option<i32>,
-    /// The number of items with a known status.
+    /// The number of items matched to a movie.
     pub count: Option<i32>,
-    /// The number of items with an unknown status.
+    /// The number of items not matched to a movie.
     pub unknown_count: Option<i32>,
-    /// Whether any queue item has an error.
+    /// Whether any item matched to a movie has an error.
     pub errors: Option<bool>,
-    /// Whether any queue item has a warning.
+    /// Whether any item matched to a movie has a warning.
     pub warnings: Option<bool>,
-    /// Whether any item with an unknown status also has an error.
+    /// Whether any item not matched to a movie has an error.
     pub unknown_errors: Option<bool>,
-    /// Whether any item with an unknown status also has a warning.
+    /// Whether any item not matched to a movie has a warning.
     pub unknown_warnings: Option<bool>,
     /// Server fields this model doesn't type, kept so a GET-then-PUT round trip
     /// doesn't drop them. Serialized back as top-level keys of this object.

@@ -15,7 +15,8 @@ pub struct IndexerConfigResource {
     pub minimum_age: Option<i32>,
     /// Ignore results larger than this size, in megabytes.
     pub maximum_size: Option<i32>,
-    /// The minimum seed time, in minutes, torrent clients should enforce.
+    /// Usenet retention, in days: ignore usenet results older than this. `0`
+    /// means unlimited.
     pub retention: Option<i32>,
     /// How often, in minutes, RSS feeds are synced.
     pub rss_sync_interval: Option<i32>,
