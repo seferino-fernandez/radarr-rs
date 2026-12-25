@@ -1,26 +1,29 @@
-//! Bulk-edit payload for updating movie file metadata.
+//! The body of a bulk movie file delete.
 
 use crate::models;
 use serde::{Deserialize, Serialize};
 
-/// Fields to apply to a set of movie files in a single bulk-edit request.
+/// The movie files one bulk delete removes, sent by
+/// [`MovieFiles::bulk_delete`](crate::client::MovieFiles::bulk_delete).
+///
+/// A delete reads only [`movie_file_ids`](Self::movie_file_ids).
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MovieFileListResource {
-    /// The ids of the movie files to edit.
+    /// The ids of the movie files to delete.
     pub movie_file_ids: Option<Vec<models::MovieFileId>>,
-    /// The languages to apply to the files.
+    /// The languages of the files.
     pub languages: Option<Vec<models::Language>>,
-    /// The quality to apply to the files.
+    /// The quality of the files.
     pub quality: Option<models::QualityModel>,
-    /// The edition string to apply.
+    /// The edition of the files.
     pub edition: Option<String>,
-    /// The release group to apply.
+    /// The release group of the files.
     pub release_group: Option<String>,
-    /// The scene name to apply.
+    /// The scene name of the files.
     pub scene_name: Option<String>,
-    /// The indexer flags to apply.
+    /// The indexer flags of the files.
     pub indexer_flags: Option<i32>,
     /// Server fields this model doesn't type, kept so a GET-then-PUT round trip
     /// doesn't drop them. Serialized back as top-level keys of this object.

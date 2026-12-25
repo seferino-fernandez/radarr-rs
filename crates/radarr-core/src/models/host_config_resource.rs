@@ -42,7 +42,7 @@ pub struct HostConfigResource {
     pub password_confirmation: Option<String>,
     /// The minimum log level written to the log file.
     pub log_level: Option<String>,
-    /// The maximum size, in bytes, of the log file before it is rotated.
+    /// The maximum size, in megabytes, of the log file before it is rotated.
     pub log_size_limit: Option<i32>,
     /// The minimum log level written to the console.
     pub console_log_level: Option<String>,
@@ -90,7 +90,7 @@ pub struct HostConfigResource {
     pub certificate_validation: Option<models::CertificateValidationType>,
     /// The folder backups are written to.
     pub backup_folder: Option<String>,
-    /// How often, in hours, automatic backups run.
+    /// How often, in days, automatic backups run.
     pub backup_interval: Option<i32>,
     /// How many days automatic backups are kept.
     pub backup_retention: Option<i32>,

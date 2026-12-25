@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub struct Revision {
     /// The release's version number.
     pub version: Option<i32>,
-    /// The repack iteration number (e.g. 2 for a second repack).
+    /// The number of `REAL` markers in the release name.
     pub real: Option<i32>,
     /// Whether this release is a repack of an earlier release.
     pub is_repack: Option<bool>,
