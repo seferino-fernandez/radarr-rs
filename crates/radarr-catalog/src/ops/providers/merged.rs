@@ -124,6 +124,10 @@ macro_rules! merged {
             type Output = $each!($op::Output);
             const SPEC: Spec = $spec;
 
+            fn target(params: &Self::Params) -> Option<String> {
+                $dispatch!($op::target, params)
+            }
+
             fn check(params: &Self::Params) -> radarr_core::Result<()> {
                 $dispatch!($op::check, params)
             }

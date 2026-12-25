@@ -5,6 +5,7 @@ use radarr_core::providers::{ForceSave, ProviderId, ProviderResource};
 
 use super::{BulkCatalogueKind, CatalogueKind, ProviderEdit};
 use crate::operation::needs_ids;
+use crate::question::named;
 use crate::views::{ProviderTest, ProviderTestOutcome};
 use crate::{Operation, Policy, Receipt, Spec, views};
 
@@ -128,6 +129,10 @@ impl<K: CatalogueKind> Operation for Delete<K> {
         .delete
         .spec(K::GROUP, "delete", Policy::DELETE, views::RECEIPT);
 
+    fn target(id: &ProviderId<K>) -> Option<String> {
+        Some(format!("Delete {} {id}", K::NOUN))
+    }
+
     async fn call(client: &RadarrClient, id: ProviderId<K>) -> radarr_core::Result<Receipt> {
         client.providers::<K>().delete(id).await?;
         Ok(Receipt::ids("delete", K::IDS_KEY, [id]))
@@ -191,6 +196,10 @@ impl<K: BulkCatalogueKind> Operation for BulkDelete<K> {
         K::BULK_VERBS
             .bulk_delete
             .spec(K::GROUP, "bulk-delete", Policy::DELETE, views::RECEIPT);
+
+    fn target(ids: &Vec<ProviderId<K>>) -> Option<String> {
+        Some(format!("Delete {}", named(K::NOUN, ids)))
+    }
 
     fn check(ids: &Vec<ProviderId<K>>) -> radarr_core::Result<()> {
         needs_ids(ids, "provider to delete")

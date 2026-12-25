@@ -21,7 +21,7 @@ macro_rules! args {
 /// Implements an operation's CLI face: `cli!(Op, Args, |args| params)`,
 /// where `params` is a `Result` of the operation's parameters.
 /// `cli!(Op, Args, |args, stdin| params)` also reads a body from `stdin`,
-/// and items after a `;` join the implementation, such as a `target`.
+/// and items after a `;` join the implementation, such as a `failed_check`.
 macro_rules! cli {
     ($operation:ty, $args:ty, |$input:ident| $params:expr $(; $($extra:item)+)?) => {
         $crate::macros::cli!($operation, $args, |$input, _stdin| $params $(; $($extra)+)?);

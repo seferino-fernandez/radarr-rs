@@ -14,6 +14,7 @@ use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, Shown, decode_object, decode_objects};
 use crate::operation::needs_ids;
+use crate::question::named;
 #[cfg(feature = "mcp")]
 use crate::views::MovieFileSummary;
 use crate::{Operation, Policy, Receipt, Spec, views};
@@ -286,6 +287,10 @@ impl Operation for Delete {
         "Delete a movie file from disk by id.",
     );
 
+    fn target(id: &MovieFileId) -> Option<String> {
+        Some(format!("Delete movie file {id} from disk"))
+    }
+
     async fn call(client: &RadarrClient, id: MovieFileId) -> radarr_core::Result<Receipt> {
         client.movie_files().delete(id).await?;
         Ok(Receipt::ids("delete", "movieFileIds", [id]))
@@ -318,6 +323,10 @@ impl Operation for BulkDelete {
         "radarr_bulk_delete_movie_files",
         "Delete several movie files from disk by id, one request per movie; duplicate ids count once.",
     );
+
+    fn target(ids: &Vec<MovieFileId>) -> Option<String> {
+        Some(format!("Delete {} from disk", named("movie file", ids)))
+    }
 
     fn check(ids: &Vec<MovieFileId>) -> radarr_core::Result<()> {
         needs_ids(ids, "movie file to delete")

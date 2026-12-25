@@ -65,11 +65,11 @@ impl ServerHandler for AppTools {
         Ok(
             match self.admit(entry, &request, confirmation_channel(&context)) {
                 Admission::Run(call) => self.finish(&request.name, call.await).into(),
-                Admission::ElicitThenRun(call) => {
-                    match elicit_legacy(&request.name, &context.peer).await {
+                Admission::ElicitThenRun(call, message) => {
+                    match elicit_legacy(message, &context.peer).await {
                         Ok(()) => self.finish(&request.name, call.await).into(),
-                        Err(message) => {
-                            CallToolResult::error(vec![ContentBlock::text(message)]).into()
+                        Err(refusal) => {
+                            CallToolResult::error(vec![ContentBlock::text(refusal)]).into()
                         }
                     }
                 }

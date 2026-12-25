@@ -229,6 +229,10 @@ impl Operation for Delete {
         "Delete a release profile by id.",
     );
 
+    fn target(id: &ReleaseProfileId) -> Option<String> {
+        Some(format!("Delete release profile {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: ReleaseProfileId) -> radarr_core::Result<Receipt> {
         client.release_profiles().delete(id).await?;
         Ok(Receipt::ids("delete", "releaseProfileIds", [id]))

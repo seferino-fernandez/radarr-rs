@@ -204,6 +204,10 @@ impl Operation for Delete {
         "Delete a tag by id. Movies, profiles and providers that used it lose the tag.",
     );
 
+    fn target(id: &TagId) -> Option<String> {
+        Some(format!("Delete tag {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: TagId) -> radarr_core::Result<Receipt> {
         client.tags().delete(id).await?;
         Ok(Receipt::ids("delete", "tagIds", [id]))

@@ -100,21 +100,38 @@ fn a_prompt_names_the_ids_of_a_bulk_delete() {
     );
     assert_eq!(
         run.failure(1),
-        "Bulk delete movies 5, 9 and their files? [y/N] radarr: aborted; nothing was sent\n"
+        "Delete movies 5 and 9 and their files? [y/N] radarr: aborted; nothing was sent\n"
     );
     assert_eq!(sent(&radarr), []);
 }
 
 #[test]
-fn a_prompt_names_the_positional_id_of_any_destructive_command() {
+fn a_prompt_says_what_the_command_is_about_to_do() {
     for (argv, question) in [
         (&["tags", "delete", "3"][..], "Delete tag 3?"),
         (&["indexers", "delete", "7"], "Delete indexer 7?"),
         (&["system", "restart"], "Restart server?"),
         (
             &["custom-formats", "bulk-delete", "--ids", "3,4"],
-            "Bulk delete custom formats 3, 4?",
+            "Delete custom formats 3 and 4?",
         ),
+        (
+            &["queue", "delete", "--ids", "5", "--blocklist"],
+            "Remove queue item 5, delete its download from the download client and blocklist its \
+             release?",
+        ),
+        (
+            &[
+                "movies",
+                "bulk-edit",
+                "--ids",
+                "5,9",
+                "--monitored",
+                "false",
+            ],
+            "Edit movies 5 and 9: set monitored to false?",
+        ),
+        (&["commands", "run", "Backup"], "Run command \"Backup\"?"),
     ] {
         let radarr = Radarr::new();
         let run = radarr.run_at_terminal(argv.iter().copied(), "n\n");
@@ -148,9 +165,26 @@ fn a_command_that_is_not_destructive_never_asks() {
 #[test]
 fn bad_input_is_reported_before_the_prompt() {
     let radarr = Radarr::new();
-    let run = radarr.run_at_terminal(["settings", "host", "set", "--file", "-"], "{");
+    for (argv, body) in [
+        (&["settings", "host", "set", "--file", "-"][..], "{"),
+        (&["settings", "host", "set", "--file", "-"], "{}"),
+        (
+            &[
+                "manual-import",
+                "commit",
+                "--import-mode",
+                "move",
+                "--file",
+                "-",
+            ],
+            "[]",
+        ),
+        (&["commands", "run", "Backup", "--body", "[1]"], ""),
+    ] {
+        let run = radarr.run_at_terminal(argv.iter().copied(), body);
 
-    let err = run.failure(2);
-    assert!(!err.contains("[y/N]"), "{err}");
+        let err = run.failure(2);
+        assert!(!err.contains("[y/N]"), "{argv:?}: {err}");
+    }
     assert_eq!(sent(&radarr), []);
 }

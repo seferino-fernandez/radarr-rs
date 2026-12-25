@@ -12,6 +12,7 @@ use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs, decode_object};
 use crate::operation::needs_ids;
+use crate::question::named;
 use crate::{Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "custom-formats";
@@ -249,6 +250,10 @@ impl Operation for Delete {
         "Delete a custom format by id; quality profiles lose its score.",
     );
 
+    fn target(id: &CustomFormatId) -> Option<String> {
+        Some(format!("Delete custom format {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: CustomFormatId) -> radarr_core::Result<Receipt> {
         client.custom_formats().delete(id).await?;
         Ok(Receipt::ids("delete", "customFormatIds", [id]))
@@ -358,6 +363,10 @@ impl Operation for BulkDelete {
         "radarr_bulk_delete_custom_formats",
         "Delete several custom formats by id; quality profiles lose their scores.",
     );
+
+    fn target(ids: &Vec<CustomFormatId>) -> Option<String> {
+        Some(format!("Delete {}", named("custom format", ids)))
+    }
 
     fn check(ids: &Vec<CustomFormatId>) -> radarr_core::Result<()> {
         needs_ids(ids, "custom format to delete")

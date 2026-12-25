@@ -6,10 +6,9 @@ use std::pin::Pin;
 
 use clap::{ArgMatches, FromArgMatches};
 use radarr_catalog::cli::CliOperation;
-use radarr_catalog::{CliFace, Failure, View, Visitor, visit};
+use radarr_catalog::{CliFace, Failure, View, Visitor, question, visit};
 use radarr_core::RadarrClient;
 
-use super::tree::leaf;
 use crate::confirm::Confirmation;
 use crate::error::{CliError, CliResult};
 use crate::input::InvalidInput;
@@ -48,15 +47,11 @@ pub(crate) trait Prepared {
 struct Parsed<O: CliOperation> {
     args: O::Args,
     face: CliFace,
-    /// The positional and `--ids` values, naming what a destructive command
-    /// acts on when the operation does not say.
-    targets: Vec<String>,
 }
 
 struct Ready<O: CliOperation> {
     params: O::Params,
     path: String,
-    target: Option<String>,
 }
 
 /// The command path of `face`, without the shortcut.
@@ -91,8 +86,6 @@ impl<O: CliOperation> Invocation for Parsed<O> {
     }
 
     fn prepare(self: Box<Self>, stdin: &mut dyn Read) -> CliResult<Box<dyn Prepared>> {
-        let target = O::target(&self.args)
-            .or_else(|| (!self.targets.is_empty()).then(|| self.targets.join(", ")));
         let params = O::params(self.args, stdin)
             .and_then(|params| {
                 O::check(&params)?;
@@ -102,7 +95,6 @@ impl<O: CliOperation> Invocation for Parsed<O> {
         Ok(Box::new(Ready::<O> {
             params,
             path: path_of(&self.face),
-            target,
         }))
     }
 }
@@ -126,7 +118,7 @@ impl<O: CliOperation> Prepared for Ready<O> {
         O::SPEC
             .policy
             .needs_confirmation()
-            .then(|| Confirmation::new(&self.path, O::SPEC.title, self.target.as_deref()))
+            .then(|| Confirmation::new(&self.path, &question::<O>(&self.params)))
     }
 
     fn run<'a>(
@@ -153,18 +145,6 @@ impl<O: CliOperation> Prepared for Ready<O> {
             })
         })
     }
-}
-
-/// The raw values of the leaf's positional arguments and of `--ids`.
-fn targets<O: CliOperation>(face: &CliFace, matches: &ArgMatches) -> Vec<String> {
-    let command = leaf::<O>(face.name, face);
-    command
-        .get_arguments()
-        .filter(|arg| arg.is_positional() || arg.get_id() == "ids")
-        .filter_map(|arg| matches.get_raw(arg.get_id().as_str()))
-        .flatten()
-        .map(|value| value.to_string_lossy().into_owned())
-        .collect()
 }
 
 /// Parses the matched API command, given the top-level matches.
@@ -208,14 +188,10 @@ pub(crate) fn invocation(matches: &ArgMatches) -> Result<Box<dyn Invocation>, cl
             let Some(matches) = self.leaf(&face) else {
                 return;
             };
-            let targets = targets::<O>(&face, matches);
-            self.found = Some(O::Args::from_arg_matches(matches).map(|args| {
-                Box::new(Parsed::<O> {
-                    args,
-                    face,
-                    targets,
-                }) as Box<dyn Invocation>
-            }));
+            self.found = Some(
+                O::Args::from_arg_matches(matches)
+                    .map(|args| Box::new(Parsed::<O> { args, face }) as Box<dyn Invocation>),
+            );
         }
     }
     let Some((top, group)) = matches.subcommand() else {

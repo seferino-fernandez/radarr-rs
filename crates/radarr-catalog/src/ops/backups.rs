@@ -12,6 +12,7 @@ use crate::cli::NoArgs as CliNoArgs;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs};
+use crate::question::quoted;
 use crate::{Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "backups";
@@ -82,6 +83,10 @@ impl Operation for Delete {
     .cli(GROUP, "delete")
     .mcp("radarr_delete_backup", "Delete one backup by id.");
 
+    fn target(id: &BackupId) -> Option<String> {
+        Some(format!("Delete backup {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: BackupId) -> radarr_core::Result<Receipt> {
         client.backups().delete(id).await?;
         Ok(Receipt::ids("delete", "backupIds", [id]))
@@ -120,6 +125,12 @@ impl Operation for Restore {
         "Restore one backup by id, replacing the database and settings; Radarr loads it only after radarr_restart_server.",
     );
 
+    fn target(id: &BackupId) -> Option<String> {
+        Some(format!(
+            "Restore backup {id}, replacing the database and settings"
+        ))
+    }
+
     async fn call(
         client: &RadarrClient,
         id: BackupId,
@@ -151,6 +162,13 @@ impl Operation for RestoreArchive {
     )
     .cli(GROUP, "upload-restore")
     .note(RESTART_HINT);
+
+    fn target(path: &PathBuf) -> Option<String> {
+        Some(format!(
+            "Restore the backup archive {}, replacing the database and settings",
+            quoted(&path.to_string_lossy())
+        ))
+    }
 
     async fn call(
         client: &RadarrClient,

@@ -27,6 +27,14 @@ pub trait Operation: Sized + 'static {
         Ok(())
     }
 
+    /// Says what a destructive operation is about to do with `params`,
+    /// naming its target and every effect they ask for, such as `Delete movie
+    /// 7 and its files`. [`question`](fn@crate::question) asks a person to
+    /// confirm it. `None` for an operation whose title says it all.
+    fn target(_params: &Self::Params) -> Option<String> {
+        None
+    }
+
     /// Runs the operation against Radarr.
     ///
     /// # Errors

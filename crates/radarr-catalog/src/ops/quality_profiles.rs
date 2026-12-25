@@ -230,6 +230,10 @@ impl Operation for Delete {
         "Delete a quality profile by id; Radarr refuses while movies, lists or collections use it.",
     );
 
+    fn target(id: &QualityProfileId) -> Option<String> {
+        Some(format!("Delete quality profile {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: QualityProfileId) -> radarr_core::Result<Receipt> {
         client.quality_profiles().delete(id).await?;
         Ok(Receipt::ids("delete", "qualityProfileIds", [id]))

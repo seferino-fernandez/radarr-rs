@@ -152,6 +152,12 @@ impl Operation for Delete {
         "Remove a root folder by id; the folder and the movies in it stay on disk.",
     );
 
+    fn target(id: &RootFolderId) -> Option<String> {
+        Some(format!(
+            "Remove root folder {id} and leave its files on disk"
+        ))
+    }
+
     async fn call(client: &RadarrClient, id: RootFolderId) -> radarr_core::Result<Receipt> {
         client.root_folders().delete(id).await?;
         Ok(Receipt::ids("delete", "rootFolderIds", [id]))

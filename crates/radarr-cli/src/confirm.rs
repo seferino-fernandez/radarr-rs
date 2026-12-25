@@ -20,16 +20,11 @@ pub(crate) struct Confirmation {
 }
 
 impl Confirmation {
-    /// Describes running the operation titled `title` on `target` through
-    /// the command at `path`.
-    pub(crate) fn new(path: &str, title: &str, target: Option<&str>) -> Self {
-        let question = match target {
-            Some(target) => format!("{title} {target}?"),
-            None => format!("{title}?"),
-        };
+    /// Asks `question` before running the command at `path`.
+    pub(crate) fn new(path: &str, question: &str) -> Self {
         Self {
             command: path.to_owned(),
-            question,
+            question: question.to_owned(),
         }
     }
 }
@@ -82,7 +77,7 @@ mod tests {
     use super::*;
 
     fn ask(yes: bool, answer: &str, is_terminal: bool) -> (CliResult<()>, String) {
-        let confirmation = Confirmation::new("movies delete", "Delete movie", Some("5"));
+        let confirmation = Confirmation::new("movies delete", "Delete movie 5?");
         let mut reader = answer.as_bytes();
         let mut input = Input {
             reader: &mut reader,
@@ -127,12 +122,5 @@ mod tests {
             assert!(matches!(error, CliError::Aborted), "{answer:?}");
             assert_eq!(error.exit_code(), ExitCode::FAILURE);
         }
-    }
-
-    #[test]
-    fn a_question_without_a_target_is_the_title() {
-        let confirmation = Confirmation::new("system restart", "Restart Radarr", None);
-        assert_eq!(confirmation.question, "Restart Radarr?");
-        assert_eq!(confirmation.command, "system restart");
     }
 }

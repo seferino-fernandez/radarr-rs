@@ -4,13 +4,14 @@ use radarr_core::RadarrClient;
 use radarr_core::client::{
     AddImportExclusion, DeleteFiles, MoveFiles, MovieListQuery, MovieScope, Paging,
 };
+use radarr_core::models::ApplyTags;
+#[cfg(any(feature = "cli", feature = "mcp"))]
+use radarr_core::models::TagId;
 use radarr_core::models::{
     AddMovieOptions, AlternativeTitleResource, CreditResource, ExtraFileResource,
     MovieEditorResource, MovieId, MovieResource, MovieStatusType, QualityProfileId,
     RenameMovieResource, TmdbId,
 };
-#[cfg(any(feature = "cli", feature = "mcp"))]
-use radarr_core::models::{ApplyTags, TagId};
 
 #[cfg(feature = "cli")]
 use crate::cli::{WholeListPageArgs, read_json};
@@ -18,6 +19,7 @@ use crate::items::positions;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
+use crate::question::{named, quoted};
 #[cfg(feature = "mcp")]
 use crate::views::MovieSummary;
 use crate::{Items, Operation, Policy, Receipt, Spec, views};
@@ -605,6 +607,14 @@ impl Operation for Delete {
         "Remove a movie from the library by id; delete_files also deletes its folder from disk.",
     );
 
+    fn target(delete: &DeleteMovies<MovieId>) -> Option<String> {
+        Some(deletion(
+            std::slice::from_ref(&delete.ids),
+            delete.delete_files,
+            delete.add_import_exclusion,
+        ))
+    }
+
     async fn call(
         client: &RadarrClient,
         delete: DeleteMovies<MovieId>,
@@ -621,12 +631,7 @@ cli!(Delete, DeleteMovieArgs, |args| Ok(DeleteMovies {
     ids: args.id,
     delete_files: args.delete_files.into(),
     add_import_exclusion: args.add_import_exclusion.into(),
-});
-    fn target(args: &DeleteMovieArgs) -> Option<String> {
-        let files = if args.delete_files { " and its files" } else { "" };
-        Some(format!("{}{files}", args.id))
-    }
-);
+}));
 mcp!(
     Delete, DeleteMovieArgs => Receipt,
     |args| Ok((
@@ -639,6 +644,30 @@ mcp!(
     )),
     |output, _shape: ()| output,
 );
+
+/// Says that the movies `ids` are deleted and what goes with them.
+fn deletion(
+    ids: &[MovieId],
+    delete_files: DeleteFiles,
+    add_import_exclusion: AddImportExclusion,
+) -> String {
+    let (its, it) = if ids.len() == 1 {
+        ("its", "it")
+    } else {
+        ("their", "them")
+    };
+    let files = if delete_files.into() {
+        format!(" and {its} files")
+    } else {
+        String::new()
+    };
+    let exclusion = if add_import_exclusion.into() {
+        format!(", and exclude {it} from import lists")
+    } else {
+        String::new()
+    };
+    format!("Delete {}{files}{exclusion}", named("movie", ids))
+}
 
 /// Edits many movies at once.
 #[derive(Debug)]
@@ -660,12 +689,59 @@ impl Operation for BulkEdit {
         "Change monitoring, quality profile, availability, root folder or tags of many movies by id; omitted settings stay as they are.",
     );
 
+    fn target(editor: &MovieEditorResource) -> Option<String> {
+        let ids = editor.movie_ids.as_deref().unwrap_or_default();
+        let movies = named("movie", ids);
+        let changes = edits(editor, if ids.len() == 1 { "its" } else { "their" });
+        Some(if changes.is_empty() {
+            format!("Edit {movies} without changing anything")
+        } else {
+            format!("Edit {movies}: {}", changes.join("; "))
+        })
+    }
+
     async fn call(
         client: &RadarrClient,
         editor: MovieEditorResource,
     ) -> radarr_core::Result<Vec<MovieResource>> {
         client.movies().bulk_edit(editor).await
     }
+}
+
+/// Each change `editor` makes to its movies, with its new value; `their` is
+/// `its` for one movie.
+fn edits(editor: &MovieEditorResource, their: &str) -> Vec<String> {
+    let mut changes = Vec::new();
+    if let Some(monitored) = editor.monitored {
+        changes.push(format!("set monitored to {monitored}"));
+    }
+    if let Some(profile) = editor.quality_profile_id {
+        changes.push(format!("set quality profile to {profile}"));
+    }
+    if let Some(availability) = &editor.minimum_availability {
+        changes.push(format!(
+            "set minimum availability to {}",
+            quoted(availability.as_str())
+        ));
+    }
+    if let Some(folder) = &editor.root_folder_path {
+        let files = if editor.move_files == Some(true) {
+            format!("move {their} files there")
+        } else {
+            format!("leave {their} files where they are")
+        };
+        changes.push(format!("set root folder to {} and {files}", quoted(folder)));
+    }
+    if let Some(tags) = &editor.tags {
+        let tags = named("tag", tags);
+        changes.push(match &editor.apply_tags {
+            None | Some(ApplyTags::Add) => format!("add {tags}"),
+            Some(ApplyTags::Remove) => format!("remove {tags}"),
+            Some(ApplyTags::Replace) => format!("replace {their} tags with {tags}"),
+            Some(ApplyTags::Other(how)) => format!("apply {tags} as {}", quoted(how)),
+        });
+    }
+    changes
 }
 
 #[cfg(any(feature = "cli", feature = "mcp"))]
@@ -729,6 +805,14 @@ impl Operation for BulkDelete {
         "Remove many movies from the library by id; delete_files also deletes their folders from disk.",
     );
 
+    fn target(delete: &DeleteMovies<Vec<MovieId>>) -> Option<String> {
+        Some(deletion(
+            &delete.ids,
+            delete.delete_files,
+            delete.add_import_exclusion,
+        ))
+    }
+
     async fn call(
         client: &RadarrClient,
         delete: DeleteMovies<Vec<MovieId>>,
@@ -756,12 +840,7 @@ impl From<BulkDeleteMoviesArgs> for DeleteMovies<Vec<MovieId>> {
     }
 }
 
-cli!(BulkDelete, BulkDeleteMoviesArgs, |args| Ok(args.into());
-    fn target(args: &BulkDeleteMoviesArgs) -> Option<String> {
-        let files = if args.delete_files { " and their files" } else { "" };
-        Some(format!("{}{files}", crate::cli::id_list(&args.ids)))
-    }
-);
+cli!(BulkDelete, BulkDeleteMoviesArgs, |args| Ok(args.into()));
 mcp!(
     BulkDelete, BulkDeleteMoviesArgs => Receipt,
     |args| Ok((args.into(), ())),

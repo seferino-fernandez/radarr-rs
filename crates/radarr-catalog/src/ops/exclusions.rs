@@ -10,6 +10,7 @@ use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
 use crate::operation::needs_ids;
+use crate::question::named;
 #[cfg(feature = "mcp")]
 use crate::views::ExclusionSummary;
 use crate::{Items, Operation, Policy, Receipt, Spec, views};
@@ -315,6 +316,10 @@ impl Operation for Delete {
         "Delete an import-list exclusion by id; import lists may add the movie again.",
     );
 
+    fn target(id: &ImportListExclusionId) -> Option<String> {
+        Some(format!("Delete exclusion {id}"))
+    }
+
     async fn call(
         client: &RadarrClient,
         id: ImportListExclusionId,
@@ -387,6 +392,10 @@ impl Operation for BulkDelete {
         "radarr_bulk_delete_exclusions",
         "Delete many import-list exclusions by id.",
     );
+
+    fn target(ids: &Vec<ImportListExclusionId>) -> Option<String> {
+        Some(format!("Delete {}", named("exclusion", ids)))
+    }
 
     fn check(ids: &Vec<ImportListExclusionId>) -> radarr_core::Result<()> {
         needs_ids(ids, "exclusion to delete")

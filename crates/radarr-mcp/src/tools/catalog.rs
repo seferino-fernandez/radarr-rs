@@ -8,7 +8,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use radarr_catalog::mcp::{McpOperation, NoArgs};
-use radarr_catalog::{Visitor, visit};
+use radarr_catalog::{Visitor, question, visit};
 use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, JsonObject, Tool, ToolAnnotations};
@@ -23,9 +23,17 @@ use super::schema::{close_object_map, output_schema};
 /// A tool call whose arguments are decoded, ready to run.
 pub(super) type ToolFuture<'a> = Pin<Box<dyn Future<Output = CallToolResult> + Send + 'a>>;
 
-/// Decodes and checks a call's arguments into the call that runs it, or the
-/// `invalid_arguments` message of arguments the operation refuses.
-pub(super) type Prepare = for<'a> fn(&'a AppTools, &JsonObject) -> Result<ToolFuture<'a>, String>;
+/// A tool call whose arguments are checked, ready to be confirmed and run.
+pub(super) struct Prepared<'a> {
+    /// Runs the call.
+    pub(super) call: ToolFuture<'a>,
+    /// The question that confirms it.
+    pub(super) question: String,
+}
+
+/// Decodes and checks a call's arguments, or returns the `invalid_arguments`
+/// message of arguments the operation refuses.
+pub(super) type Prepare = for<'a> fn(&'a AppTools, &JsonObject) -> Result<Prepared<'a>, String>;
 
 /// One tool: its advertised definition and the facts every call checks.
 pub(crate) struct Entry {
@@ -158,16 +166,18 @@ fn input_schema<A: JsonSchema + 'static>() -> Arc<JsonObject> {
 fn prepare<'a, O: McpOperation>(
     tools: &'a AppTools,
     arguments: &JsonObject,
-) -> Result<ToolFuture<'a>, String> {
+) -> Result<Prepared<'a>, String> {
     let args = decode::<O::Args>(arguments)?;
     let (params, shape) = O::params(args).map_err(|failure| refusal(&failure))?;
     O::check(&params).map_err(|error| refusal(&error.into()))?;
-    Ok(Box::pin(async move {
+    let question = question::<O>(&params);
+    let call = Box::pin(async move {
         match O::handle_tool(&tools.client, params, shape).await {
             Ok(result) => CallToolResult::structured(result),
             Err(error) => ToolError::new(&error).into_result(),
         }
-    }))
+    });
+    Ok(Prepared { call, question })
 }
 
 /// The list tool for the noun of tool `name` (`radarr_<verb>_<noun>`), when
