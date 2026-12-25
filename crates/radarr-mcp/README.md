@@ -40,7 +40,8 @@ happens:
 
 The form asks what the call is about to do: the ids it acts on and what its
 arguments will do, the ones left out included. A blank line follows, then the
-tool name and the arguments exactly as the client sent them, as one line of JSON:
+tool name and the arguments the client sent, as one line of JSON sorted by key
+with no value changed or shortened:
 
 ```text
 Remove queue item 5 and delete its download from the download client?
