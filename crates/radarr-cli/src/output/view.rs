@@ -313,8 +313,8 @@ mod tests {
     }
 
     #[test]
-    fn an_all_fields_card_shows_every_key_and_never_json() {
-        let value = json!({"enable": false, "tags": [1, 2]});
+    fn an_all_fields_card_shows_every_key_sorted_and_never_json() {
+        let value = json!({"tags": [1, 2], "enable": false});
         let card = written(&View::AllFields, OutputFormat::Table, &value);
         assert!(card.contains("enable"), "{card}");
         assert!(card.contains("1, 2"), "{card}");
