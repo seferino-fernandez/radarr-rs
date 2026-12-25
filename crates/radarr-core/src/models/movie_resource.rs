@@ -107,7 +107,7 @@ pub struct MovieResource {
     /// The TMDB collection this movie belongs to.
     pub collection: Option<models::MovieCollectionResource>,
     /// The movie's popularity score.
-    pub popularity: Option<f32>,
+    pub popularity: Option<f64>,
     /// When Radarr last searched for this movie.
     pub last_search_time: Option<jiff::Timestamp>,
     /// Aggregated statistics about this movie's file(s).

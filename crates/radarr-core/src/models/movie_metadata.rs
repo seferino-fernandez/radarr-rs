@@ -75,7 +75,7 @@ pub struct MovieMetadata {
     /// TMDB ids of movies recommended alongside this one.
     pub recommendations: Option<Vec<i32>>,
     /// The movie's popularity score.
-    pub popularity: Option<f32>,
+    pub popularity: Option<f64>,
     /// The movie was released recently. Computed by the server.
     pub is_recent_movie: Option<bool>,
     /// Server fields this model doesn't type, kept so a GET-then-PUT round trip

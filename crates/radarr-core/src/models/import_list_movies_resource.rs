@@ -51,7 +51,7 @@ pub struct ImportListMoviesResource {
     /// The movie's content certification/rating.
     pub certification: Option<String>,
     /// The movie's popularity score.
-    pub popularity: Option<f32>,
+    pub popularity: Option<f64>,
     /// The movie's genres.
     pub genres: Option<Vec<String>>,
     /// The movie's ratings from external sources.

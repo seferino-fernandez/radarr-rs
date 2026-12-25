@@ -8,6 +8,7 @@
     "tmdbId": 155,
     "imdbId": "tt0468569",
     "runtime": 152,
+    "popularity": 7.3,
     "isExcluded": false,
     "isExisting": true,
     "isTrending": false,
@@ -29,6 +30,7 @@
           "title": "Batman Begins",
           "year": 2005,
           "collectionTmdbId": 263,
+          "popularity": 7.3,
           "alternativeTitles": [
             {
               "id": 0,
