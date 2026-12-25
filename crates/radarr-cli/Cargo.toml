@@ -41,7 +41,7 @@ radarr-catalog = { workspace = true, features = ["cli"] }
 radarr-core = { workspace = true, features = ["clap"] }
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { workspace = true, features = ["rt"] }
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
@@ -50,7 +50,6 @@ insta.workspace = true
 predicates.workspace = true
 radarr-core = { workspace = true, features = ["test-util"] }
 tempfile.workspace = true
-tokio.workspace = true
 
 [lints]
 workspace = true
