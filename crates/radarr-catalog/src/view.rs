@@ -27,7 +27,7 @@ pub enum View {
         /// Wire keys and labels, in output order.
         fields: &'static [(&'static str, &'static str)],
     },
-    /// A card of every top-level field of one object, in wire order, for
+    /// A card of every top-level field of one object, sorted by wire key, for
     /// settings whose fields are all worth showing; CSV is one row with the
     /// wire keys as headers.
     AllFields,
