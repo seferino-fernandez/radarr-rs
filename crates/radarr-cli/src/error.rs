@@ -20,6 +20,8 @@ pub(crate) enum CliError {
     Runtime(radarr_core::Error),
     /// A local read or write failed (exit 1; a closed stdout pipe exits 0).
     Io(IoError),
+    /// The command printed a result that says it failed (exit 1).
+    Failed(String),
     /// The command ran and a check it reports failed (exit 3).
     CheckFailed(String),
     /// Radarr queued the work as a command that has not finished (exit 4).
@@ -34,7 +36,7 @@ impl CliError {
         match self {
             Self::Io(_) if self.is_stdout_broken_pipe() => ExitCode::SUCCESS,
             Self::Usage(_) => ExitCode::from(2),
-            Self::Runtime(_) | Self::Io(_) | Self::Aborted => ExitCode::FAILURE,
+            Self::Runtime(_) | Self::Io(_) | Self::Failed(_) | Self::Aborted => ExitCode::FAILURE,
             Self::CheckFailed(_) => ExitCode::from(3),
             Self::Queued(_) => ExitCode::from(4),
         }
@@ -53,7 +55,9 @@ impl CliError {
             Self::Usage(error) => Cow::Owned(error.to_string()),
             Self::Runtime(error) => error.public_message(),
             Self::Io(error) => Cow::Borrowed(error.action),
-            Self::CheckFailed(message) | Self::Queued(message) => Cow::Borrowed(message),
+            Self::Failed(message) | Self::CheckFailed(message) | Self::Queued(message) => {
+                Cow::Borrowed(message)
+            }
             Self::Aborted => Cow::Borrowed("aborted; nothing was sent"),
         }
     }
@@ -63,7 +67,11 @@ impl CliError {
         match self {
             Self::Runtime(error) => core_causes(error),
             Self::Io(error) => vec![error.source.to_string()],
-            Self::Usage(_) | Self::CheckFailed(_) | Self::Queued(_) | Self::Aborted => Vec::new(),
+            Self::Usage(_)
+            | Self::Failed(_)
+            | Self::CheckFailed(_)
+            | Self::Queued(_)
+            | Self::Aborted => Vec::new(),
         }
     }
 }
@@ -184,6 +192,7 @@ mod tests {
                 CliError::Io(IoError::new("writing", io::ErrorKind::Other.into())),
                 1,
             ),
+            (CliError::Failed("no answer".to_owned()), 1),
             (CliError::CheckFailed("failed".to_owned()), 3),
             (CliError::Queued("queued".to_owned()), 4),
             (CliError::Aborted, 1),

@@ -30,6 +30,12 @@ pub trait CliOperation: Operation {
     fn failed_check(_output: &Value) -> Option<String> {
         None
     }
+
+    /// Returns the runtime error the output reports, such as a ping that
+    /// Radarr did not answer; `None` when the operation did its work.
+    fn runtime_error(_output: &Value) -> Option<String> {
+        None
+    }
 }
 
 /// Arguments of a leaf command that takes none.
@@ -318,6 +324,20 @@ mod tests {
                 Some("health check reports 2 errors")
             );
             assert_eq!(system::Health::failed_check(&json!({})), None);
+        }
+
+        #[test]
+        fn a_ping_fails_unless_its_status_is_ok() {
+            let error = |output: Value| system::Ping::runtime_error(&output);
+            assert_eq!(error(json!({"status": "ok", "httpStatus": 200})), None);
+            assert_eq!(
+                error(json!({"status": "error", "httpStatus": 503})).as_deref(),
+                Some("Radarr answered the ping with HTTP 503")
+            );
+            assert_eq!(
+                error(json!({"status": "unreachable"})).as_deref(),
+                Some("Radarr did not answer the ping")
+            );
         }
 
         #[test]

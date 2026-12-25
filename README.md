@@ -172,7 +172,7 @@ covers every flag.
 | Code | Meaning                                                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------ |
 | 0    | Success, including output cut short by a closed pipe (`\| head`)                                       |
-| 1    | Runtime error: configuration, network, or an error from Radarr; a declined confirmation                |
+| 1    | Runtime error: configuration, network, or an error from Radarr; `system ping` without an ok answer; a declined confirmation |
 | 2    | Usage error: an unknown command, flag or argument, an unreadable JSON body, an unsupported `--output`, or a destructive command without `--yes` and without a terminal |
 | 3    | A check the command reports failed: a provider `test`/`test-all` with an invalid result, `system health` with errors |
 | 4    | Radarr queued the work as a command (`commands rss-sync`, `manual-import commit`, ...); poll it with `commands get <id>` |

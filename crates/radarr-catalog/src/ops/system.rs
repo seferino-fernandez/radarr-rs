@@ -197,7 +197,17 @@ fn unreachable(error: &radarr_core::Error) -> bool {
     )
 }
 
-cli!(Ping, CliNoArgs, |_args| Ok(()));
+cli!(Ping, CliNoArgs, |_args| Ok(());
+    fn runtime_error(output: &serde_json::Value) -> Option<String> {
+        if output.get("status").and_then(serde_json::Value::as_str) == Some("ok") {
+            return None;
+        }
+        Some(match output.get("httpStatus") {
+            Some(status) => format!("Radarr answered the ping with HTTP {status}"),
+            None => "Radarr did not answer the ping".to_owned(),
+        })
+    }
+);
 mcp!(
     Ping, McpNoArgs => PingStatus,
     |_args| Ok(((), ())),

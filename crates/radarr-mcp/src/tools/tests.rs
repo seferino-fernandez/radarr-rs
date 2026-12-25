@@ -311,3 +311,18 @@ async fn an_unknown_implementation_names_the_ones_radarr_has() {
         "no indexer implementation is named \"nope\"; the known ones are Newznab, Torznab"
     );
 }
+
+#[tokio::test]
+async fn a_ping_answered_with_an_error_is_a_result() {
+    let server = Radarr::new();
+    server.respond(Method::GET, "/ping", Canned::status(503));
+    let tools = tools_for(&server);
+
+    let result = call(&tools, "radarr_ping_server", json!({})).await;
+
+    assert_eq!(result.is_error, Some(false), "{}", text(&result));
+    assert_eq!(
+        result.structured_content.unwrap(),
+        json!({"status": "error", "httpStatus": 503})
+    );
+}

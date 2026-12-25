@@ -5,7 +5,7 @@ use radarr_core::Method;
 use radarr_core::testing::Canned;
 use serde_json::json;
 
-use crate::common::Radarr;
+use crate::common::{Radarr, radarr};
 
 fn empty_page() -> Canned {
     Canned::json(&json!({"page": 1, "pageSize": 50, "totalRecords": 0, "records": []}))
@@ -138,6 +138,31 @@ fn a_health_error_exits_three() {
     );
     let run = radarr.run(["system", "health"]);
     assert_eq!(run.failure(3), "radarr: health check reports 1 error\n");
+}
+
+#[test]
+fn a_ping_with_an_error_status_exits_one_after_its_output() {
+    let radarr = Radarr::new();
+    radarr.respond(Method::GET, "/ping", Canned::status(503));
+    let run = radarr.run(["-o", "csv", "system", "ping"]);
+
+    assert_eq!(
+        run.failure(1),
+        "radarr: Radarr answered the ping with HTTP 503\n"
+    );
+    assert_eq!(run.out, "status,httpStatus\nerror,503\n");
+}
+
+#[test]
+fn a_ping_without_an_answer_exits_one_after_its_output() {
+    let run = radarr()
+        .env("RADARR_API_KEY", "test-key")
+        .args(["-o", "csv", "system", "ping"])
+        .output();
+
+    assert_eq!(run.status.code(), Some(1), "{run:?}");
+    assert_eq!(run.stderr, b"radarr: Radarr did not answer the ping\n");
+    assert_eq!(run.stdout, b"status,httpStatus\nunreachable,\n");
 }
 
 #[test]
