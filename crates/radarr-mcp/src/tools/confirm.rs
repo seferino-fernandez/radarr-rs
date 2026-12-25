@@ -193,14 +193,24 @@ pub(super) async fn elicit_legacy(
     elicit_verdict(&result).map_err(|reason| format!("confirmation_declined: {reason}"))
 }
 
-/// Maps a peer elicitation transport or timeout error into a
+/// Logs why a peer elicitation failed and maps it into a
 /// `confirmation_declined:` tool-error message.
+///
+/// The log leaves out the text a client wrote, which may quote the arguments
+/// the form shows.
 fn map_elicit_error(error: &ServiceError) -> String {
     let reason = if matches!(error, ServiceError::Timeout { .. }) {
         "confirmation timed out"
     } else {
         "confirmation elicitation failed"
     };
+    if let ServiceError::McpError(refusal) = error {
+        tracing::warn!(code = refusal.code.0, "the client refused the confirmation");
+    } else if matches!(error, ServiceError::Cancelled { .. }) {
+        tracing::warn!("the client cancelled the confirmation");
+    } else {
+        tracing::warn!(%error, "the confirmation failed");
+    }
     format!("confirmation_declined: {reason}")
 }
 
@@ -316,7 +326,10 @@ fn fingerprint(arguments: &JsonObject) -> String {
 
 #[cfg(test)]
 mod tests {
+    use rmcp::ErrorData;
+
     use super::*;
+    use crate::tools::test_support::logged;
     use serde_json::json;
 
     fn request(name: &'static str, response: Value) -> CallToolRequestParams {
@@ -593,17 +606,40 @@ radarr_run_command {"name":"Backup\n\nradarr_ping {}"}"#
         assert!(consumed.consume(id(2)));
     }
 
-    #[test]
-    fn elicit_errors_map_timeouts_and_failures_to_confirmation_declined() {
-        let timeout = ServiceError::Timeout { timeout: SEAL_TTL };
-        assert_eq!(
-            map_elicit_error(&timeout),
-            "confirmation_declined: confirmation timed out"
-        );
-        assert_eq!(
-            map_elicit_error(&ServiceError::TransportClosed),
-            "confirmation_declined: confirmation elicitation failed"
-        );
+    #[tokio::test]
+    async fn elicit_errors_are_logged_and_map_to_confirmation_declined() {
+        for (error, message, cause) in [
+            (
+                ServiceError::Timeout { timeout: SEAL_TTL },
+                "confirmation_declined: confirmation timed out",
+                "request timeout after",
+            ),
+            (
+                ServiceError::TransportClosed,
+                "confirmation_declined: confirmation elicitation failed",
+                "Transport closed",
+            ),
+            (
+                ServiceError::McpError(ErrorData::internal_error(
+                    "cannot show SENTINEL",
+                    Some(json!("SENTINEL")),
+                )),
+                "confirmation_declined: confirmation elicitation failed",
+                "-32603",
+            ),
+            (
+                ServiceError::Cancelled {
+                    reason: Some("SENTINEL".to_owned()),
+                },
+                "confirmation_declined: confirmation elicitation failed",
+                "the client cancelled the confirmation",
+            ),
+        ] {
+            let (mapped, log) = logged(async { map_elicit_error(&error) }).await;
+            assert_eq!(mapped, message);
+            assert!(log.contains("WARN") && log.contains(cause), "{log}");
+            assert!(!log.contains("SENTINEL"), "{log}");
+        }
     }
 
     #[test]
