@@ -134,12 +134,19 @@ fn narrowing(entry: &Entry) -> Option<String> {
         .filter(|key| FILTERS.contains(key) && !required.contains(key))
         .filter(|key| !(needs_movies && *key == "movie_ids"))
         .collect();
+    // With `all`, the tool ignores the page.
+    let smaller_page = if declares("all") {
+        "all: false and a smaller page_size"
+    } else {
+        "a smaller page_size"
+    };
     let ways: Vec<String> = [
-        declares("page_size").then(|| "a smaller page_size".to_owned()),
+        declares("page_size").then(|| smaller_page.to_owned()),
         declares("tail").then(|| "a smaller tail".to_owned()),
         declares("verbose").then(|| "verbose: false".to_owned()),
         needs_movies.then(|| "fewer movie_ids".to_owned()),
         declares("movie_file_ids").then(|| "fewer movie_file_ids".to_owned()),
+        declares("files").then(|| "fewer files".to_owned()),
         (!filters.is_empty()).then(|| format!("a filter ({})", filters.join(", "))),
     ]
     .into_iter()
@@ -311,6 +318,14 @@ mod tests {
                 "radarr_list_queue",
                 "; narrow the call with a smaller page_size, verbose: false or a filter \
                  (movie_ids, protocol, status)",
+            ),
+            (
+                "radarr_list_exclusions",
+                "; narrow the call with all: false and a smaller page_size or verbose: false",
+            ),
+            (
+                "radarr_reprocess_manual_import",
+                "; narrow the call with fewer files",
             ),
             (
                 "radarr_get_log_file",

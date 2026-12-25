@@ -56,7 +56,7 @@ impl Server {
     /// Logs to the process's stderr, then serves over stdio until the client
     /// disconnects.
     fn serve(self) -> ExitCode {
-        let (subscriber, ignored) = self
+        let (subscriber, invalid_level) = self
             .logging
             .coloured(
                 io::stderr().is_terminal(),
@@ -66,7 +66,7 @@ impl Server {
         if let Err(error) = tracing::subscriber::set_global_default(subscriber) {
             return fail(&mut io::stderr(), error);
         }
-        announce(&ignored, self.read_only);
+        announce(invalid_level.as_deref(), self.read_only);
         match stdio::serve(self.tools) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => fail(&mut io::stderr(), error),
@@ -119,6 +119,13 @@ pub(crate) fn start(
         args.log_level(),
         config.core.log.level.as_deref(),
     );
+    if let Some(error) = logging.unparsable() {
+        // A closed stderr leaves nothing to report to.
+        let _unreported = writeln!(
+            err,
+            "radarr-mcp: warning: RUST_LOG does not parse; ignoring it: {error}"
+        );
+    }
     shared::apply_read_only_flag(&mut config, &args);
     let client = match RadarrClient::from_config(&config.core) {
         Ok(client) => client,
@@ -417,6 +424,29 @@ mod tests {
         let server = server(&["-q", "--config", path_of(&config)], &env);
         let log = startup_log(server.logging, server.read_only);
         assert!(log.contains("radarr-mcp starting"), "{log}");
+    }
+
+    #[test]
+    fn an_unparsable_rust_log_warns_once_at_every_level() {
+        let env = MapEnv::new()
+            .with("RADARR_API_KEY", "test-key")
+            .with("RUST_LOG", "=[bad");
+        let config = empty_config();
+        for flags in [&[][..], &["-q"], &["-v"]] {
+            let mut args = vec!["--config", path_of(&config)];
+            args.extend(flags);
+            let mut err = Vec::new();
+            let Startup::Serve(_) = start(&argv(&args), &env, None, &mut Vec::new(), &mut err)
+            else {
+                panic!("{flags:?} started no server");
+            };
+            assert_eq!(
+                String::from_utf8(err).unwrap(),
+                "radarr-mcp: warning: RUST_LOG does not parse; ignoring it: \
+                 invalid filter directive\n",
+                "{flags:?}"
+            );
+        }
     }
 
     #[test]
