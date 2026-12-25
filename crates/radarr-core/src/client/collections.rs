@@ -3,6 +3,8 @@
 use reqwest::Method;
 
 use super::handle::handle;
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, models};
 
 handle! {
@@ -36,6 +38,10 @@ impl Collections<'_> {
     }
 
     /// `GET /api/v3/collection/{id}`: returns one collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn get(&self, id: models::CollectionId) -> Result<models::CollectionResource> {
         self.client
             .route(Method::GET, "/api/v3/collection/{id}")
@@ -48,6 +54,10 @@ impl Collections<'_> {
     /// `PUT /api/v3/collection/{id}`: replaces one collection.
     ///
     /// The body's own id is set to `id` before sending.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn update(
         &self,
         id: models::CollectionId,

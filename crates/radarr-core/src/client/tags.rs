@@ -3,6 +3,8 @@
 use reqwest::Method;
 
 use super::Resources;
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, models};
 
 /// Tag operations, from [`RadarrClient::tags`](super::RadarrClient::tags).
@@ -35,6 +37,10 @@ impl Tags<'_> {
 
     /// `GET /api/v3/tag/detail/{id}`: returns one tag with the resources that
     /// reference it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn detail(&self, id: models::TagId) -> Result<models::TagDetailsResource> {
         self.client
             .route(Method::GET, "/api/v3/tag/detail/{id}")

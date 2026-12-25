@@ -4,6 +4,8 @@ use reqwest::Method;
 
 use super::handle::handle;
 use super::{Paging, paged};
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, models};
 
 handle! {
@@ -68,6 +70,10 @@ impl Blocklist<'_> {
     }
 
     /// `DELETE /api/v3/blocklist/{id}`: removes one blocklist entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn delete(&self, id: models::BlocklistId) -> Result<()> {
         self.client
             .route(Method::DELETE, "/api/v3/blocklist/{id}")

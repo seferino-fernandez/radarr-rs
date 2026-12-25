@@ -48,6 +48,10 @@ impl Commands<'_> {
 
     /// `GET /api/v3/command/{id}`: returns one command; poll its `status` and
     /// `result`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn get(&self, id: models::CommandId) -> Result<models::CommandResource> {
         self.client
             .route(Method::GET, "/api/v3/command/{id}")
@@ -58,6 +62,10 @@ impl Commands<'_> {
     }
 
     /// `DELETE /api/v3/command/{id}`: cancels a queued or running command.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn cancel(&self, id: models::CommandId) -> Result<()> {
         self.client
             .route(Method::DELETE, "/api/v3/command/{id}")

@@ -56,6 +56,10 @@ impl MovieFiles<'_> {
     }
 
     /// `GET /api/v3/moviefile/{id}`: returns one movie file.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn get(&self, id: models::MovieFileId) -> Result<models::MovieFileResource> {
         self.client
             .route(Method::GET, "/api/v3/moviefile/{id}")
@@ -75,6 +79,10 @@ impl MovieFiles<'_> {
     /// `releaseGroup` only when it is non-null and `sceneName` only when it is
     /// a scene title. Start from [`get`](Self::get)'s output, edit it, and
     /// send the whole object.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn update(
         &self,
         id: models::MovieFileId,
@@ -123,6 +131,10 @@ impl MovieFiles<'_> {
     }
 
     /// `DELETE /api/v3/moviefile/{id}`: deletes a movie file from disk.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn delete(&self, id: models::MovieFileId) -> Result<()> {
         self.client
             .route(Method::DELETE, "/api/v3/moviefile/{id}")
