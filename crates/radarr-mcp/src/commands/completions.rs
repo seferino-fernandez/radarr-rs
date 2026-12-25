@@ -142,12 +142,13 @@ mod tests {
         }
     }
 
-    /// The exit status and the error text of a static and of a dynamic
-    /// completion request whose output fails with `kind`.
-    fn failed_writes(kind: io::ErrorKind) -> [(ExitCode, String); 2] {
+    /// The exit status and the error text of a static completion, a dynamic
+    /// completion and a help request whose output fails with `kind`.
+    fn failed_writes(kind: io::ErrorKind) -> [(ExitCode, String); 3] {
         [
             (&["radarr-mcp", "completions", "bash"][..], MapEnv::new()),
             (&["radarr-mcp"], MapEnv::new().with("COMPLETE", "bash")),
+            (&["radarr-mcp", "--help"], MapEnv::new()),
         ]
         .map(|(args, env)| {
             let argv: Vec<OsString> = args.iter().map(OsString::from).collect();
@@ -160,14 +161,14 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_pipe_ends_a_completion_script_quietly() {
+    fn a_closed_pipe_ends_the_output_quietly() {
         for ended in failed_writes(io::ErrorKind::BrokenPipe) {
             assert_eq!(ended, (ExitCode::SUCCESS, String::new()));
         }
     }
 
     #[test]
-    fn a_completion_script_that_cannot_be_written_is_reported_and_exits_1() {
+    fn output_that_cannot_be_written_is_reported_and_exits_1() {
         for (code, err) in failed_writes(io::ErrorKind::StorageFull) {
             assert_eq!(code, ExitCode::FAILURE);
             assert_eq!(

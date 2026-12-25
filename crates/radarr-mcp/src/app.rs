@@ -130,7 +130,7 @@ pub(crate) fn start(
     }))
 }
 
-/// Writes completion output to `out` and returns the exit status. A closed
+/// Writes completion or help output to `out` and returns the exit status. A closed
 /// pipe is a normal end of output; any other failed write is an error.
 fn print(output: &[u8], out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
     match out.write_all(output).and_then(|()| out.flush()) {
@@ -141,15 +141,14 @@ fn print(output: &[u8], out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
     }
 }
 
-/// Writes clap's help, version or usage error, and returns its status.
+/// Writes clap's help, version or usage error, and returns the exit status.
 fn clap_exit(error: &clap::Error, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
-    let text = error.render();
-    // A closed stream leaves nothing to report the failure on.
-    let _unreported = if error.use_stderr() {
-        write!(err, "{text}")
-    } else {
-        write!(out, "{text}")
-    };
+    let text = error.render().to_string();
+    if !error.use_stderr() {
+        return print(text.as_bytes(), out, err);
+    }
+    // A closed stderr leaves nothing to report the failure on.
+    let _unreported = err.write_all(text.as_bytes());
     u8::try_from(error.exit_code()).map_or(ExitCode::FAILURE, ExitCode::from)
 }
 
