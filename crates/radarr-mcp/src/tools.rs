@@ -25,5 +25,7 @@ mod server;
 mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod verbose_tests;
 
 pub(crate) use handler::AppTools;

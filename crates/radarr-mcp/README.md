@@ -40,8 +40,8 @@ happens:
 
 The form asks what the call is about to do: the ids it acts on and what its
 arguments will do, the ones left out included. A blank line follows, then the
-tool name and the arguments the client sent, as one line of JSON sorted by key
-with no value changed or shortened:
+tool name and the arguments the client sent, as one line of JSON in the order
+sent, with no value changed or shortened:
 
 ```text
 Remove queue item 5 and delete its download from the download client?
@@ -129,8 +129,8 @@ Use `radarr_browse_filesystem` to find a path on the Radarr host before adding a
 
 Every tool comes from the shared operation catalogue. Titles are sentence case,
 annotations come from each operation's safety policy, and every tool advertises
-an output schema. Tools with a `verbose` argument return compact summaries unless
-it is true. `radarr_bulk_edit_providers` always does, and
+an output schema. Tools with a `verbose` argument return compact summaries, a
+choice of fields as Radarr sent them, unless it is true. `radarr_bulk_edit_providers` always does, and
 `radarr_get_provider_schema` with an `implementation` returns the whole template;
 other lists return whole records. Paged lists take `page` (from 1) and `page_size`
 (1 to 100, default 25), and return Radarr's page object: `records`, `page`,

@@ -82,8 +82,8 @@ async fn list_movies_pages_when_only_a_page_or_a_size_is_given() {
             .collect();
         assert_eq!(listed_ids, ids, "{page:?} {page_size:?}");
         assert_eq!(listed.page, Some(shown_page));
-        assert_eq!(listed.page_size, page_size.map(u32::cast_signed));
-        assert_eq!(listed.total_records, Some(3));
+        assert_eq!(listed.page_size, page_size);
+        assert_eq!(listed.total_records, 3);
     }
 }
 

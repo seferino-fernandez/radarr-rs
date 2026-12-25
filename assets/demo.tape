@@ -44,7 +44,7 @@ Sleep 500ms
 Enter
 Sleep 4s
 
-Type `clear && radarr -o json movies list | jq -r '.items[] | [.year, .title] | @tsv'`
+Type `clear && radarr -o json movies list | jq -r '.[] | [.year, .title] | @tsv'`
 Sleep 500ms
 Enter
 Sleep 5s

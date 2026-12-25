@@ -43,7 +43,7 @@ fn queued_command(id: i32, name: &str) -> Value {
 }
 
 #[test]
-fn commands_run_sends_body_fields_next_to_the_name_and_prints_a_queued_receipt() {
+fn commands_run_sends_body_fields_next_to_the_name_and_prints_the_command() {
     let server = queuing(61, "Backup");
 
     let run = server.run([
@@ -58,14 +58,11 @@ fn commands_run_sends_body_fields_next_to_the_name_and_prints_a_queued_receipt()
     ]);
     assert_eq!(
         run.failure(4),
-        "radarr: run queued as command 61; follow it with `radarr commands get 61`\n"
+        "radarr: Backup is queued as command 61; follow it with `radarr commands get 61`\n"
     );
     let printed: Value = serde_json::from_str(&run.out).expect("json stdout");
     assert_eq!(posted(&server), [Some(json!({"name": "Backup", "x": 1}))]);
-    assert_eq!(
-        printed,
-        json!({"operation": "run", "commandIds": [61], "count": 1, "queued": true})
-    );
+    assert_eq!(printed, queued_command(61, "Backup"));
 }
 
 #[test]
@@ -81,19 +78,13 @@ fn commands_run_rejects_a_non_object_body_without_a_request() {
 }
 
 #[test]
-fn commands_run_table_prints_the_queued_receipt() {
+fn commands_run_table_prints_the_queued_command() {
     let server = queuing(61, "Backup");
 
     let run = server.run(["-y", "commands", "run", "Backup"]);
     run.failure(4);
     let table = &run.out;
     assert_eq!(posted(&server), [Some(json!({"name": "Backup"}))]);
-    assert!(
-        table.contains("| Operation | Command ID | Count | Queued |"),
-        "{table}"
-    );
-    assert!(
-        table.contains("| run       | 61         | 1     | Yes    |"),
-        "{table}"
-    );
+    assert!(table.contains("| ID | Name   | Status | "), "{table}");
+    assert!(table.contains("| 61 | Backup | queued | "), "{table}");
 }

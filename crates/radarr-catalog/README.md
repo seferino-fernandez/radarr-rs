@@ -87,7 +87,8 @@ what a call will do from its parameters.
   paged lists, and a tool result with an output schema. Paged lists are
   Radarr's page object (`ShownPage`), other lists `Items { items, count }`.
   Operations with a `verbose` argument return compact views
-  (`views::MovieSummary` and the like) unless it is true. The bulk edit of
+  (`views::MovieSummary` and the like), whose fields hold what Radarr sent,
+  unless it is true. The bulk edit of
   providers always does, and the schema of one `implementation` never does; other
   lists hold whole records.
 

@@ -1,11 +1,10 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
-Operation,Command ID,Count,Queued
-search,9,1,true
+id,name,status,result,trigger,queued,ended,message
+9,Command,queued,,,,,
 ␄
 exit 4
-radarr: search queued as command 9; follow it with `radarr commands get 9`
+radarr: Command is queued as command 9; follow it with `radarr commands get 9`
 ␄

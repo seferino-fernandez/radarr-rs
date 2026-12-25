@@ -2,6 +2,6 @@
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
-Operation,Release GUID,Count,Queued
-grab,https://nzb.example/details/abc123,1,false
+guid,indexerId,title,size,quality,approved
+https://nzb.example/details/abc123,7,,,,
 ␄

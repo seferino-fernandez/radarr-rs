@@ -132,7 +132,8 @@ fn composes_its_output(name: &str, view: View) -> bool {
 
 /// `body` with fields a typed resource cannot hold, or would write another
 /// way, in every object at its top: a null, a zero id, a time with an offset,
-/// an unknown field, and an order that is not alphabetical.
+/// an unknown field, and an order that is not alphabetical. A list gets one
+/// more item, so that an operation that drops one shows.
 fn unusual(body: &Value) -> Value {
     let fields = |object: &serde_json::Map<String, Value>| {
         let mut unusual = json!({
@@ -145,8 +146,20 @@ fn unusual(body: &Value) -> Value {
         unusual
     };
     match body {
-        Value::Array(items) if items.is_empty() => json!([unusual(&json!({}))]),
-        Value::Array(items) => items.iter().map(unusual).collect(),
+        Value::Array(items) => {
+            let mut another = json!({ "zeta": "another" });
+            if let (Some(another), Some(Value::Object(first))) =
+                (another.as_object_mut(), items.first())
+            {
+                another.extend(first.clone());
+            }
+            let empty = items.is_empty().then(|| fields(&serde_json::Map::new()));
+            empty
+                .into_iter()
+                .chain(items.iter().map(unusual))
+                .chain([another])
+                .collect()
+        }
         Value::Object(object) => match object.get("records") {
             Some(records) => {
                 let mut page = object.clone();
@@ -161,7 +174,8 @@ fn unusual(body: &Value) -> Value {
 }
 
 /// Runs `O` with an [`unusual`] last reply, and says how the output differs
-/// from it, or from the one item of it the operation picks.
+/// from it, or, for an operation that can pick one template of a schema, from
+/// every item of it.
 async fn changed_output<O: Operation>(
     params: O::Params,
     mut replies: Vec<(&str, &str, Reply)>,
@@ -179,14 +193,11 @@ async fn changed_output<O: Operation>(
         Ok(output) => output.to_string(),
         Err(failure) => failure,
     };
-    let picked: Vec<String> = sent
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(Value::to_string)
-        .collect();
+    let items = sent.as_array().filter(|_| name.ends_with("_schema"));
+    let templates: Vec<String> = items.into_iter().flatten().map(Value::to_string).collect();
     let sent = sent.to_string();
-    (output != sent && !picked.contains(&output)).then(|| format!("{name}: {sent} became {output}"))
+    (output != sent && !templates.contains(&output))
+        .then(|| format!("{name}: {sent} became {output}"))
 }
 
 /// Runs `O` and asserts it succeeds after sending exactly `expected`.

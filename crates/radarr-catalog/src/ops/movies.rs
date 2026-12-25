@@ -17,7 +17,7 @@ use radarr_core::{RadarrClient, Received};
 use crate::Items;
 #[cfg(feature = "cli")]
 use crate::cli::{WholeListPageArgs, read_json, read_json_array};
-use crate::listing::{part, positions};
+use crate::listing::{CutPage, positions};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{
@@ -357,7 +357,7 @@ impl Operation for List {
             .movies()
             .list_range(query, positions(&paging))
             .await?;
-        Ok(Listing::Cut(part(
+        Ok(Listing::Cut(CutPage::new(
             range.records,
             range.total_records,
             &paging,

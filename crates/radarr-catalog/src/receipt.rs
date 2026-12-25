@@ -3,37 +3,15 @@
 use serde::Serialize;
 use serde::ser::{SerializeMap, Serializer};
 
-/// What a write did: the operation, the ids it targeted, how many, and
-/// whether Radarr only queued the work.
+/// What a write did: the operation, the ids it targeted and how many.
 ///
-/// It serializes as `{"operation": "delete", "movieIds": [5], "count": 1,
-/// "queued": false}`; a receipt without ids drops the id key.
+/// It serializes as `{"operation": "delete", "movieIds": [5], "count": 1}`; a
+/// receipt without ids drops the id key.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Receipt {
     operation: &'static str,
-    ids: Option<(&'static str, Targets)>,
+    ids: Option<(&'static str, Vec<i32>)>,
     count: usize,
-    queued: bool,
-}
-
-/// What a receipt's id key holds: numeric ids, or the guids of things Radarr
-/// numbers no other way, such as releases.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(untagged)]
-pub enum Targets {
-    /// Numeric ids, such as movie ids.
-    Ids(Vec<i32>),
-    /// Guids, such as release guids.
-    Guids(Vec<String>),
-}
-
-impl Targets {
-    fn len(&self) -> usize {
-        match self {
-            Self::Ids(ids) => ids.len(),
-            Self::Guids(guids) => guids.len(),
-        }
-    }
 }
 
 impl Receipt {
@@ -45,30 +23,11 @@ impl Receipt {
         key: &'static str,
         ids: impl IntoIterator<Item = I>,
     ) -> Self {
-        Self::targets(
-            operation,
-            key,
-            Targets::Ids(ids.into_iter().map(Into::into).collect()),
-        )
-    }
-
-    /// Creates a receipt for `guids`, serialized under `key` (such as
-    /// `releaseGuids`), in the order given.
-    #[must_use]
-    pub fn guids(
-        operation: &'static str,
-        key: &'static str,
-        guids: impl IntoIterator<Item = String>,
-    ) -> Self {
-        Self::targets(operation, key, Targets::Guids(guids.into_iter().collect()))
-    }
-
-    fn targets(operation: &'static str, key: &'static str, targets: Targets) -> Self {
+        let ids: Vec<i32> = ids.into_iter().map(Into::into).collect();
         Self {
             operation,
-            count: targets.len(),
-            ids: Some((key, targets)),
-            queued: false,
+            count: ids.len(),
+            ids: Some((key, ids)),
         }
     }
 
@@ -80,16 +39,6 @@ impl Receipt {
             operation,
             ids: None,
             count,
-            queued: false,
-        }
-    }
-
-    /// Marks the receipt as work Radarr queued as a command.
-    #[must_use]
-    pub fn into_queued(self) -> Self {
-        Self {
-            queued: true,
-            ..self
         }
     }
 
@@ -99,24 +48,16 @@ impl Receipt {
         self.operation
     }
 
-    /// Returns the id key and the targeted ids or guids, when the receipt has
-    /// any.
+    /// Returns the id key and the targeted ids, when the receipt has any.
     #[must_use]
-    pub fn target(&self) -> Option<(&'static str, &Targets)> {
-        self.ids.as_ref().map(|(key, targets)| (*key, targets))
+    pub fn target(&self) -> Option<(&'static str, &[i32])> {
+        self.ids.as_ref().map(|(key, ids)| (*key, ids.as_slice()))
     }
 
     /// Returns how many things the operation affected.
     #[must_use]
     pub const fn affected(&self) -> usize {
         self.count
-    }
-
-    /// Returns whether Radarr queued the work as a command instead of
-    /// finishing it.
-    #[must_use]
-    pub const fn queued(&self) -> bool {
-        self.queued
     }
 }
 
@@ -128,7 +69,6 @@ impl Serialize for Receipt {
             map.serialize_entry(key, ids)?;
         }
         map.serialize_entry("count", &self.count)?;
-        map.serialize_entry("queued", &self.queued)?;
         map.end()
     }
 }
@@ -142,14 +82,13 @@ impl schemars::JsonSchema for Receipt {
     fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         schemars::json_schema!({
             "type": "object",
-            "description": "What the write did; the ids sit under a `<noun>Ids` key, or the guids under a `<noun>Guids` key.",
+            "description": "What the write did; the ids sit under a `<noun>Ids` key.",
             "properties": {
                 "operation": { "type": "string" },
-                "count": { "type": "integer", "minimum": 0 },
-                "queued": { "type": "boolean" }
+                "count": { "type": "integer", "minimum": 0 }
             },
-            "required": ["operation", "count", "queued"],
-            "additionalProperties": { "type": "array", "items": { "type": ["integer", "string"] } }
+            "required": ["operation", "count"],
+            "additionalProperties": { "type": "array", "items": { "type": "integer" } }
         })
     }
 }
@@ -159,7 +98,7 @@ mod tests {
     use radarr_core::models::MovieId;
     use serde_json::json;
 
-    use super::{Receipt, Targets};
+    use super::Receipt;
 
     #[test]
     fn an_id_receipt_serializes_its_ids_under_the_noun_key() {
@@ -167,25 +106,9 @@ mod tests {
         let receipt = Receipt::ids("bulk-delete", "movieIds", ids);
         assert_eq!(
             serde_json::to_value(&receipt).unwrap(),
-            json!({ "operation": "bulk-delete", "movieIds": [5, 9], "count": 2, "queued": false })
+            json!({ "operation": "bulk-delete", "movieIds": [5, 9], "count": 2 })
         );
-        assert_eq!(
-            receipt.target(),
-            Some(("movieIds", &Targets::Ids(vec![5, 9])))
-        );
-    }
-
-    #[test]
-    fn a_guid_receipt_serializes_its_guids_under_the_noun_key() {
-        let receipt = Receipt::guids("grab", "releaseGuids", ["abc".to_owned()]);
-        assert_eq!(
-            serde_json::to_value(&receipt).unwrap(),
-            json!({ "operation": "grab", "releaseGuids": ["abc"], "count": 1, "queued": false })
-        );
-        assert_eq!(
-            receipt.target(),
-            Some(("releaseGuids", &Targets::Guids(vec!["abc".to_owned()])))
-        );
+        assert_eq!(receipt.target(), Some(("movieIds", &[5, 9][..])));
     }
 
     #[test]
@@ -193,17 +116,9 @@ mod tests {
         let receipt = Receipt::count("clear", 3);
         assert_eq!(
             serde_json::to_value(&receipt).unwrap(),
-            json!({ "operation": "clear", "count": 3, "queued": false })
+            json!({ "operation": "clear", "count": 3 })
         );
         assert_eq!(receipt.affected(), 3);
-        assert!(!receipt.queued());
         assert_eq!(receipt.operation(), "clear");
-    }
-
-    #[test]
-    fn a_queued_receipt_says_so() {
-        let receipt = Receipt::count("refresh", 1).into_queued();
-        assert!(receipt.queued());
-        assert_eq!(serde_json::to_value(&receipt).unwrap()["queued"], true);
     }
 }

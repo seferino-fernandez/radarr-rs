@@ -1,17 +1,13 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
-  "operation": "rename",
-  "commandIds": [
-    9
-  ],
-  "count": 1,
-  "queued": true
+  "id": 9,
+  "name": "Command",
+  "status": "queued"
 }
 ␄
 exit 4
-radarr: rename queued as command 9; follow it with `radarr commands get 9`
+radarr: Command is queued as command 9; follow it with `radarr commands get 9`
 ␄

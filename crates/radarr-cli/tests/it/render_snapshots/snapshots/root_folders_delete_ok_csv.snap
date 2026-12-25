@@ -1,8 +1,7 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
-Operation,Root Folder ID,Count,Queued
-delete,3,1,false
+Operation,Root Folder ID,Count
+delete,3,1
 ␄

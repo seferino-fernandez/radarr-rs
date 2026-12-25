@@ -1,11 +1,10 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
-+-----------+----------+-------+--------+
-| Operation | Movie ID | Count | Queued |
-+=======================================+
-| delete    | 7        | 1     | No     |
-+-----------+----------+-------+--------+
++-----------+----------+-------+
+| Operation | Movie ID | Count |
++==============================+
+| delete    | 7        | 1     |
++-----------+----------+-------+
 ␄

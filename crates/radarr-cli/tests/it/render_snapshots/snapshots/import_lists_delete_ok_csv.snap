@@ -1,8 +1,7 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
-Operation,Import List ID,Count,Queued
-delete,3,1,false
+Operation,Import List ID,Count
+delete,3,1
 ␄

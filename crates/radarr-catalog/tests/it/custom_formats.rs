@@ -38,7 +38,7 @@ async fn delete_custom_format_deletes_it_and_reports_the_id() {
     );
     assert_eq!(
         output,
-        json!({ "operation": "delete", "customFormatIds": [5], "count": 1, "queued": false })
+        json!({ "operation": "delete", "customFormatIds": [5], "count": 1 })
     );
 }
 
@@ -77,6 +77,6 @@ async fn bulk_delete_custom_formats_deletes_them_and_reports_the_ids() {
     assert_eq!(common::body(&server, 0), json!({ "ids": [1, 2] }));
     assert_eq!(
         output,
-        json!({ "operation": "bulk-delete", "customFormatIds": [1, 2], "count": 2, "queued": false })
+        json!({ "operation": "bulk-delete", "customFormatIds": [1, 2], "count": 2 })
     );
 }

@@ -29,12 +29,12 @@ fn custom_formats_bulk_delete_sends_ids_and_prints_receipt() {
     let receipt: Value = serde_json::from_str(&output).expect("JSON receipt");
     assert_eq!(
         receipt,
-        json!({"operation": "bulk-delete", "customFormatIds": [1, 2], "count": 2, "queued": false})
+        json!({"operation": "bulk-delete", "customFormatIds": [1, 2], "count": 2})
     );
     let csv = stdout_of(radarr(&server).args([&["--output", "csv"][..], &args].concat()));
     assert_eq!(
         csv,
-        "Operation,Custom Format ID,Count,Queued\nbulk-delete,1,2,false\nbulk-delete,2,2,false\n"
+        "Operation,Custom Format ID,Count\nbulk-delete,1,2\nbulk-delete,2,2\n"
     );
     server.verify();
 }
@@ -206,34 +206,33 @@ fn search_movies_comma_delimited_movie_ids_post_one_movies_search_and_exit_queue
         ])
         .assert()
         .code(4)
-        .stderr("radarr: search queued as command 9; follow it with `radarr commands get 9`\n")
+        .stderr(
+            "radarr: MoviesSearch is queued as command 9; follow it with `radarr commands get 9`\n",
+        )
         .get_output()
         .stdout
         .clone();
     let printed: Value = serde_json::from_slice(&output).expect("JSON stdout");
-    assert_eq!(
-        printed,
-        json!({"operation": "search", "commandIds": [9], "count": 1, "queued": true})
-    );
+    assert_eq!(printed, movies_search_queued());
     server.verify();
 }
 
 #[test]
-fn rss_sync_exits_queued_with_a_queued_receipt() {
+fn rss_sync_prints_the_command_and_exits_queued() {
     let server = Server::new();
     server
         .mock(Method::POST, "/api/v3/command")
         .body(&json!({"name": "RssSync"}))
         .times(2)
         .reply(Canned::status(201).with_json(&rss_sync()));
+    let command = serde_json::to_string_pretty(&rss_sync()).expect("a JSON text");
     for (format, expected) in [
-        (
-            "json",
-            "{\n  \"operation\": \"rss-sync\",\n  \"commandIds\": [\n    8\n  ],\n  \"count\": 1,\n  \"queued\": true\n}\n",
-        ),
+        ("json", format!("{command}\n")),
         (
             "csv",
-            "Operation,Command ID,Count,Queued\nrss-sync,8,1,true\n",
+            "id,name,status,result,trigger,queued,ended,message\n\
+             8,RssSync,started,unknown,scheduled,2026-01-14T04:35:00Z,,Starting RSS Sync\n"
+                .to_owned(),
         ),
     ] {
         radarr(&server)
@@ -242,7 +241,7 @@ fn rss_sync_exits_queued_with_a_queued_receipt() {
             .code(4)
             .stdout(expected)
             .stderr(
-                "radarr: rss-sync queued as command 8; follow it with `radarr commands get 8`\n",
+                "radarr: RssSync is queued as command 8; follow it with `radarr commands get 8`\n",
             );
     }
     server.verify();
@@ -354,7 +353,7 @@ fn movies_delete_json_prints_receipt() {
         .assert()
         .success()
         .stdout(
-            "{\n  \"operation\": \"delete\",\n  \"movieIds\": [\n    5\n  ],\n  \"count\": 1,\n  \"queued\": false\n}\n",
+            "{\n  \"operation\": \"delete\",\n  \"movieIds\": [\n    5\n  ],\n  \"count\": 1\n}\n",
         );
     server.verify();
 }
@@ -379,9 +378,9 @@ fn movies_bulk_delete_csv_prints_one_row_per_id() {
         .assert()
         .success()
         .stdout(
-            "Operation,Movie ID,Count,Queued\n\
-             bulk-delete,1,2,false\n\
-             bulk-delete,2,2,false\n",
+            "Operation,Movie ID,Count\n\
+             bulk-delete,1,2\n\
+             bulk-delete,2,2\n",
         );
     server.verify();
 }
@@ -439,7 +438,7 @@ fn blocklist_clear_json_counts_cleared_entries() {
         .args(["--output", "json", "-y", "blocklist", "clear"])
         .assert()
         .success()
-        .stdout("{\n  \"operation\": \"clear\",\n  \"count\": 3,\n  \"queued\": false\n}\n");
+        .stdout("{\n  \"operation\": \"clear\",\n  \"count\": 3\n}\n");
     server.verify();
 }
 
@@ -524,9 +523,9 @@ fn queue_delete_csv_prints_one_queue_item_row_per_id() {
         .assert()
         .success()
         .stdout(
-            "Operation,Queue Item ID,Count,Queued\n\
-             delete,3,2,false\n\
-             delete,4,2,false\n",
+            "Operation,Queue Item ID,Count\n\
+             delete,3,2\n\
+             delete,4,2\n",
         );
     server.verify();
 }
@@ -542,11 +541,11 @@ fn custom_formats_delete_table_prints_receipt_table_not_json() {
     assert!(!stdout.contains('{'), "table mode printed JSON: {stdout}");
     assert_eq!(
         stdout,
-        "+-----------+------------------+-------+--------+\n\
-         | Operation | Custom Format ID | Count | Queued |\n\
-         +===============================================+\n\
-         | delete    | 2                | 1     | No     |\n\
-         +-----------+------------------+-------+--------+\n"
+        "+-----------+------------------+-------+\n\
+         | Operation | Custom Format ID | Count |\n\
+         +======================================+\n\
+         | delete    | 2                | 1     |\n\
+         +-----------+------------------+-------+\n"
     );
     server.verify();
 }
@@ -640,7 +639,7 @@ fn download_clients_test_all_csv_prints_raw_bools() {
 }
 
 #[test]
-fn releases_grab_json_prints_a_receipt_keyed_by_the_guid() {
+fn releases_grab_json_prints_what_radarr_echoes() {
     let server = Server::new();
     let grab = json!({"guid": "https://nzb.example/details/abc123", "indexerId": 9});
     server
@@ -661,14 +660,12 @@ fn releases_grab_json_prints_a_receipt_keyed_by_the_guid() {
         ])
         .assert()
         .success()
-        .stdout(
-            "{\n  \"operation\": \"grab\",\n  \"releaseGuids\": [\n    \"https://nzb.example/details/abc123\"\n  ],\n  \"count\": 1,\n  \"queued\": false\n}\n",
-        );
+        .stdout("{\n  \"guid\": \"https://nzb.example/details/abc123\",\n  \"indexerId\": 9\n}\n");
     server.verify();
 }
 
 #[test]
-fn releases_grab_csv_prints_the_receipt_row() {
+fn releases_grab_csv_prints_the_release_row() {
     let server = Server::new();
     let grab = json!({"guid": "https://nzb.example/details/abc123", "indexerId": 9});
     server
@@ -690,8 +687,8 @@ fn releases_grab_csv_prints_the_receipt_row() {
         .assert()
         .success()
         .stdout(
-            "Operation,Release GUID,Count,Queued\n\
-             grab,https://nzb.example/details/abc123,1,false\n",
+            "guid,indexerId,title,size,quality,approved\n\
+             https://nzb.example/details/abc123,9,,,,\n",
         );
     server.verify();
 }
