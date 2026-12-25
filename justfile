@@ -26,10 +26,13 @@ test:
     cargo test --locked --workspace --doc
     cargo test --locked --workspace --doc --all-features
 
-# Lint with Clippy, denying warnings, with all features and with default features
+# Lint with Clippy, denying warnings, with all and default features, and radarr-catalog with none and each of its features
 lint:
     cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
     cargo clippy --locked --workspace --all-targets -- -D warnings
+    cargo clippy --locked -p radarr-catalog --all-targets --no-default-features -- -D warnings
+    cargo clippy --locked -p radarr-catalog --all-targets --features cli -- -D warnings
+    cargo clippy --locked -p radarr-catalog --all-targets --features mcp -- -D warnings
 
 # Build the API docs with default features and with all features, failing on rustdoc warnings
 doc:
