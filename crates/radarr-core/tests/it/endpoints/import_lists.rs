@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::providers::ImportList;
@@ -74,13 +73,11 @@ async fn import_list_test_reports_valid() {
     );
     common::assert_query(&server, "GET", "/api/v3/importlist/1", &[]);
     common::assert_query(&server, "POST", "/api/v3/importlist/test", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/importlist/test")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "POST /api/v3/importlist/test"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/importlist/test",
+        &expected_body_1,
     );
 }
 
@@ -128,13 +125,11 @@ async fn import_list_test_surfaces_validation_failures() {
     );
     common::assert_query(&server, "GET", "/api/v3/importlist/2", &[]);
     common::assert_query(&server, "POST", "/api/v3/importlist/test", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/importlist/test")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "POST /api/v3/importlist/test"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/importlist/test",
+        &expected_body_1,
     );
 }
 
@@ -231,17 +226,6 @@ async fn import_list_get_parses_resource() {
         serde_json::from_value::<models::ImportListResource>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/importlist/13", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/importlist/13",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }
 
 #[tokio::test]
@@ -265,26 +249,5 @@ async fn import_list_testall_without_blank_names_skips_list() {
     assert_eq!(result, Vec::new());
     common::assert_query(&server, "POST", "/api/v3/importlist/testall", &[]);
     assert_eq!(server.requests().len(), 1);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/importlist/testall",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/importlist",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        0
-    );
+    common::assert_count(&server, &Method::GET, "/api/v3/importlist", 0);
 }

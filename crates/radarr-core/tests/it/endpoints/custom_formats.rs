@@ -1,4 +1,3 @@
-use super::includes;
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -40,15 +39,11 @@ async fn custom_format_create_returns_assigned_id() {
     let created = client.custom_formats().create(cf).await.unwrap();
     assert_eq!(created.id, Some(common::id(42)));
     common::assert_query(&server, "POST", "/api/v3/customformat", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/customformat")
-            .into_iter()
-            .filter(|request| request
-                .body()
-                .is_some_and(|body| includes(body, &expected_body_1)))
-            .count(),
-        0,
-        "POST /api/v3/customformat"
+    common::assert_partial_body(
+        &server,
+        &Method::POST,
+        "/api/v3/customformat",
+        &expected_body_1,
     );
 }
 
@@ -75,15 +70,11 @@ async fn custom_format_update_round_trips() {
         .unwrap();
     assert_eq!(updated.name, Some("Remux Tier v2".to_string()));
     common::assert_query(&server, "PUT", "/api/v3/customformat/42", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::PUT, "/api/v3/customformat/42")
-            .into_iter()
-            .filter(|request| request
-                .body()
-                .is_some_and(|body| includes(body, &expected_body_1)))
-            .count(),
-        0,
-        "PUT /api/v3/customformat/42"
+    common::assert_partial_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/customformat/42",
+        &expected_body_1,
     );
 }
 

@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -62,17 +61,11 @@ async fn root_folder_add_posts_path() {
         .unwrap();
     assert_eq!(folder.id, Some(common::id(7)));
     common::assert_query(&server, "POST", "/api/v3/rootfolder", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/rootfolder",
-            &Matching {
-                body: Some(&serde_json::json!({ "path": "/data/movies" })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching POST request"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/rootfolder",
+        &serde_json::json!({ "path": "/data/movies" }),
     );
 }
 

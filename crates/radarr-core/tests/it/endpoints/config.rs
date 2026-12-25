@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::client::NamingExamplesQuery;
@@ -63,13 +62,11 @@ async fn naming_config_set_round_trips() {
     assert_eq!(updated.id, Some(common::id(1)));
     assert_eq!(updated.rename_movies, Some(false));
     common::assert_query(&server, "PUT", "/api/v3/config/naming/1", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::PUT, "/api/v3/config/naming/1")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "PUT /api/v3/config/naming/1"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/naming/1",
+        &expected_body_1,
     );
 }
 
@@ -201,20 +198,14 @@ async fn metadata_config_set_round_trips() {
         Some(models::TmdbCountryCode::Us)
     );
     common::assert_query(&server, "PUT", "/api/v3/config/metadata/1", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/metadata/1",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "id": 1,
-                    "certificationCountry": "gb"
-                })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/metadata/1",
+        &serde_json::json!({
+            "id": 1,
+            "certificationCountry": "gb"
+        }),
     );
 }
 
@@ -306,17 +297,11 @@ async fn unknown_enum_value_round_trips_through_host_config_set() {
     );
     common::assert_query(&server, "GET", "/api/v3/config/host", &[]);
     common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({ "proxyType": "someFutureProxy" }),),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_partial_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/host/1",
+        &serde_json::json!({ "proxyType": "someFutureProxy" }),
     );
 }
 
@@ -340,17 +325,11 @@ async fn host_config_set_round_trips() {
         .unwrap();
     assert_eq!(updated.port, Some(7880));
     common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                body: Some(&serde_json::json!({ "id": 1, "port": 7879 })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/host/1",
+        &serde_json::json!({ "id": 1, "port": 7879 }),
     );
 }
 
@@ -415,26 +394,20 @@ async fn host_config_set_sends_allowed_hosts_trusted_networks_ssl_key_and_oidc_f
         .await
         .unwrap();
     common::assert_query(&server, "PUT", "/api/v3/config/host/1", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/host/1",
-            &Matching {
-                partial: Some(&serde_json::json!({
-                    "allowedHosts": "",
-                    "trustedNetworks": "10.0.0.0/8",
-                    "sslKeyPath": "/config/key.pem",
-                    "oidcAuthority": "https://auth.example.com/application/o/radarr/",
-                    "oidcClientId": "radarr",
-                    "oidcClientSecret": "oidc-client-secret",
-                    "oidcScopes": "openid profile email",
-                    "oidcUserIdentifier": "preferred_username"
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_partial_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/host/1",
+        &serde_json::json!({
+            "allowedHosts": "",
+            "trustedNetworks": "10.0.0.0/8",
+            "sslKeyPath": "/config/key.pem",
+            "oidcAuthority": "https://auth.example.com/application/o/radarr/",
+            "oidcClientId": "radarr",
+            "oidcClientSecret": "oidc-client-secret",
+            "oidcScopes": "openid profile email",
+            "oidcUserIdentifier": "preferred_username"
+        }),
     );
 }
 
@@ -544,17 +517,11 @@ async fn ui_config_set_round_trips() {
         .unwrap();
     assert_eq!(updated.first_day_of_week, Some(0));
     common::assert_query(&server, "PUT", "/api/v3/config/ui/1", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/ui/1",
-            &Matching {
-                body: Some(&serde_json::json!({ "id": 1, "firstDayOfWeek": 1 }),),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/ui/1",
+        &serde_json::json!({ "id": 1, "firstDayOfWeek": 1 }),
     );
 }
 
@@ -578,17 +545,11 @@ async fn media_management_config_set_round_trips() {
         .unwrap();
     assert_eq!(result, expected);
     common::assert_query(&server, "PUT", "/api/v3/config/mediamanagement/1", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/mediamanagement/1",
-            &Matching {
-                body: Some(&sent_body_1),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/mediamanagement/1",
+        &sent_body_1,
     );
 }
 
@@ -631,17 +592,11 @@ async fn indexer_config_set_round_trips() {
         .unwrap();
     assert_eq!(result, expected);
     common::assert_query(&server, "PUT", "/api/v3/config/indexer/1", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/indexer/1",
-            &Matching {
-                body: Some(&sent_body_2),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/indexer/1",
+        &sent_body_2,
     );
 }
 
@@ -686,17 +641,11 @@ async fn download_client_config_set_round_trips() {
         .unwrap();
     assert_eq!(result, expected);
     common::assert_query(&server, "PUT", "/api/v3/config/downloadclient/1", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/downloadclient/1",
-            &Matching {
-                body: Some(&sent_body_3),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/downloadclient/1",
+        &sent_body_3,
     );
 }
 
@@ -741,16 +690,10 @@ async fn import_list_config_set_round_trips() {
         .unwrap();
     assert_eq!(result, expected);
     common::assert_query(&server, "PUT", "/api/v3/config/importlist/1", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/config/importlist/1",
-            &Matching {
-                body: Some(&sent_body_4),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/config/importlist/1",
+        &sent_body_4,
     );
 }

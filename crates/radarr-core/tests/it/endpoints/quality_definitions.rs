@@ -45,12 +45,10 @@ async fn quality_definitions_update_returns_all_definitions() {
         serde_json::from_value::<Vec<models::QualityDefinitionResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "PUT", "/api/v3/qualitydefinition/update", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::PUT, "/api/v3/qualitydefinition/update")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "PUT /api/v3/qualitydefinition/update"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/qualitydefinition/update",
+        &expected_body_1,
     );
 }

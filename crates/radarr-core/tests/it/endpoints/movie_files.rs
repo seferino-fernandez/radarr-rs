@@ -61,15 +61,4 @@ async fn movie_file_list_queries_movie_id() {
         serde_json::from_value::<Vec<models::MovieFileResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/moviefile", &[("movieId", "5")]);
-    assert_ne!(
-        common::sent_to(&server, &Method::GET, "/api/v3/moviefile")
-            .into_iter()
-            .filter(|request| request
-                .query()
-                .iter()
-                .any(|(key, value)| key == "movieId" && value == "5"))
-            .count(),
-        0,
-        "GET /api/v3/moviefile"
-    );
 }

@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -36,22 +35,6 @@ async fn manual_imports_forwards_filters() {
     );
     assert_eq!(candidates.len(), 1);
     assert_eq!(candidates[0].name, Some("Heat.mkv".to_string()));
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/manualimport",
-            &Matching {
-                query: &[
-                    ("folder", "/downloads/heat"),
-                    ("movieId", "12"),
-                    ("filterExistingFiles", "true")
-                ],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -91,23 +74,6 @@ async fn manual_imports_forwards_every_filter_in_order() {
     assert_eq!(candidates.len(), 2);
     assert_eq!(candidates[0].name, Some("Heat.mkv".to_string()));
     assert_eq!(candidates[1].name, Some("Heat.alt.mkv".to_string()));
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/manualimport",
-            &Matching {
-                query: &[
-                    ("folder", "/downloads/heat"),
-                    ("downloadId", "SABnzbd_nzo_abc123"),
-                    ("movieId", "12"),
-                    ("filterExistingFiles", "false")
-                ],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -151,20 +117,14 @@ async fn manual_import_reprocess_posts_array_and_returns_items_with_rejections()
         rejections[0].reason,
         Some("Not an upgrade for existing movie file(s)".to_string())
     );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/manualimport",
-            &Matching {
-                body: Some(&serde_json::json!([{
-                    "path": "/downloads/Heat.1995.1080p/Heat.1995.1080p.mkv",
-                    "movieId": 12,
-                    "downloadId": "ABC123"
-                }])),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/manualimport",
+        &serde_json::json!([{
+            "path": "/downloads/Heat.1995.1080p/Heat.1995.1080p.mkv",
+            "movieId": 12,
+            "downloadId": "ABC123"
+        }]),
     );
 }

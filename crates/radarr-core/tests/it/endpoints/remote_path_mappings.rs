@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -81,19 +80,13 @@ async fn remote_path_mapping_add_sends_body() {
     );
     assert_eq!(created.id, Some(common::id(5)));
     common::assert_query(&server, "POST", "/api/v3/remotepathmapping", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/remotepathmapping",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "host": "nas", "remotePath": "/downloads", "localPath": "/mnt/dl"
-                })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching POST request"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/remotepathmapping",
+        &serde_json::json!({
+            "host": "nas", "remotePath": "/downloads", "localPath": "/mnt/dl"
+        }),
     );
 }
 
@@ -126,19 +119,13 @@ async fn remote_path_mapping_update_sends_body() {
     );
     assert_eq!(updated.local_path, Some("/mnt/dl2".to_string()));
     common::assert_query(&server, "PUT", "/api/v3/remotepathmapping/5", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/remotepathmapping/5",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "id": 5, "host": "nas", "remotePath": "/downloads", "localPath": "/mnt/dl2"
-                })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/remotepathmapping/5",
+        &serde_json::json!({
+            "id": 5, "host": "nas", "remotePath": "/downloads", "localPath": "/mnt/dl2"
+        }),
     );
 }
 
@@ -173,19 +160,13 @@ async fn remote_path_mapping_update_replaces_a_different_body_id() {
     );
     assert_eq!(updated.local_path, Some("/mnt/dl2".to_string()));
     common::assert_query(&server, "PUT", "/api/v3/remotepathmapping/5", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/remotepathmapping/5",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "id": 5, "host": "nas", "remotePath": "/downloads", "localPath": "/mnt/dl2"
-                })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/remotepathmapping/5",
+        &serde_json::json!({
+            "id": 5, "host": "nas", "remotePath": "/downloads", "localPath": "/mnt/dl2"
+        }),
     );
 }
 
@@ -218,19 +199,13 @@ async fn remote_path_mapping_update_fills_an_absent_body_id() {
     );
     assert_eq!(updated.local_path, Some("/mnt/dl2".to_string()));
     common::assert_query(&server, "PUT", "/api/v3/remotepathmapping/5", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/remotepathmapping/5",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "id": 5, "host": "nas", "remotePath": "/downloads", "localPath": "/mnt/dl2"
-                })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/remotepathmapping/5",
+        &serde_json::json!({
+            "id": 5, "host": "nas", "remotePath": "/downloads", "localPath": "/mnt/dl2"
+        }),
     );
 }
 

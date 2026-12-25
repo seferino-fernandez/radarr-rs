@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -43,18 +42,6 @@ async fn logs_sends_paging_and_parses() {
             ("level", "warn"),
         ],
     );
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/log",
-            &Matching {
-                query: &[("page", "2"), ("pageSize", "10")],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -77,18 +64,6 @@ async fn logs_sends_level_filter() {
         .unwrap();
     assert_eq!(logs.records, vec![]);
     common::assert_query(&server, "GET", "/api/v3/log", &[("level", "warn")]);
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/log",
-            &Matching {
-                query: &[("level", "warn")],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -118,17 +93,7 @@ async fn newest_log_files_read_their_own_listing() {
         Some("update.txt")
     );
     for route in ["/api/v3/log/file", "/api/v3/log/file/update"] {
-        assert_eq!(
-            requests_matching(
-                &server,
-                "GET",
-                route,
-                &Matching {
-                    ..Matching::default()
-                }
-            ),
-            1
-        );
+        common::assert_count(&server, &Method::GET, route, 1);
     }
 }
 
@@ -164,18 +129,6 @@ async fn logs_without_level_omits_filter() {
         .unwrap();
     assert_eq!(logs.records, vec![]);
     common::assert_query(&server, "GET", "/api/v3/log", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/log",
-            &Matching {
-                missing: &["level"],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -346,17 +299,6 @@ async fn log_file_encodes_filename_as_a_path_segment() {
         .unwrap();
     assert_eq!(text, body);
     common::assert_query(&server, "GET", "/api/v3/log/file/radarr%201.txt", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/log/file/radarr%201.txt",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }
 
 #[tokio::test]
@@ -379,16 +321,5 @@ async fn update_log_file_encodes_filename_as_a_path_segment() {
         "GET",
         "/api/v3/log/file/update/radarr%201.txt",
         &[],
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/log/file/update/radarr%201.txt",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
     );
 }

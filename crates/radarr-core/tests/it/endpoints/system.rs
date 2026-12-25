@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -225,17 +224,6 @@ async fn health_parses_collection_in_server_order() {
         serde_json::from_value::<Vec<models::HealthResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/health", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/health",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }
 
 #[tokio::test]
@@ -256,15 +244,4 @@ async fn disk_space_parses_collection_in_server_order() {
         serde_json::from_value::<Vec<models::DiskSpaceResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/diskspace", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/diskspace",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }

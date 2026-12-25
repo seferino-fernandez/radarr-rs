@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::client::{AddImportExclusion, DeleteFiles, MoveFiles, MovieListQuery};
@@ -196,17 +195,6 @@ async fn movie_lookup_sends_term_and_parses() {
         serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/movie/lookup", &[("term", "heat")]);
-    assert_ne!(
-        common::sent_to(&server, &Method::GET, "/api/v3/movie/lookup")
-            .into_iter()
-            .filter(|request| request
-                .query()
-                .iter()
-                .any(|(key, value)| key == "term" && value == "heat"))
-            .count(),
-        0,
-        "GET /api/v3/movie/lookup"
-    );
 }
 
 #[tokio::test]
@@ -294,24 +282,18 @@ async fn movie_bulk_edit_sends_editor_body() {
         serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "PUT", "/api/v3/movie/editor", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/movie/editor",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "movieIds": [1, 2, 3],
-                    "monitored": true,
-                    "qualityProfileId": 4,
-                    "moveFiles": false,
-                    "deleteFiles": false,
-                    "addImportExclusion": false
-                })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/movie/editor",
+        &serde_json::json!({
+            "movieIds": [1, 2, 3],
+            "monitored": true,
+            "qualityProfileId": 4,
+            "moveFiles": false,
+            "deleteFiles": false,
+            "addImportExclusion": false
+        }),
     );
 }
 
@@ -330,21 +312,15 @@ async fn movie_bulk_delete_sends_ids_and_flags() {
         .await
         .unwrap();
     common::assert_query(&server, "DELETE", "/api/v3/movie/editor", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "DELETE",
-            "/api/v3/movie/editor",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "movieIds": [5, 6],
-                    "deleteFiles": true,
-                    "addImportExclusion": false
-                })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching DELETE request"
+    common::assert_body(
+        &server,
+        &Method::DELETE,
+        "/api/v3/movie/editor",
+        &serde_json::json!({
+            "movieIds": [5, 6],
+            "deleteFiles": true,
+            "addImportExclusion": false
+        }),
     );
 }
 
@@ -363,21 +339,15 @@ async fn movie_bulk_delete_sends_keep_and_exclusion() {
         .await
         .unwrap();
     common::assert_query(&server, "DELETE", "/api/v3/movie/editor", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "DELETE",
-            "/api/v3/movie/editor",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "movieIds": [5, 6],
-                    "deleteFiles": false,
-                    "addImportExclusion": true
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::DELETE,
+        "/api/v3/movie/editor",
+        &serde_json::json!({
+            "movieIds": [5, 6],
+            "deleteFiles": false,
+            "addImportExclusion": true
+        }),
     );
 }
 
@@ -410,18 +380,6 @@ async fn movie_rename_preview_parses_rows() {
         "/api/v3/rename",
         &[("movieId", "7"), ("movieId", "12")],
     );
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/rename",
-            &Matching {
-                query: &[("movieId", "7")],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -448,18 +406,6 @@ async fn movie_alternative_titles_parses_rows() {
         serde_json::from_value::<Vec<models::AlternativeTitleResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/alttitle", &[("movieId", "8")]);
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/alttitle",
-            &Matching {
-                query: &[("movieId", "8")],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -486,18 +432,6 @@ async fn movie_extra_files_parses_rows() {
         serde_json::from_value::<Vec<models::ExtraFileResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/extrafile", &[("movieId", "9")]);
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/extrafile",
-            &Matching {
-                query: &[("movieId", "9")],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -524,18 +458,6 @@ async fn movie_credits_parses_hand_rolled_body() {
         serde_json::from_value::<Vec<models::CreditResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/credit", &[("movieId", "10")]);
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/credit",
-            &Matching {
-                query: &[("movieId", "10")],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[tokio::test]
@@ -565,16 +487,10 @@ async fn movie_import_sends_array_and_parses() {
         serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "POST", "/api/v3/movie/import", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/movie/import",
-            &Matching {
-                body: Some(&serde_json::json!([{ "title": "Heat", "tmdbId": 949 }]),),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching POST request"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/movie/import",
+        &serde_json::json!([{ "title": "Heat", "tmdbId": 949 }]),
     );
 }
