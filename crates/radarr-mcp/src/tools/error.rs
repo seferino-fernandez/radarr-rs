@@ -12,6 +12,9 @@ use super::arguments::reason;
 /// list tool that finds valid ids.
 pub(super) const NOT_FOUND: &str = "not_found: ";
 
+/// The tool error of a call its client cancelled before its request was sent.
+pub(super) const CANCELLED: &str = "cancelled: the call was cancelled before its request was sent";
+
 /// The tool error with `message`.
 pub(super) fn tool_error(message: String) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(message)])
@@ -43,6 +46,9 @@ pub(super) fn render(error: &Error) -> String {
             deleted_ids.iter().map(|id| id.get()).collect::<Vec<_>>(),
             render(source)
         );
+    }
+    if matches!(error, Error::Cancelled) {
+        return CANCELLED.to_owned();
     }
     let message = if let Error::Api(api) = error {
         api_message(api)

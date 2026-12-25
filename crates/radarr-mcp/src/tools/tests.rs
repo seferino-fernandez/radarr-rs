@@ -1,8 +1,8 @@
 //! Tool calls end to end against an in-memory Radarr: admitted, run and
 //! finished as the server runs them.
 
-use radarr_core::Method;
 use radarr_core::testing::Canned;
+use radarr_core::{CancellationToken, Method};
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use serde_json::{Value, json};
 
@@ -21,7 +21,12 @@ async fn call(tools: &AppTools, name: &'static str, arguments: Value) -> CallToo
     let request =
         CallToolRequestParams::new(name).with_arguments(serde_json::from_value(arguments).unwrap());
     let entry = &tools.catalog.entries[name];
-    let admitted = tools.admit(entry, &request, ConfirmationChannel::None);
+    let admitted = tools.admit(
+        entry,
+        &request,
+        ConfirmationChannel::None,
+        CancellationToken::new(),
+    );
     if let Admission::Run(run) = admitted {
         return tools.finish(entry, run.await);
     }

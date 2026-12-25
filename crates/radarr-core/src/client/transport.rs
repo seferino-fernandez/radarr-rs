@@ -22,6 +22,7 @@ use secrecy::ExposeSecret;
 use serde::Serialize;
 use serde::de::{DeserializeOwned, DeserializeSeed};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
+use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use super::base_url::BaseUrl;
@@ -304,6 +305,7 @@ pub(super) fn transport_error(kind: TimeoutKind, error: reqwest::Error) -> Error
 #[must_use = "a Request sends nothing until a send method is awaited"]
 pub struct Request<'a> {
     transport: &'a Transport,
+    cancel: Option<&'a CancellationToken>,
     spec: RequestSpec,
     multipart: Option<Form>,
     not_found: Option<(&'static str, String)>,
@@ -327,6 +329,7 @@ impl<'a> Request<'a> {
     const fn new(transport: &'a Transport, spec: RequestSpec) -> Self {
         Self {
             transport,
+            cancel: None,
             spec,
             multipart: None,
             not_found: None,
@@ -334,6 +337,12 @@ impl<'a> Request<'a> {
             invalid_path: false,
             invalid_body: None,
         }
+    }
+
+    /// Sends nothing once `cancel` is cancelled.
+    pub(super) const fn cancelled_by(mut self, cancel: Option<&'a CancellationToken>) -> Self {
+        self.cancel = cancel;
+        self
     }
 }
 
@@ -527,6 +536,9 @@ impl Request<'_> {
     /// Sends the request, mapping a 3xx to [`Error::Redirected`] and HTTP 429
     /// to [`Error::RateLimited`]; the caller handles every other status.
     ///
+    /// Every request goes through here, so this is where a cancelled client
+    /// stops.
+    ///
     /// Runs in a span carrying the method and the route, and emits one debug
     /// event with the status and `elapsed_ms`, or with `elapsed_ms` and the
     /// error's public message. The URL, its query and the body are never
@@ -539,6 +551,7 @@ impl Request<'_> {
     pub(crate) async fn send_unchecked(self) -> Result<Reply> {
         let Self {
             transport,
+            cancel,
             spec,
             multipart,
             timeout,
@@ -554,6 +567,10 @@ impl Request<'_> {
                 field: "body",
                 message: format!("cannot be serialized as JSON: {error}"),
             });
+        }
+        if cancel.is_some_and(CancellationToken::is_cancelled) {
+            tracing::debug!("request cancelled before it was sent");
+            return Err(Error::Cancelled);
         }
         let timeout = if multipart.is_some() {
             TimeoutKind::Transfer

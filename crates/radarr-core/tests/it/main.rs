@@ -4,6 +4,7 @@ mod common;
 
 mod auto_tagging;
 mod bulk_update;
+mod cancellation;
 mod command_run;
 mod custom_format_bulk;
 mod debug_redaction;

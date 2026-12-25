@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use reqwest::Method;
+use tokio_util::sync::CancellationToken;
 
 use super::builder::RadarrClientBuilder;
 use super::transport::{Request, Transport};
@@ -20,13 +21,17 @@ use crate::config::Config;
 /// Async methods require a Tokio runtime. Dropping a mutating request future
 /// may leave the server-side outcome unknown; read the resource before retrying.
 #[derive(Clone)]
-pub struct RadarrClient(Arc<Transport>);
+pub struct RadarrClient {
+    transport: Arc<Transport>,
+    /// Once cancelled, no further request is sent.
+    cancel: Option<CancellationToken>,
+}
 
 impl std::fmt::Debug for RadarrClient {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // The transport's key header is marked sensitive, so it prints hidden.
         f.debug_struct("RadarrClient")
-            .field("transport", &self.0)
+            .field("transport", &self.transport)
             .finish_non_exhaustive()
     }
 }
@@ -84,11 +89,39 @@ impl RadarrClient {
     }
 
     pub(super) fn from_transport(transport: Transport) -> Self {
-        Self(Arc::new(transport))
+        Self {
+            transport: Arc::new(transport),
+            cancel: None,
+        }
     }
 
-    pub(super) fn transport(&self) -> &Transport {
-        &self.0
+    /// Returns this client, sending no request once `token` is cancelled.
+    ///
+    /// A request already sent runs to its end; the next one fails with
+    /// [`Error::Cancelled`](crate::Error::Cancelled) instead of being sent. A
+    /// method that reads before it writes, or that sends several writes, so
+    /// stops between them. Clones made before this call are not affected.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use radarr_core::{CancellationToken, RadarrClient, SecretString};
+    ///
+    /// let client = RadarrClient::builder()
+    ///     .api_key(SecretString::from("test-key"))
+    ///     .build()?;
+    /// let token = CancellationToken::new();
+    /// let cancellable = client.clone().with_cancellation(token.clone());
+    /// token.cancel();
+    /// # drop(cancellable);
+    /// # Ok::<(), radarr_core::Error>(())
+    /// ```
+    #[must_use]
+    pub fn with_cancellation(self, token: CancellationToken) -> Self {
+        Self {
+            cancel: Some(token),
+            ..self
+        }
     }
 
     /// Starts a raw [`Request`] to any Radarr endpoint, at the path made of
@@ -122,12 +155,16 @@ impl RadarrClient {
         I: IntoIterator<Item = S>,
         S: AsRef<str>,
     {
-        self.transport().raw_request(method, segments)
+        self.transport
+            .raw_request(method, segments)
+            .cancelled_by(self.cancel.as_ref())
     }
 
     /// Starts a request to the static `route` of a typed method, which names
     /// the endpoint in an [`Error::Deserialization`](crate::Error::Deserialization).
     pub(crate) fn route(&self, method: Method, route: &'static str) -> Request<'_> {
-        self.transport().request(method, route)
+        self.transport
+            .request(method, route)
+            .cancelled_by(self.cancel.as_ref())
     }
 }

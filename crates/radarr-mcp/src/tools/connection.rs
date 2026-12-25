@@ -146,6 +146,11 @@ impl McpConnection {
         self.next_id = id.wrapping_add(1);
         self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
             .await;
+        self.response(id).await
+    }
+
+    /// The response to request `id`, the next one the server sends.
+    pub(crate) async fn response(&mut self, id: u64) -> Value {
         loop {
             let response = self.next_message().await;
             if response.get("id") == Some(&json!(id)) {

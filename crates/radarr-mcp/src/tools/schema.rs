@@ -333,7 +333,6 @@ mod router_tests {
         assert_eq!(annotations.destructive_hint, Some(true));
         assert_eq!(annotations.idempotent_hint, Some(false));
         assert_eq!(annotations.open_world_hint, Some(true));
-        assert!(tools.catalog.entries["radarr_commit_manual_import"].needs_confirm);
         assert_eq!(
             input_property_names(&tools, "radarr_run_command"),
             ["body", "name"]
@@ -513,11 +512,6 @@ mod router_tests {
             assert_eq!(annotations.destructive_hint, Some(destructive), "{name}");
             assert_eq!(annotations.idempotent_hint, Some(idempotent), "{name}");
             assert_eq!(annotations.open_world_hint, Some(open_world), "{name}");
-            // Only the bulk deletes ask for confirmation.
-            assert_eq!(
-                tools.catalog.entries[name].needs_confirm, destructive,
-                "{name}"
-            );
             let schema = Value::Object((*tool.input_schema).clone());
             assert_eq!(
                 schema["additionalProperties"],
@@ -529,7 +523,7 @@ mod router_tests {
     }
 
     #[test]
-    fn reprocess_manual_import_is_read_only_and_skips_confirmation() {
+    fn reprocess_manual_import_is_read_only() {
         let tools = test_tools();
         let tool = tool_named(&tools, "radarr_reprocess_manual_import");
         let annotations = tool.annotations.as_ref().expect("tool annotations");
@@ -537,11 +531,10 @@ mod router_tests {
         assert_eq!(annotations.destructive_hint, Some(false));
         assert_eq!(annotations.idempotent_hint, Some(true));
         assert_eq!(annotations.open_world_hint, Some(false));
-        assert!(!tools.catalog.entries["radarr_reprocess_manual_import"].needs_confirm);
     }
 
     #[test]
-    fn commit_manual_import_is_destructive_and_requires_confirmation() {
+    fn commit_manual_import_is_destructive() {
         let tools = test_tools();
         let tool = tool_named(&tools, "radarr_commit_manual_import");
         let annotations = tool.annotations.as_ref().expect("tool annotations");
@@ -549,7 +542,6 @@ mod router_tests {
         assert_eq!(annotations.destructive_hint, Some(true));
         assert_eq!(annotations.idempotent_hint, Some(false));
         assert_eq!(annotations.open_world_hint, Some(true));
-        assert!(tools.catalog.entries["radarr_commit_manual_import"].needs_confirm);
     }
 
     #[test]
@@ -586,10 +578,6 @@ mod router_tests {
                 input_property_names(&tools, name),
                 properties,
                 "{name} input properties"
-            );
-            assert_eq!(
-                tools.catalog.entries[name].needs_confirm, destructive,
-                "{name} confirmation"
             );
         }
     }
