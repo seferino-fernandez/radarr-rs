@@ -321,13 +321,18 @@ impl Operation for SearchMovies {
         "Queue an indexer search for the given movies, grabbing the best release each one wants. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
 
-    async fn call(client: &RadarrClient, movie_ids: Vec<MovieId>) -> radarr_core::Result<Receipt> {
+    fn check(movie_ids: &Vec<MovieId>) -> radarr_core::Result<()> {
         if movie_ids.is_empty() {
-            return Err(radarr_core::Error::InvalidInput {
-                field: "movie_ids",
-                message: "name at least one movie to search for".to_owned(),
-            });
+            return Err(refused(
+                "movie_ids",
+                "name at least one movie to search for",
+            ));
         }
+        Ok(())
+    }
+
+    async fn call(client: &RadarrClient, movie_ids: Vec<MovieId>) -> radarr_core::Result<Receipt> {
+        Self::check(&movie_ids)?;
         let command = client.commands().movies_search(movie_ids).await?;
         Ok(queued("search", &command))
     }
@@ -584,6 +589,9 @@ impl Operation for Run {
     }
 
     fn check((name, body): &(String, Option<serde_json::Value>)) -> radarr_core::Result<()> {
+        if name.trim().is_empty() {
+            return Err(refused("name", "the command name must not be blank"));
+        }
         let Some(body) = body else {
             return Ok(());
         };
@@ -601,8 +609,10 @@ impl Operation for Run {
 
     async fn call(
         client: &RadarrClient,
-        (name, body): (String, Option<serde_json::Value>),
+        params: (String, Option<serde_json::Value>),
     ) -> radarr_core::Result<Receipt> {
+        Self::check(&params)?;
+        let (name, body) = params;
         let command = client.commands().run(&name, body).await?;
         Ok(queued("run", &command))
     }
@@ -622,12 +632,7 @@ cli!(Run, CliRunCommandArgs, |args| {
 });
 mcp!(
     Run, McpRunCommandArgs => Receipt,
-    |args| {
-        if args.name.trim().is_empty() {
-            return Err(refused("name", "the command name must not be blank").into());
-        }
-        Ok(((args.name, args.body), ()))
-    },
+    |args| Ok(((args.name, args.body), ())),
     |output, _shape: ()| output,
 );
 

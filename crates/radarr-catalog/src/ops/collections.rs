@@ -12,6 +12,7 @@ use crate::cli::read_json;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, Shown, decode_object};
+use crate::operation::{needs_change, needs_ids};
 #[cfg(feature = "mcp")]
 use crate::views::CollectionSummary;
 use crate::{Operation, Policy, Spec, views};
@@ -225,10 +226,26 @@ impl Operation for BulkEdit {
         "Change monitoring, search-on-add, quality profile, root folder or availability of many collections by id; omitted settings stay as they are.",
     );
 
+    fn check(update: &CollectionUpdateResource) -> radarr_core::Result<()> {
+        needs_ids(
+            update.collection_ids.as_deref().unwrap_or_default(),
+            "collection to edit",
+        )?;
+        needs_change(&[
+            update.monitored.is_some(),
+            update.monitor_movies.is_some(),
+            update.search_on_add.is_some(),
+            update.quality_profile_id.is_some(),
+            update.root_folder_path.is_some(),
+            update.minimum_availability.is_some(),
+        ])
+    }
+
     async fn call(
         client: &RadarrClient,
         update: CollectionUpdateResource,
     ) -> radarr_core::Result<Vec<CollectionResource>> {
+        Self::check(&update)?;
         client.collections().bulk_edit(update).await
     }
 }

@@ -181,13 +181,6 @@ fn a_bulk_edit_lists_each_change_with_its_new_value() {
         }),
         "Edit movie 5: set root folder to \"/movies\" and leave its files where they are?"
     );
-    assert_eq!(
-        edit(&MovieEditorResource {
-            movie_ids: Some(vec![id(5)]),
-            ..MovieEditorResource::default()
-        }),
-        "Edit movie 5 without changing anything?"
-    );
 }
 
 #[test]

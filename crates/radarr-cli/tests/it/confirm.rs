@@ -180,6 +180,7 @@ fn bad_input_is_reported_before_the_prompt() {
             "[]",
         ),
         (&["commands", "run", "Backup", "--body", "[1]"], ""),
+        (&["commands", "run", " "], ""),
     ] {
         let run = radarr.run_at_terminal(argv.iter().copied(), body);
 

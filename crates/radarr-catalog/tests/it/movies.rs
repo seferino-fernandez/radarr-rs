@@ -1,6 +1,7 @@
 use radarr_catalog::Operation;
 use radarr_catalog::ops::movies::{self, DeleteMovies, ListMovies};
 use radarr_core::client::{AddImportExclusion, DeleteFiles, MovieListQuery, Paging};
+use radarr_core::models::{ApplyTags, MovieEditorResource};
 use serde_json::json;
 
 use crate::common::{self, id, page, sent};
@@ -128,4 +129,39 @@ async fn bulk_delete_movies_deletes_through_the_editor() {
         json!({ "movieIds": [1, 2], "deleteFiles": false, "addImportExclusion": true })
     );
     assert_eq!(output["count"], 2);
+}
+
+#[tokio::test]
+async fn bulk_calls_without_movies_or_without_a_change_send_nothing() {
+    let (server, client) = common::start();
+    let unmonitored = MovieEditorResource {
+        monitored: Some(false),
+        ..MovieEditorResource::default()
+    };
+    let tagless = MovieEditorResource {
+        movie_ids: Some(vec![id(1)]),
+        apply_tags: Some(ApplyTags::Add),
+        ..unmonitored.clone()
+    };
+    let unchanged = MovieEditorResource {
+        movie_ids: Some(vec![id(1)]),
+        move_files: Some(true),
+        ..MovieEditorResource::default()
+    };
+    for editor in [unmonitored, tagless, unchanged] {
+        movies::BulkEdit::handle(&client, editor).await.unwrap_err();
+    }
+    let delete = DeleteMovies {
+        ids: Vec::new(),
+        delete_files: DeleteFiles::Delete,
+        add_import_exclusion: AddImportExclusion::No,
+    };
+    movies::BulkDelete::handle(&client, delete)
+        .await
+        .unwrap_err();
+    movies::RenamePreview::handle(&client, Vec::new())
+        .await
+        .unwrap_err();
+
+    assert_eq!(common::received(&server), []);
 }

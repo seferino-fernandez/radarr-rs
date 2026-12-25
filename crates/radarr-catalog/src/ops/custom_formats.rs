@@ -326,6 +326,12 @@ impl Operation for BulkEdit {
         "Set include_custom_format_when_renaming on several custom formats by id; returns the updated custom formats.",
     );
 
+    fn check(
+        (ids, _include): &(Vec<CustomFormatId>, IncludeWhenRenaming),
+    ) -> radarr_core::Result<()> {
+        needs_ids(ids, "custom format to edit")
+    }
+
     async fn call(
         client: &RadarrClient,
         (ids, include): (Vec<CustomFormatId>, IncludeWhenRenaming),

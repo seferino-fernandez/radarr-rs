@@ -71,6 +71,24 @@ pub(crate) fn needs_ids<I>(ids: &[I], target: &str) -> radarr_core::Result<()> {
     Ok(())
 }
 
+/// Refuses a bulk edit in which none of its settings is `given`.
+pub(crate) fn needs_change(given: &[bool]) -> radarr_core::Result<()> {
+    if given.contains(&true) {
+        Ok(())
+    } else {
+        Err(refused("ids", "name at least one setting to change"))
+    }
+}
+
+/// Refuses `tags` given without `apply_tags`, and the reverse.
+pub(crate) fn needs_tag_pair(tags: bool, apply_tags: bool) -> radarr_core::Result<()> {
+    if tags == apply_tags {
+        Ok(())
+    } else {
+        Err(refused("tags", "give tags and apply_tags together"))
+    }
+}
+
 /// The error for an input `field` that is refused because of `message`.
 pub(crate) fn refused(field: &'static str, message: impl Into<String>) -> radarr_core::Error {
     radarr_core::Error::InvalidInput {

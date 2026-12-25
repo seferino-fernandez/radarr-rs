@@ -8,7 +8,7 @@ use radarr_core::models::{
 #[cfg(feature = "mcp")]
 use crate::Items;
 #[cfg(feature = "cli")]
-use crate::cli::{NoArgs as CliNoArgs, read_json};
+use crate::cli::{NoArgs as CliNoArgs, read_json, read_json_array};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs, decode_object, decode_objects};
@@ -238,7 +238,7 @@ impl Operation for BulkUpdate {
 cli!(
     BulkUpdate,
     CliBulkUpdateQualityDefinitionsArgs,
-    |args, stdin| read_json(&args.file, stdin)
+    |args, stdin| read_json_array(&args.file, stdin)
 );
 mcp!(
     BulkUpdate, McpBulkUpdateQualityDefinitionsArgs => Items<Full<QualityDefinitionResource>>,

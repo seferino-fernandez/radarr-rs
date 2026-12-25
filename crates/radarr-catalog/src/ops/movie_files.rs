@@ -9,7 +9,7 @@ use radarr_core::models::{MovieFileId, MovieFileResource};
 #[cfg(feature = "mcp")]
 use crate::Items;
 #[cfg(feature = "cli")]
-use crate::cli::read_json;
+use crate::cli::{read_json, read_json_array};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, Shown, decode_object, decode_objects};
@@ -265,11 +265,9 @@ impl Operation for BulkEdit {
     }
 }
 
-cli!(
-    BulkEdit,
-    CliBulkEditMovieFilesArgs,
-    |args, stdin| read_json(&args.file, stdin)
-);
+cli!(BulkEdit, CliBulkEditMovieFilesArgs, |args, stdin| {
+    read_json_array(&args.file, stdin)
+});
 mcp!(
     BulkEdit, McpBulkEditMovieFilesArgs => Items<MovieFile>,
     |args| Ok((decode_objects("resource", args.resource)?, args.verbose)),

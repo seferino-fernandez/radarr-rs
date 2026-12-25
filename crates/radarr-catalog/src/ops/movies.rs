@@ -14,11 +14,12 @@ use radarr_core::models::{
 };
 
 #[cfg(feature = "cli")]
-use crate::cli::{WholeListPageArgs, read_json};
+use crate::cli::{WholeListPageArgs, read_json, read_json_array};
 use crate::items::positions;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
+use crate::operation::{needs_change, needs_ids, needs_tag_pair, refused};
 use crate::question::{named, quoted};
 #[cfg(feature = "mcp")]
 use crate::views::MovieSummary;
@@ -233,11 +234,11 @@ args! {
         /// Root folder path the movies move to.
         #[cfg_attr(feature = "cli", arg(long))]
         pub root_folder_path: Option<String>,
-        /// Tag ids, applied as `apply_tags` says.
-        #[cfg_attr(feature = "cli", arg(long, value_delimiter = ',', requires = "apply_tags"))]
+        /// Tag ids, applied as `apply_tags` says; give both or neither.
+        #[cfg_attr(feature = "cli", arg(long, value_delimiter = ','))]
         pub tags: Option<Vec<TagId>>,
         /// How `tags` combine with the movies' tags.
-        #[cfg_attr(feature = "cli", arg(long, requires = "tags"))]
+        #[cfg_attr(feature = "cli", arg(long))]
         pub apply_tags: Option<ApplyTags>,
         /// Move the files when the root folder changes.
         #[cfg_attr(feature = "cli", arg(long))]
@@ -693,17 +694,29 @@ impl Operation for BulkEdit {
         let ids = editor.movie_ids.as_deref().unwrap_or_default();
         let movies = named("movie", ids);
         let changes = edits(editor, if ids.len() == 1 { "its" } else { "their" });
-        Some(if changes.is_empty() {
-            format!("Edit {movies} without changing anything")
-        } else {
-            format!("Edit {movies}: {}", changes.join("; "))
-        })
+        Some(format!("Edit {movies}: {}", changes.join("; ")))
+    }
+
+    fn check(editor: &MovieEditorResource) -> radarr_core::Result<()> {
+        needs_ids(
+            editor.movie_ids.as_deref().unwrap_or_default(),
+            "movie to edit",
+        )?;
+        needs_tag_pair(editor.tags.is_some(), editor.apply_tags.is_some())?;
+        needs_change(&[
+            editor.monitored.is_some(),
+            editor.quality_profile_id.is_some(),
+            editor.minimum_availability.is_some(),
+            editor.root_folder_path.is_some(),
+            editor.tags.is_some(),
+        ])
     }
 
     async fn call(
         client: &RadarrClient,
         editor: MovieEditorResource,
     ) -> radarr_core::Result<Vec<MovieResource>> {
+        Self::check(&editor)?;
         client.movies().bulk_edit(editor).await
     }
 }
@@ -761,21 +774,7 @@ impl From<BulkEditMoviesArgs> for MovieEditorResource {
     }
 }
 
-cli!(BulkEdit, BulkEditMoviesArgs, |args| {
-    let changes = args.monitored.is_some()
-        || args.quality_profile_id.is_some()
-        || args.minimum_availability.is_some()
-        || args.root_folder_path.is_some()
-        || args.tags.is_some();
-    if changes {
-        Ok(args.into())
-    } else {
-        Err(crate::Failure::Core(radarr_core::Error::InvalidInput {
-            field: "movies",
-            message: "name at least one setting to change".to_owned(),
-        }))
-    }
-});
+cli!(BulkEdit, BulkEditMoviesArgs, |args| Ok(args.into()));
 mcp!(
     BulkEdit, BulkEditMoviesArgs => Items<Movie>,
     |args| {
@@ -813,10 +812,15 @@ impl Operation for BulkDelete {
         ))
     }
 
+    fn check(delete: &DeleteMovies<Vec<MovieId>>) -> radarr_core::Result<()> {
+        needs_ids(&delete.ids, "movie to delete")
+    }
+
     async fn call(
         client: &RadarrClient,
         delete: DeleteMovies<Vec<MovieId>>,
     ) -> radarr_core::Result<Receipt> {
+        Self::check(&delete)?;
         client
             .movies()
             .bulk_delete(
@@ -867,10 +871,18 @@ impl Operation for RenamePreview {
         "Preview the file renames Radarr would apply to the given movies, without renaming anything.",
     );
 
+    fn check(movie_ids: &Vec<MovieId>) -> radarr_core::Result<()> {
+        if movie_ids.is_empty() {
+            return Err(refused("movie_ids", "name at least one movie to preview"));
+        }
+        Ok(())
+    }
+
     async fn call(
         client: &RadarrClient,
         movie_ids: Vec<MovieId>,
     ) -> radarr_core::Result<Vec<RenameMovieResource>> {
+        Self::check(&movie_ids)?;
         client.movies().rename_preview(&movie_ids).await
     }
 }
@@ -1025,7 +1037,7 @@ impl Operation for Import {
     }
 }
 
-cli!(Import, CliImportMoviesArgs, |args, stdin| read_json(
+cli!(Import, CliImportMoviesArgs, |args, stdin| read_json_array(
     &args.file, stdin
 ));
 mcp!(

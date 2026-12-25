@@ -150,7 +150,7 @@ body_tests! {
     radarr_bulk_delete_providers {"ids": [1], "kind": "indexer"}
         replies [DELETE "/api/v3/indexer/bulk" => object()]
         sends ["DELETE /api/v3/indexer/bulk"];
-    radarr_bulk_edit_collections {"ids": [1]}
+    radarr_bulk_edit_collections {"ids": [1], "monitored": true}
         replies [PUT "/api/v3/collection" => list()]
         sends ["PUT /api/v3/collection"];
     radarr_bulk_edit_custom_formats {"ids": [1], "include_custom_format_when_renaming": false}
@@ -159,7 +159,7 @@ body_tests! {
     radarr_bulk_edit_movie_files {"resource": [{"id": 1}]}
         replies [PUT "/api/v3/moviefile/bulk" => list()]
         sends ["PUT /api/v3/moviefile/bulk"];
-    radarr_bulk_edit_movies {"ids": [1]}
+    radarr_bulk_edit_movies {"ids": [1], "monitored": true}
         replies [PUT "/api/v3/movie/editor" => list()]
         sends ["PUT /api/v3/movie/editor"];
     radarr_bulk_edit_providers {"enable_rss": false, "ids": [1], "kind": "indexer"}

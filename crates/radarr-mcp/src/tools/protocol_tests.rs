@@ -211,6 +211,9 @@ fn accepted(name: &str, schema: &Value) -> Value {
         "radarr_bulk_create_exclusions"
         | "radarr_bulk_edit_movie_files"
         | "radarr_bulk_update_quality_definitions" => json!({"resource": [{"id": 1}]}),
+        "radarr_bulk_edit_collections" | "radarr_bulk_edit_movies" => {
+            json!({"ids": [1], "monitored": true})
+        }
         "radarr_bulk_edit_providers" => json!({"kind": "indexer", "ids": [1], "priority": 1}),
         "radarr_commit_manual_import" => json!({
             "files": [{"path": "/downloads/x.mkv", "movie": {"id": 1}}],
