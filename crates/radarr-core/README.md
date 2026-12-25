@@ -43,8 +43,9 @@ A caller that already has a `reqwest::Client` passes it with
 - [`Error::Http`]: the request could not be sent or its body could not be
   read, for example because of a refused connection or a TLS or DNS failure.
   The request URL is removed and the cause is kept as its source.
-- [`Error::Timeout`]: a configured timeout elapsed; its [`TimeoutKind`] says
-  whether connecting, waiting for the answer or reading the body ran out.
+- [`Error::Timeout`]: a time limit ran out; its [`TimeoutKind`] says whether
+  that was opening the connection, an ordinary request or a transfer (a
+  download, an upload or a log-file read).
 - [`Error::Redirected`]: a 3xx response, which is never followed so the API
   key stays with the configured origin. Carries the status and the
   `Location` target without its userinfo, query string or fragment; point
@@ -80,9 +81,11 @@ A variant's `Display` either includes its inner error or exposes it as
 `source()`, never both, so a cause chain prints each cause once.
 [`Error::public_message`] is the text to show a user or an MCP client: it
 names a transport failure's cause when it is a known one ("connection
-refused", "connection closed early") but never a URL, a raw body or serde text. [`Error::outcome_unknown`] is true
-when a failed request may still have reached Radarr (a request or transfer
-timeout, or a transport failure after connecting).
+refused", "connection closed early") and never holds the request URL or serde
+text. For an [`Error::Api`] it holds Radarr's own message, or the whole body
+when that has none. [`Error::outcome_unknown`] is true when a failed request
+may still have reached Radarr (a request or transfer timeout, or a transport
+failure after connecting).
 
 **Cancellation.** Every async method is cancel-safe in the same way:
 dropping its future abandons local response handling. A read can be

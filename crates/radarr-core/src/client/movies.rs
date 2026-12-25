@@ -95,10 +95,9 @@ impl<'de> Visitor<'de> for RangeSeed {
 
 /// Selects the movie whose alternative titles or credits are read.
 ///
-/// Radarr needs at least one of the two ids; a scope with neither is sent
-/// as given and Radarr's rejection is returned as
-/// [`Error::Api`](crate::Error::Api). A [`MovieId`](models::MovieId) converts
-/// into a scope naming only that movie.
+/// A scope with neither id is sent as given, and Radarr answers with the
+/// alternative titles or credits of every movie. A
+/// [`MovieId`](models::MovieId) converts into a scope naming only that movie.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MovieScope {
     /// `movieId`: the library movie.
