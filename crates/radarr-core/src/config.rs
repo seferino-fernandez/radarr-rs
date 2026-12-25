@@ -625,6 +625,8 @@ fn read_secret_file(path: &str, source: SecretFileSource) -> Result<SecretString
 #[cfg(test)]
 #[cfg(feature = "config")]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use crate::env::MapEnv;
     use std::io::Write;
@@ -856,14 +858,11 @@ mod tests {
             .with("RADARR_API_KEY_FILE", path)
             .with("RADARR_BASE_URL", "https://api.example.test");
         let err = Config::load_with_env(isolated(&dir), &env).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                Error::Config(ConfigError::BlankApiKey {
-                    layer: "the file named by RADARR_API_KEY_FILE"
-                })
-            ),
-            "{err:?}"
+        assert_matches!(
+            err,
+            Error::Config(ConfigError::BlankApiKey {
+                layer: "the file named by RADARR_API_KEY_FILE"
+            })
         );
     }
 
@@ -959,7 +958,7 @@ mod tests {
     #[test]
     fn invalid_toml_error_omits_the_malformed_api_key_line() {
         let err = load_toml_err("api_key = \"scratch-leak-key-77aa");
-        assert!(matches!(err, Error::Config(_)), "{err:?}");
+        assert_matches!(err, Error::Config(_));
         for rendered in [err.to_string(), format!("{err:?}")] {
             assert!(!rendered.contains("scratch-leak-key-77aa"), "{rendered}");
             assert!(rendered.contains("invalid basic string"), "{rendered}");
@@ -972,7 +971,7 @@ mod tests {
         let err = load_toml_err(
             "api_key = \"neighbour-leak-key-31f0\"\nbase_url = \"http://radarr.example.test\n",
         );
-        assert!(matches!(err, Error::Config(_)), "{err:?}");
+        assert_matches!(err, Error::Config(_));
         for rendered in [err.to_string(), format!("{err:?}")] {
             assert!(!rendered.contains("neighbour-leak-key-31f0"), "{rendered}");
             assert!(!rendered.contains("api_key"), "{rendered}");
@@ -1011,15 +1010,12 @@ mod tests {
     fn unparsable_transfer_timeout_env_is_an_error_even_when_the_file_sets_it() {
         let env = MapEnv::new().with("RADARR_HTTP_TRANSFER_TIMEOUT_SECS", "-5");
         let err = load_with("[http]\ntransfer_timeout_secs = 60\n", &env).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                Error::Config(ConfigError::InvalidEnv {
-                    name: "RADARR_HTTP_TRANSFER_TIMEOUT_SECS",
-                    ..
-                })
-            ),
-            "{err:?}"
+        assert_matches!(
+            err,
+            Error::Config(ConfigError::InvalidEnv {
+                name: "RADARR_HTTP_TRANSFER_TIMEOUT_SECS",
+                ..
+            })
         );
     }
 
@@ -1053,10 +1049,7 @@ mod tests {
             ("[proxy]\nurl = \"unknown-key-leak-6d1f\"\n", "proxy"),
         ] {
             let err = load_with(contents, &MapEnv::new()).unwrap_err();
-            assert!(
-                matches!(err, Error::Config(ConfigError::InvalidToml { .. })),
-                "{err:?}"
-            );
+            assert_matches!(err, Error::Config(ConfigError::InvalidToml { .. }));
             let text = err_text(&err);
             assert!(text.contains(key), "{text}");
             assert!(!text.contains("98765"), "{text}");
@@ -1348,15 +1341,12 @@ mod tests {
     fn invalid_base_url_env_names_the_variable_without_the_url() {
         let env = MapEnv::new().with("RADARR_BASE_URL", "http://user:hunter2@radarr.test");
         let err = load_with("", &env).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                Error::Config(ConfigError::InvalidEnv {
-                    name: "RADARR_BASE_URL",
-                    ..
-                })
-            ),
-            "{err:?}"
+        assert_matches!(
+            err,
+            Error::Config(ConfigError::InvalidEnv {
+                name: "RADARR_BASE_URL",
+                ..
+            })
         );
         assert!(!err_text(&err).contains("hunter2"), "{err}");
     }

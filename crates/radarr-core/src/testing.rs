@@ -216,6 +216,8 @@ impl Canned {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::{Canned, InMemory};
     use crate::{Error, Method, RadarrClient, SecretString, models};
 
@@ -235,10 +237,7 @@ mod tests {
             .respond(Method::GET, "/api/v3/tag", Canned::json(&[] as &[u8]));
         let client = client(&server);
         let first = client.tags().list().await.expect_err("the 503 comes first");
-        assert!(
-            matches!(&first, Error::Api(api) if api.status() == 503),
-            "{first:?}"
-        );
+        assert_matches!(&first, Error::Api(api) if api.status() == 503);
         for _ in 0..2 {
             assert_eq!(client.tags().list().await.expect("then the list"), []);
         }
@@ -254,10 +253,7 @@ mod tests {
             .get(id)
             .await
             .expect_err("nothing is queued");
-        assert!(
-            matches!(err, Error::NotFound { kind: "Tag", .. }),
-            "{err:?}"
-        );
+        assert_matches!(err, Error::NotFound { kind: "Tag", .. });
         let requests = server.requests();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].route(), "/api/v3/tag/{id}");
@@ -314,9 +310,6 @@ mod tests {
             Canned::status(429).header("Retry-After", "17"),
         );
         let err = client(&server).tags().list().await.expect_err("a 429");
-        assert!(
-            matches!(err, Error::RateLimited { retry_after } if retry_after.as_secs() == 17),
-            "{err:?}"
-        );
+        assert_matches!(err, Error::RateLimited { retry_after } if retry_after.as_secs() == 17);
     }
 }

@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -221,9 +223,10 @@ async fn manual_import_run_rejects_bad_files_without_a_request() {
             .manual_import(files, models::ImportMode::Copy)
             .await
             .unwrap_err();
-        assert!(
-            matches!(&err, Error::InvalidInput { message, .. } if message == expected),
-            "expected InvalidInput({expected:?}), got {err:?}"
+        assert_matches!(
+            &err,
+            Error::InvalidInput { message, .. } if message == expected,
+            "expected {expected:?}"
         );
     }
     assert_eq!(server.requests(), []);

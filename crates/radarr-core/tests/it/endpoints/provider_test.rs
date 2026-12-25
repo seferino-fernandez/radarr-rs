@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::providers::{DownloadClient, Indexer};
@@ -289,7 +291,7 @@ async fn provider_test_429_maps_to_rate_limited() {
         .test(common::id(1))
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::RateLimited { .. }));
+    assert_matches!(err, Error::RateLimited { .. });
     common::assert_query(&server, "GET", "/api/v3/indexer/1", &[]);
     common::assert_query(&server, "POST", "/api/v3/indexer/test", &[]);
     common::assert_body(

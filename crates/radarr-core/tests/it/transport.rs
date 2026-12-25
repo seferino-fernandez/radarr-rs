@@ -3,6 +3,7 @@
 //! `Retry-After`, path and query encoding, multipart uploads and streamed
 //! downloads, and the tracing events.
 
+use std::assert_matches;
 use std::io::Write;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -127,12 +128,9 @@ async fn a_429_carries_the_retry_after_seconds() {
         .send_empty()
         .await
         .expect_err("a 429 is an error");
-    assert!(
-        matches!(
-            err,
-            Error::RateLimited { retry_after } if retry_after == Duration::from_secs(17)
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::RateLimited { retry_after } if retry_after == Duration::from_secs(17)
     );
 }
 
@@ -156,12 +154,10 @@ async fn a_429_without_a_readable_retry_after_falls_back_to_the_default() {
             .send_empty()
             .await
             .expect_err("a 429 is an error");
-        assert!(
-            matches!(
-                err,
-                Error::RateLimited { retry_after } if retry_after == Duration::from_secs(60)
-            ),
-            "{route}: {err:?}"
+        assert_matches!(
+            err,
+            Error::RateLimited { retry_after } if retry_after == Duration::from_secs(60),
+            "{route}"
         );
     }
 }
@@ -202,7 +198,7 @@ async fn a_401_is_an_authentication_error_naming_the_key_sources() {
         .send::<serde_json::Value>()
         .await
         .expect_err("a 401 is an error");
-    assert!(matches!(err, Error::Authentication), "{err:?}");
+    assert_matches!(err, Error::Authentication);
     assert_eq!(
         err.to_string(),
         "authentication failed; check RADARR_API_KEY, RADARR_API_KEY_FILE, \
@@ -222,7 +218,7 @@ async fn a_403_is_forbidden() {
         .send_empty()
         .await
         .expect_err("a 403 is an error");
-    assert!(matches!(err, Error::Forbidden), "{err:?}");
+    assert_matches!(err, Error::Forbidden);
 }
 
 #[tokio::test(start_paused = true)]
@@ -241,14 +237,11 @@ async fn a_slow_answer_is_a_request_timeout() {
     .send_empty()
     .await
     .expect_err("the server answers after the timeout");
-    assert!(
-        matches!(
-            err,
-            Error::Timeout {
-                kind: TimeoutKind::Request
-            }
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::Timeout {
+            kind: TimeoutKind::Request
+        }
     );
     assert!(err.outcome_unknown());
 }
@@ -301,14 +294,11 @@ async fn a_slow_answer_to_a_download_is_a_transfer_timeout() {
     .write_to(&mut sink)
     .await
     .expect_err("the server answers after the timeout");
-    assert!(
-        matches!(
-            err,
-            Error::Timeout {
-                kind: TimeoutKind::Transfer
-            }
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::Timeout {
+            kind: TimeoutKind::Transfer
+        }
     );
 }
 
@@ -472,15 +462,12 @@ async fn a_raw_request_labels_its_deserialization_error() {
         .send::<Vec<i32>>()
         .await
         .expect_err("the body is cut short");
-    assert!(
-        matches!(
-            err,
-            Error::Deserialization {
-                endpoint: "raw request",
-                ..
-            }
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::Deserialization {
+            endpoint: "raw request",
+            ..
+        }
     );
 }
 
@@ -500,10 +487,7 @@ async fn an_error_body_shows_its_json_message() {
         .send_empty()
         .await
         .expect_err("a 400 is an error");
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 400),
-        "{err:?}"
-    );
+    assert_matches!(&err, Error::Api(api) if api.status() == 400);
     assert_eq!(err.to_string(), "API error (400): path is not valid");
 }
 
@@ -582,7 +566,7 @@ async fn an_empty_body_is_a_decode_error_for_send_and_ok_for_send_empty() {
         .send::<serde_json::Value>()
         .await
         .expect_err("an empty body is not JSON");
-    assert!(matches!(err, Error::Deserialization { .. }), "{err:?}");
+    assert_matches!(err, Error::Deserialization { .. });
     client
         .request(Method::DELETE, ["api", "v3", "tag"])
         .segment(3)
@@ -696,10 +680,7 @@ async fn a_dot_segment_is_invalid_input_and_sends_nothing() {
         .await
         .expect_err("a `.` segment is refused");
     for err in [raw, pushed, dot] {
-        assert!(
-            matches!(err, Error::InvalidInput { field: "path", .. }),
-            "{err:?}"
-        );
+        assert_matches!(err, Error::InvalidInput { field: "path", .. });
     }
     let sent = server.received_requests().await.unwrap_or_default();
     assert!(sent.is_empty(), "{sent:?}");
@@ -738,9 +719,10 @@ async fn sent_segments(segment: &str) -> Option<Vec<String>> {
         .await;
     let requests = server.requests();
     let Some(request) = requests.first() else {
-        assert!(
-            matches!(result, Err(Error::InvalidInput { field: "path", .. })),
-            "{segment:?}: {result:?}"
+        assert_matches!(
+            result,
+            Err(Error::InvalidInput { field: "path", .. }),
+            "{segment:?}"
         );
         return None;
     };
@@ -774,10 +756,7 @@ async fn a_segment_the_url_would_drop_or_shorten_is_refused() {
             .send_empty()
             .await
             .expect_err("the segment would vanish from the path");
-        assert!(
-            matches!(err, Error::InvalidInput { field: "path", .. }),
-            "{first:?}: {err:?}"
-        );
+        assert_matches!(err, Error::InvalidInput { field: "path", .. }, "{first:?}");
     }
     assert_eq!(server.requests(), []);
 }
@@ -953,10 +932,7 @@ async fn a_redirect_to_another_origin_is_not_followed() {
         .send::<serde_json::Value>()
         .await
         .expect_err("a redirect is an error");
-    assert!(
-        matches!(err, Error::Redirected { status: 302, .. }),
-        "{err:?}"
-    );
+    assert_matches!(err, Error::Redirected { status: 302, .. });
     let forwarded = elsewhere.received_requests().await.unwrap_or_default();
     assert!(forwarded.is_empty(), "{forwarded:?}");
 }
@@ -974,19 +950,13 @@ async fn a_301_is_redirected_for_send_empty_and_ping_status() {
         .send_empty()
         .await
         .expect_err("a redirect is an error");
-    assert!(
-        matches!(err, Error::Redirected { status: 301, .. }),
-        "{err:?}"
-    );
+    assert_matches!(err, Error::Redirected { status: 301, .. });
     let ping_err = client
         .system()
         .ping_status()
         .await
         .expect_err("a redirect is an error");
-    assert!(
-        matches!(ping_err, Error::Redirected { status: 301, .. }),
-        "{ping_err:?}"
-    );
+    assert_matches!(ping_err, Error::Redirected { status: 301, .. });
     assert_eq!(
         ping_err.to_string(),
         format!(
@@ -1069,10 +1039,7 @@ async fn write_to_reports_an_unsuccessful_status_and_writes_nothing() {
         .write_to(&mut sink)
         .await
         .expect_err("a 500 is an error");
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 500),
-        "{err:?}"
-    );
+    assert_matches!(&err, Error::Api(api) if api.status() == 500);
     assert_eq!(sink, [] as [u8; 0]);
 }
 

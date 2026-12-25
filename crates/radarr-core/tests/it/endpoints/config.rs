@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::client::NamingExamplesQuery;
@@ -83,7 +85,7 @@ async fn naming_config_set_without_id_makes_no_request() {
         .set::<config::Naming>(cfg)
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::InvalidInput { .. }), "{err:?}");
+    assert_matches!(err, Error::InvalidInput { .. });
     assert_eq!(
         server
             .requests()
@@ -474,10 +476,7 @@ async fn host_config_set_validation_error_keeps_radarrs_body() {
         .set::<config::Host>(cfg)
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 400 && api.message() == body),
-        "got {err:?}"
-    );
+    assert_matches!(&err, Error::Api(api) if api.status() == 400 && api.message() == body);
 }
 
 #[tokio::test]

@@ -1,5 +1,7 @@
 //! Filesystem request and response contracts.
 
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::Method;
@@ -276,6 +278,6 @@ async fn filesystem_not_found_stays_api_error() {
                 .await
                 .unwrap_err(),
         };
-        assert!(matches!(error, Error::Api(_)));
+        assert_matches!(error, Error::Api(_));
     }
 }

@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::providers::ImportList;
@@ -197,7 +199,7 @@ async fn import_list_delete_404_maps_to_not_found() {
         .delete(common::id(999))
         .await
         .unwrap_err();
-    assert!(matches!(&err, Error::NotFound { kind: "Import list", id } if id == "999"));
+    assert_matches!(&err, Error::NotFound { kind: "Import list", id } if id == "999");
     common::assert_query(&server, "DELETE", "/api/v3/importlist/999", &[]);
 }
 

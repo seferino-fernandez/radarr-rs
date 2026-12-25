@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -171,10 +173,7 @@ async fn exclusion_bulk_add_empty_body_is_decode_error() {
         .exclusions()
         .bulk_create(vec![])
         .await;
-    assert!(
-        matches!(result, Err(Error::Deserialization { .. })),
-        "{result:?}"
-    );
+    assert_matches!(result, Err(Error::Deserialization { .. }));
 }
 
 #[tokio::test]

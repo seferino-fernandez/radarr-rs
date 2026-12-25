@@ -1,5 +1,7 @@
 //! Offline tests for custom-format bulk operations.
 
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::Error;
@@ -115,16 +117,16 @@ async fn upstream_rejections_remain_api_errors() {
 async fn empty_ids_are_rejected_before_any_request() {
     let server = InMemory::new();
     let client = common::client(&server);
-    assert!(matches!(
+    assert_matches!(
         client
             .custom_formats()
             .bulk_edit(vec![], radarr_core::client::IncludeWhenRenaming::Yes)
             .await,
         Err(Error::InvalidInput { .. })
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         client.custom_formats().bulk_delete(vec![]).await,
         Err(Error::InvalidInput { .. })
-    ));
+    );
     assert_eq!(server.requests(), []);
 }

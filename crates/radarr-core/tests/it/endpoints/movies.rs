@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::client::{AddImportExclusion, DeleteFiles, MoveFiles, MovieListQuery};
@@ -219,7 +221,7 @@ async fn rate_limited_maps_to_rate_limited_error() {
     server.respond(Method::GET, "/api/v3/movie/9", Canned::status(429));
 
     let err = client.movies().get(common::id(9)).await.unwrap_err();
-    assert!(matches!(err, Error::RateLimited { .. }));
+    assert_matches!(err, Error::RateLimited { .. });
 }
 
 #[tokio::test]
