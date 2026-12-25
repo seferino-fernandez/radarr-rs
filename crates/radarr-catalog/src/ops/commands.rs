@@ -634,7 +634,7 @@ cli!(
     CliCommitManualImportArgs,
     |args, stdin| Ok(ManualImport::from_candidates(
         read_json(&args.file, stdin)?,
-        args.import_mode.clone()
+        args.import_mode
     ))
 );
 mcp!(

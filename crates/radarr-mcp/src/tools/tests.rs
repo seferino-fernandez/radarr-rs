@@ -70,6 +70,25 @@ async fn add_movie_refuses_a_search_term_as_an_unknown_field() {
 }
 
 #[tokio::test]
+async fn commit_manual_import_refuses_an_unknown_import_mode() {
+    let server = Radarr::new();
+    let tools = tools_for(&server);
+
+    let arguments = json!({
+        "files": [{"path": "/downloads/heat.mkv", "movieId": 5}],
+        "import_mode": "mvoe",
+    });
+    let result = call(&tools, "radarr_commit_manual_import", arguments).await;
+
+    assert_eq!(result.is_error, Some(true));
+    assert_eq!(
+        text(&result),
+        "invalid_arguments: import_mode: unknown variant; expected one of `auto`, `move`, `copy`"
+    );
+    assert_eq!(received(&server), []);
+}
+
+#[tokio::test]
 async fn add_movie_looks_up_the_tmdb_id_then_posts_the_movie() {
     let server = Radarr::new();
     let movie = fixture("movie/the_matrix_lookup");
