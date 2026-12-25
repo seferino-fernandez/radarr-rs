@@ -1,5 +1,5 @@
 //! Process startup: completions, man pages, config, logging and the client,
-//! then serving over stdio on a single-threaded runtime.
+//! then serving over stdio.
 
 use std::ffi::OsString;
 use std::fmt::Display;
@@ -65,15 +65,8 @@ impl Server {
         if let Err(error) = tracing::subscriber::set_global_default(subscriber) {
             return fail(&mut io::stderr(), error);
         }
-        let runtime = match tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-        {
-            Ok(runtime) => runtime,
-            Err(error) => return fail(&mut io::stderr(), error),
-        };
         announce(invalid.as_deref(), self.read_only);
-        match runtime.block_on(stdio::serve(self.tools)) {
+        match stdio::serve(self.tools) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => fail(&mut io::stderr(), error),
         }
