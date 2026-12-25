@@ -1957,7 +1957,7 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "radarr-catalog"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "clap",
  "jiff 1.1.1",
@@ -1972,7 +1972,7 @@ dependencies = [
 
 [[package]]
 name = "radarr-cli"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anstream",
  "assert_cmd",
@@ -1995,7 +1995,7 @@ dependencies = [
 
 [[package]]
 name = "radarr-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "clap",
@@ -2022,7 +2022,7 @@ dependencies = [
 
 [[package]]
 name = "radarr-mcp"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "clap",
  "clap_complete",
