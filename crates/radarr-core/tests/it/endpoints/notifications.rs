@@ -162,13 +162,15 @@ async fn notification_testall_parses_per_provider_results() {
                 id: common::id(8),
                 name: "Z provider".to_string(),
                 is_valid: false,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             },
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(1),
                 name: "Discord".to_string(),
                 is_valid: true,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             }
         ]
     );

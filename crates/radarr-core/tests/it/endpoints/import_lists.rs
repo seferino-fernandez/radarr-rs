@@ -108,13 +108,15 @@ async fn import_list_test_surfaces_validation_failures() {
                     property_name: "url".to_string(),
                     error_message: "Check URL".to_string(),
                     severity: "warning".to_string(),
-                    is_warning: true
+                    is_warning: true,
+                    extra: radarr_core::models::UnknownFields::default(),
                 },
                 radarr_core::client::ProviderValidationFailure {
                     property_name: "listId".to_string(),
                     error_message: "Required".to_string(),
                     severity: "error".to_string(),
-                    is_warning: false
+                    is_warning: false,
+                    extra: radarr_core::models::UnknownFields::default(),
                 }
             ]
         }
@@ -158,13 +160,15 @@ async fn import_list_testall_parses_results() {
                 id: common::id(8),
                 name: "Z provider".to_string(),
                 is_valid: false,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             },
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(1),
                 name: "IMDb".to_string(),
                 is_valid: true,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             }
         ]
     );

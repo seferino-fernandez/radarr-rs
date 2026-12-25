@@ -9,6 +9,7 @@ use reqwest::Method;
 use super::RadarrClient;
 use super::error_body::{body_error, reply_error};
 use crate::Result;
+use crate::models::UnknownFields;
 
 /// Describes one provider field that failed server-side validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,10 +23,13 @@ pub struct ProviderValidationFailure {
     pub severity: String,
     /// Whether Radarr flagged the failure as a warning.
     ///
-    /// Read from a top-level `isWarning` or `customState.isWarning`. Warnings
-    /// raised with `AsWarning()` usually arrive only in `customState`, with `severity`
-    /// left at `error`.
+    /// Read from the top-level `isWarning`, else from `customState.isWarning`.
+    /// Warnings raised with `AsWarning()` usually arrive only in `customState`,
+    /// with `severity` left at `error`.
     pub is_warning: bool,
+    /// Every other field Radarr sent, such as `infoLink`,
+    /// `detailedDescription`, `attemptedValue` or `customState`.
+    pub extra: UnknownFields,
 }
 
 /// Reports whether one provider configuration passed server-side validation.
@@ -41,7 +45,7 @@ pub struct ProviderTestResult {
 
 /// Reports one provider's result within a test-all operation.
 ///
-/// Radarr never sends a provider name in `testall` responses; the client fills
+/// Radarr sends no provider name in `testall` responses; the client fills
 /// `name` from the matching provider list, leaving it empty for unknown ids and
 /// when that list cannot be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +58,8 @@ pub struct ProviderTestAllResult<I> {
     pub is_valid: bool,
     /// Validation failures (empty when `is_valid` is `true`).
     pub validation_failures: Vec<ProviderValidationFailure>,
+    /// Every other field Radarr sent.
+    pub extra: UnknownFields,
 }
 
 /// Wire shape of a single validation failure entry.
@@ -68,9 +74,8 @@ struct WireValidationFailure {
     severity: Option<String>,
     #[serde(default)]
     is_warning: Option<bool>,
-    /// Only `customState.isWarning` is read; any other content is ignored.
-    #[serde(default)]
-    custom_state: Option<serde_json::Value>,
+    #[serde(flatten)]
+    extra: UnknownFields,
 }
 
 /// Wire shape of one entry in a `testall` response array.
@@ -80,10 +85,14 @@ struct WireTestAllResult {
     // `id` and `isValid` are required so a 400 carrying some other array (such
     // as bare validation failures) is not mistaken for a results array.
     id: i32,
+    #[serde(default)]
+    name: Option<String>,
     is_valid: bool,
     /// Radarr may send `null` here; it parses as no failures.
     #[serde(default)]
     validation_failures: Option<Vec<WireValidationFailure>>,
+    #[serde(flatten)]
+    extra: UnknownFields,
 }
 
 impl From<WireValidationFailure> for ProviderValidationFailure {
@@ -92,13 +101,14 @@ impl From<WireValidationFailure> for ProviderValidationFailure {
             property_name: wire.property_name,
             error_message: wire.error_message,
             severity: wire.severity.unwrap_or_default(),
-            is_warning: wire.is_warning == Some(true)
-                || wire
-                    .custom_state
-                    .as_ref()
+            is_warning: wire.is_warning.unwrap_or_else(|| {
+                wire.extra
+                    .get("customState")
                     .and_then(|state| state.get("isWarning"))
                     .and_then(serde_json::Value::as_bool)
-                    == Some(true),
+                    .unwrap_or_default()
+            }),
+            extra: wire.extra,
         }
     }
 }
@@ -141,8 +151,8 @@ pub(crate) async fn test(
 ///
 /// Parses the per-provider results array. Radarr answers 400 with the same
 /// array when any provider fails, so a 400 whose body is a results array is
-/// `Ok`; any other 400 body is [`Error::Api`](crate::Error::Api). Names are
-/// left blank for the caller to back-fill.
+/// `Ok`; any other 400 body is [`Error::Api`](crate::Error::Api). A name Radarr
+/// does not send is left blank for the caller to back-fill.
 pub(crate) async fn test_all<I>(
     client: &RadarrClient,
     route: &'static str,
@@ -168,7 +178,7 @@ where
         .map(|w| {
             Ok(ProviderTestAllResult {
                 id: I::try_from(w.id)?,
-                name: String::new(),
+                name: w.name.unwrap_or_default(),
                 is_valid: w.is_valid,
                 validation_failures: w
                     .validation_failures
@@ -176,6 +186,7 @@ where
                     .into_iter()
                     .map(Into::into)
                     .collect(),
+                extra: w.extra,
             })
         })
         .collect()
@@ -197,6 +208,7 @@ pub(crate) fn fill_names<I: Eq + Hash>(
 #[cfg(test)]
 mod tests {
     use super::{ProviderTestAllResult, fill_names};
+    use crate::models::UnknownFields;
     use std::collections::HashMap;
 
     fn result(id: u8, name: &str) -> ProviderTestAllResult<u8> {
@@ -205,6 +217,7 @@ mod tests {
             name: name.to_string(),
             is_valid: true,
             validation_failures: Vec::new(),
+            extra: UnknownFields::default(),
         }
     }
 

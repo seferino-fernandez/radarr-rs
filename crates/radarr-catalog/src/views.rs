@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use radarr_core::client::{ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure};
 use radarr_core::models::{
     self, BlocklistId, DownloadProtocol, HistoryId, IndexerId, MovieFileId, MovieHistoryEventType,
-    MovieId, MovieStatusType, QualityProfileId, QueueItemId, QueueStatus, TmdbId,
+    MovieId, MovieStatusType, QualityProfileId, QueueItemId, QueueStatus, TmdbId, UnknownFields,
 };
 use radarr_core::providers::ProviderResource;
 use serde::Serialize;
@@ -59,6 +59,10 @@ pub struct ValidationFailure {
     pub severity: String,
     /// Whether Radarr treats the failure as a warning only.
     pub is_warning: bool,
+    /// Every other field Radarr sent, such as `infoLink` or
+    /// `detailedDescription`.
+    #[serde(flatten)]
+    pub extra: UnknownFields,
 }
 
 impl From<ProviderValidationFailure> for ValidationFailure {
@@ -68,6 +72,7 @@ impl From<ProviderValidationFailure> for ValidationFailure {
             error_message: failure.error_message,
             severity: failure.severity,
             is_warning: failure.is_warning,
+            extra: failure.extra,
         }
     }
 }
@@ -109,6 +114,9 @@ pub struct ProviderTestOutcome {
     pub is_valid: bool,
     /// What failed; empty when the provider passed.
     pub validation_failures: Vec<ValidationFailure>,
+    /// Every other field Radarr sent.
+    #[serde(flatten)]
+    pub extra: UnknownFields,
 }
 
 impl<I: Into<i32>> From<ProviderTestAllResult<I>> for ProviderTestOutcome {
@@ -122,6 +130,7 @@ impl<I: Into<i32>> From<ProviderTestAllResult<I>> for ProviderTestOutcome {
                 .into_iter()
                 .map(Into::into)
                 .collect(),
+            extra: result.extra,
         }
     }
 }
@@ -1301,8 +1310,8 @@ pub struct LogFileContent {
     pub returned_lines: usize,
     /// Whether the tail left out any lines.
     pub truncated: bool,
-    /// The file text, or its last lines byte for byte, line endings
-    /// included.
+    /// The file text, or its last lines, line endings included. Bytes that
+    /// are not UTF-8 become `U+FFFD`.
     pub content: String,
 }
 
