@@ -4,6 +4,7 @@ use radarr_core::providers::{
 };
 use serde::Deserialize;
 
+use super::bulk::provider_id;
 use super::{
     BulkDeleteProviders, BulkEditProviders, ByBulkKind, ByKind, CreateProvider, DeleteProvider,
     GetProvider, GetProviderSchema, ListProviders, ProviderEdit, TestAllProviders, TestProvider,
@@ -162,11 +163,13 @@ pub struct McpBulkDeleteProvidersArgs {
 }
 
 fn id<K: ProviderKind>(id: i32) -> Result<ProviderId<K>, Failure> {
-    Ok(ProviderId::<K>::try_from(id)?)
+    Ok(provider_id::<K>("id", id)?)
 }
 
 fn ids<K: ProviderKind>(ids: &[i32]) -> Result<Vec<ProviderId<K>>, Failure> {
-    ids.iter().map(|&value| id::<K>(value)).collect()
+    ids.iter()
+        .map(|&id| Ok(provider_id::<K>("ids", id)?))
+        .collect()
 }
 
 /// The kind's value of `$build`, run with the kind's type as `$k`.
