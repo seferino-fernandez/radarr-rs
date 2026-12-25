@@ -19,9 +19,9 @@ use serde_json::{Map, Value};
 /// rmcp's own output schema describes what `T` accepts when decoded, which
 /// differs from what a tool returns wherever serialization differs, such as
 /// optional fields that are omitted rather than sent as `null`. Output
-/// schemas stay open and their ids may be 0: a `verbose` result carries the
-/// whole resource as Radarr sent it, which has more fields than the compact
-/// view the schema describes and a 0 where an id is not set.
+/// schemas stay open and their ids may be 0: a result carries what Radarr
+/// sent, with a 0 where an id is not set, and a `verbose` one has more fields
+/// than the compact view the schema describes.
 pub(super) fn output_schema<T: JsonSchema>() -> Arc<JsonObject> {
     let mut schema = SchemaSettings::draft2020_12()
         .for_serialize()
@@ -276,7 +276,7 @@ mod router_tests {
             .unwrap();
         assert_eq!(output["type"], "object");
         let records = &output["properties"]["records"];
-        assert_eq!(records["type"], "array", "{records}");
+        assert_eq!(records["type"], json!(["array", "null"]), "{records}");
         let reference = records["items"]["$ref"].as_str().unwrap();
         let summary = reference.rsplit('/').next().unwrap();
         let properties = &output["$defs"][summary]["properties"];

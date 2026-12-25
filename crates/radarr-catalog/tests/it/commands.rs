@@ -1,7 +1,7 @@
 use radarr_catalog::Operation;
 use radarr_catalog::ops::commands::{self, CommandFilter, ManualImport};
 use radarr_core::models::{CommandStatus, CommandTrigger, ImportMode, ManualImportFile};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::common::{self, id, sent};
 use crate::fixtures::fixture;
@@ -11,10 +11,6 @@ const COMMAND: &str = "/api/v3/command";
 /// Answers `POST /api/v3/command` with a queued command whose id is 9.
 fn queues(server: &radarr_core::testing::InMemory) {
     common::ok(server, "POST", COMMAND, &fixture("command/queued"));
-}
-
-fn queued(operation: &str) -> Value {
-    json!({ "operation": operation, "commandIds": [9], "count": 1, "queued": true })
 }
 
 #[tokio::test]
@@ -93,7 +89,7 @@ async fn cancel_command_deletes_it_and_reports_the_id() {
     );
     assert_eq!(
         output,
-        json!({ "operation": "cancel", "commandIds": [9], "count": 1, "queued": false })
+        json!({ "operation": "cancel", "commandIds": [9], "count": 1 })
     );
 }
 
@@ -111,7 +107,7 @@ async fn search_movie_queues_a_movies_search() {
         common::body(&server, 0),
         json!({ "name": "MoviesSearch", "movieIds": [5, 6] })
     );
-    assert_eq!(output, queued("search"));
+    assert_eq!(output, fixture("command/queued"));
 }
 
 #[tokio::test]
@@ -137,7 +133,7 @@ async fn search_missing_queues_a_missing_movies_search() {
         common::body(&server, 0),
         json!({ "name": "MissingMoviesSearch" })
     );
-    assert_eq!(output, queued("search"));
+    assert_eq!(output, fixture("command/queued"));
 }
 
 #[tokio::test]
@@ -159,7 +155,7 @@ async fn refresh_movie_queues_a_refresh_of_one_movie_or_all() {
         json!({ "name": "RefreshMovie", "movieIds": [5] })
     );
     assert_eq!(common::body(&server, 1), json!({ "name": "RefreshMovie" }));
-    assert_eq!(output, queued("refresh"));
+    assert_eq!(output, fixture("command/queued"));
 }
 
 #[tokio::test]
@@ -177,7 +173,7 @@ async fn rescan_movie_queues_a_rescan_of_one_movie_or_all() {
         json!({ "name": "RescanMovie", "movieId": 5 })
     );
     assert_eq!(common::body(&server, 1), json!({ "name": "RescanMovie" }));
-    assert_eq!(output, queued("rescan"));
+    assert_eq!(output, fixture("command/queued"));
 }
 
 #[tokio::test]
@@ -192,7 +188,7 @@ async fn rename_files_queues_a_rename_of_the_movie() {
         common::body(&server, 0),
         json!({ "name": "RenameMovie", "movieIds": [5] })
     );
-    assert_eq!(output, queued("rename"));
+    assert_eq!(output, fixture("command/queued"));
 }
 
 #[tokio::test]
@@ -203,7 +199,7 @@ async fn sync_rss_queues_an_rss_sync() {
     let output = commands::RssSync::handle(&client, ()).await.unwrap();
 
     assert_eq!(common::body(&server, 0), json!({ "name": "RssSync" }));
-    assert_eq!(output, queued("rss-sync"));
+    assert_eq!(output, fixture("command/queued"));
 }
 
 #[tokio::test]
@@ -226,20 +222,7 @@ async fn run_command_sends_the_body_fields_next_to_the_name() {
         common::body(&server, 0),
         json!({ "name": "DownloadedMoviesScan", "path": "/downloads" })
     );
-    assert_eq!(output, queued("run"));
-}
-
-#[tokio::test]
-async fn a_queued_command_without_an_id_is_still_counted_as_queued() {
-    let (server, client) = common::start();
-    common::ok(&server, "POST", COMMAND, &json!({ "name": "RssSync" }));
-
-    let output = commands::RssSync::handle(&client, ()).await.unwrap();
-
-    assert_eq!(
-        output,
-        json!({ "operation": "rss-sync", "count": 1, "queued": true })
-    );
+    assert_eq!(output, fixture("command/queued"));
 }
 
 #[tokio::test]
@@ -270,7 +253,7 @@ async fn commit_manual_import_queues_the_files_with_their_import_mode() {
             "importMode": "copy"
         })
     );
-    assert_eq!(output, queued("import"));
+    assert_eq!(output, fixture("command/queued"));
 }
 
 #[cfg(feature = "mcp")]

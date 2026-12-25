@@ -38,9 +38,8 @@ fn page_number(paging: &Paging) -> u32 {
 
 /// A list read whole or one page at a time.
 ///
-/// It serializes as the array or the page object Radarr sent. Radarr returns
-/// some lists only whole; a page of one of those is cut out here, and has the
-/// key names of Radarr's page object.
+/// It serializes as the array or the page object Radarr sent, or as a
+/// [`CutPage`].
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum Listing<T> {
@@ -49,7 +48,7 @@ pub enum Listing<T> {
     /// One page, as Radarr sent it.
     Page(Received<Page<T>>),
     /// One page cut out of a list Radarr returns only whole.
-    Cut(Page<Received<T>>),
+    Cut(CutPage<Received<T>>),
 }
 
 impl<T> Listing<T> {
@@ -58,7 +57,7 @@ impl<T> Listing<T> {
         if paging.page.is_none() && paging.page_size.is_none() {
             Self::Whole(all)
         } else {
-            Self::Cut(slice(all, paging))
+            Self::Cut(CutPage::slice(all, paging))
         }
     }
 }
@@ -69,48 +68,67 @@ impl<T> From<Received<Page<T>>> for Listing<T> {
     }
 }
 
-/// Cuts the page `paging` asks for out of a complete list.
-fn slice<R>(all: Vec<R>, paging: &Paging) -> Page<R> {
-    let total = all.len();
-    let positions = positions(paging);
-    let records = all
-        .into_iter()
-        .skip(positions.start)
-        .take(positions.len())
-        .collect();
-    part(records, total, paging)
+/// A page put together here instead of by Radarr, with the key names of
+/// Radarr's page object.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CutPage<R> {
+    /// 1-based page number; absent on a page that holds a whole list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<u32>,
+    /// Records per page, when a size was asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// Records across every page.
+    pub total_records: usize,
+    /// The records on this page.
+    pub records: Vec<R>,
 }
 
-/// The page holding the `records` at `paging`'s [`positions`] in a list of
-/// `total` items.
-pub(crate) fn part<R>(records: Vec<R>, total: usize, paging: &Paging) -> Page<R> {
-    Page {
-        page: i32::try_from(page_number(paging)).ok(),
-        page_size: paging.page_size.and_then(|size| i32::try_from(size).ok()),
-        ..whole(records, total)
+impl<R> CutPage<R> {
+    /// The page holding the `records` at `paging`'s [`positions`] in a list
+    /// of `total_records` items.
+    pub(crate) fn new(records: Vec<R>, total_records: usize, paging: &Paging) -> Self {
+        Self {
+            page: Some(page_number(paging)),
+            page_size: paging.page_size,
+            total_records,
+            records,
+        }
     }
-}
 
-/// A page object holding `records`, out of `total`, and no page number.
-pub(crate) fn whole<R>(records: Vec<R>, total: usize) -> Page<R> {
-    Page {
-        total_records: i32::try_from(total).ok(),
-        records,
-        ..Page::default()
+    /// Cuts the page `paging` asks for out of a complete list.
+    fn slice(all: Vec<R>, paging: &Paging) -> Self {
+        let total = all.len();
+        let positions = positions(paging);
+        let records = all
+            .into_iter()
+            .skip(positions.start)
+            .take(positions.len())
+            .collect();
+        Self::new(records, total, paging)
     }
-}
 
-/// Converts every record of `page`, keeping everything else about it.
-#[cfg(feature = "mcp")]
-pub(crate) fn map<T, U>(page: Page<T>, convert: impl FnMut(T) -> U) -> Page<U> {
-    Page {
-        records: page.records.into_iter().map(convert).collect(),
-        page: page.page,
-        page_size: page.page_size,
-        sort_key: page.sort_key,
-        sort_direction: page.sort_direction,
-        total_records: page.total_records,
-        extra: page.extra,
+    /// A page holding a whole list.
+    #[cfg(feature = "mcp")]
+    pub(crate) const fn whole(records: Vec<R>) -> Self {
+        Self {
+            page: None,
+            page_size: None,
+            total_records: records.len(),
+            records,
+        }
+    }
+
+    /// Converts every record.
+    #[cfg(feature = "mcp")]
+    pub(crate) fn map<U>(self, convert: impl FnMut(R) -> U) -> CutPage<U> {
+        CutPage {
+            page: self.page,
+            page_size: self.page_size,
+            total_records: self.total_records,
+            records: self.records.into_iter().map(convert).collect(),
+        }
     }
 }
 
@@ -121,7 +139,7 @@ mod tests {
     use radarr_core::models::TagResource;
     use serde_json::json;
 
-    use super::{Listing, slice};
+    use super::{CutPage, Listing};
 
     fn paging(page: Option<u32>, page_size: Option<u32>) -> Paging {
         Paging {
@@ -133,17 +151,17 @@ mod tests {
 
     #[test]
     fn a_slice_returns_the_requested_page_and_the_total() {
-        let page = slice((1..=7).collect(), &paging(Some(2), Some(3)));
+        let page = CutPage::slice((1..=7).collect(), &paging(Some(2), Some(3)));
         assert_eq!(page.records, [4, 5, 6]);
         assert_eq!((page.page, page.page_size), (Some(2), Some(3)));
-        assert_eq!(page.total_records, Some(7));
+        assert_eq!(page.total_records, 7);
     }
 
     #[test]
     fn a_slice_past_the_end_is_empty() {
-        let page = slice((1..=7).collect(), &paging(Some(4), Some(3)));
+        let page = CutPage::slice((1..=7).collect(), &paging(Some(4), Some(3)));
         assert!(page.records.is_empty(), "{page:?}");
-        assert_eq!(page.total_records, Some(7));
+        assert_eq!(page.total_records, 7);
     }
 
     #[test]
@@ -157,9 +175,9 @@ mod tests {
                 json!([{"id": 1, "label": null}, {"id": 0}, {"id": 3}]),
             ),
             (
-                Some(2),
+                Some(u32::MAX),
                 None,
-                json!({"page": 2, "totalRecords": 3, "records": []}),
+                json!({"page": u32::MAX, "totalRecords": 3, "records": []}),
             ),
             (
                 None,

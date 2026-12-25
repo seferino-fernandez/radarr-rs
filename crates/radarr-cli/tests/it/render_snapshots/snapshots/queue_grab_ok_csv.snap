@@ -2,6 +2,6 @@
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
-Operation,Queue Item ID,Count,Queued
-grab,2,1,false
+Operation,Queue Item ID,Count
+grab,2,1
 ␄

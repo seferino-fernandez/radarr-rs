@@ -25,11 +25,11 @@ pub use failure::Failure;
 pub use group::{GROUPS, Group};
 #[cfg(feature = "mcp")]
 pub use items::Items;
-pub use listing::Listing;
+pub use listing::{CutPage, Listing};
 pub use operation::Operation;
 pub use policy::Policy;
 pub use question::question;
-pub use receipt::{Receipt, Targets};
+pub use receipt::Receipt;
 pub use spec::{CliFace, McpFace, Spec};
 pub use view::{Column, View};
 pub use visit::{OPERATION_COUNT, Visitor, names, visit};

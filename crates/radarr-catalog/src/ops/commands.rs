@@ -2,8 +2,8 @@
 //! cancelling them.
 //!
 //! Radarr answers a queued command at once and runs it later, so every
-//! operation that queues one returns a queued [`Receipt`] carrying the
-//! command id to read back.
+//! operation that queues one returns the command with the id to read it back
+//! by, shown as [`View::Queued`](crate::View::Queued).
 
 #[cfg(any(feature = "cli", feature = "mcp"))]
 use radarr_core::models::ManualImportReprocessResource;
@@ -25,16 +25,6 @@ use crate::question::{named, quoted, quoted_json};
 use crate::{Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "commands";
-
-/// The receipt of a command Radarr queued: its id under `commandIds`, or
-/// only a count of one when Radarr's answer carries no id.
-fn queued(operation: &'static str, command: &CommandResource) -> Receipt {
-    match command.id {
-        Some(id) => Receipt::ids(operation, "commandIds", [id]),
-        None => Receipt::count(operation, 1),
-    }
-    .into_queued()
-}
 
 /// Which commands [`List`] keeps.
 #[derive(Clone, Debug, Default)]
@@ -310,13 +300,13 @@ pub struct SearchMovies;
 
 impl Operation for SearchMovies {
     type Params = Vec<MovieId>;
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "search_movie",
         "Search movie",
         "Queue an indexer search for the given movies",
         Policy::EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .cli(GROUP, "search-movies")
     .mcp(
@@ -328,18 +318,20 @@ impl Operation for SearchMovies {
         needs_ids("movie_ids", movie_ids, "movie to search for")
     }
 
-    async fn call(client: &RadarrClient, movie_ids: Vec<MovieId>) -> radarr_core::Result<Receipt> {
+    async fn call(
+        client: &RadarrClient,
+        movie_ids: Vec<MovieId>,
+    ) -> radarr_core::Result<Self::Output> {
         Self::check(&movie_ids)?;
-        let command = client.commands().movies_search(movie_ids).await?;
-        Ok(queued("search", &command))
+        client.commands().movies_search(movie_ids).await
     }
 }
 
 cli!(SearchMovies, SearchMoviesArgs, |args| Ok(args.movie_ids));
 mcp!(
-    SearchMovies, SearchMoviesArgs => Receipt,
+    SearchMovies, SearchMoviesArgs => Full<CommandResource>,
     |args| Ok((args.movie_ids, ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );
 
 /// Searches for every missing monitored movie.
@@ -348,13 +340,13 @@ pub struct SearchMissing;
 
 impl Operation for SearchMissing {
     type Params = ();
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "search_missing",
         "Search missing",
         "Queue a search for every missing monitored movie",
         Policy::EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .cli(GROUP, "search-missing")
     .mcp(
@@ -362,17 +354,16 @@ impl Operation for SearchMissing {
         "Queue an indexer search for every monitored movie without a file. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Receipt> {
-        let command = client.commands().missing_search().await?;
-        Ok(queued("search", &command))
+    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Self::Output> {
+        client.commands().missing_search().await
     }
 }
 
 cli!(SearchMissing, CliNoArgs, |_args| Ok(()));
 mcp!(
-    SearchMissing, McpNoArgs => Receipt,
+    SearchMissing, McpNoArgs => Full<CommandResource>,
     |_args| Ok(((), ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );
 
 /// Searches for every monitored movie below its quality cutoff.
@@ -381,13 +372,13 @@ pub struct SearchCutoff;
 
 impl Operation for SearchCutoff {
     type Params = ();
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "search_cutoff_unmet",
         "Search cutoff unmet",
         "Queue a search for every monitored movie below its quality cutoff",
         Policy::EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .cli(GROUP, "search-cutoff")
     .mcp(
@@ -395,17 +386,16 @@ impl Operation for SearchCutoff {
         "Queue an indexer search for every monitored movie whose file is below its quality cutoff. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Receipt> {
-        let command = client.commands().cutoff_search().await?;
-        Ok(queued("search", &command))
+    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Self::Output> {
+        client.commands().cutoff_search().await
     }
 }
 
 cli!(SearchCutoff, CliNoArgs, |_args| Ok(()));
 mcp!(
-    SearchCutoff, McpNoArgs => Receipt,
+    SearchCutoff, McpNoArgs => Full<CommandResource>,
     |_args| Ok(((), ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );
 
 /// Refreshes the metadata of one movie or every movie.
@@ -414,13 +404,13 @@ pub struct Refresh;
 
 impl Operation for Refresh {
     type Params = Option<MovieId>;
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "refresh_movie",
         "Refresh movie",
         "Queue a metadata refresh of one movie, or of every movie",
         Policy::EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .cli(GROUP, "refresh")
     .mcp(
@@ -431,17 +421,16 @@ impl Operation for Refresh {
     async fn call(
         client: &RadarrClient,
         movie_id: Option<MovieId>,
-    ) -> radarr_core::Result<Receipt> {
-        let command = client.commands().refresh_movie(movie_id).await?;
-        Ok(queued("refresh", &command))
+    ) -> radarr_core::Result<Self::Output> {
+        client.commands().refresh_movie(movie_id).await
     }
 }
 
 cli!(Refresh, OptionalMovieArgs, |args| Ok(args.movie_id));
 mcp!(
-    Refresh, OptionalMovieArgs => Receipt,
+    Refresh, OptionalMovieArgs => Full<CommandResource>,
     |args| Ok((args.movie_id, ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );
 
 /// Rescans the files on disk of one movie or every movie.
@@ -450,13 +439,13 @@ pub struct Rescan;
 
 impl Operation for Rescan {
     type Params = Option<MovieId>;
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "rescan_movie",
         "Rescan movie",
         "Queue a rescan of the files on disk of one movie, or of every movie",
         Policy::EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .cli(GROUP, "rescan")
     .mcp(
@@ -467,17 +456,16 @@ impl Operation for Rescan {
     async fn call(
         client: &RadarrClient,
         movie_id: Option<MovieId>,
-    ) -> radarr_core::Result<Receipt> {
-        let command = client.commands().rescan_movie(movie_id).await?;
-        Ok(queued("rescan", &command))
+    ) -> radarr_core::Result<Self::Output> {
+        client.commands().rescan_movie(movie_id).await
     }
 }
 
 cli!(Rescan, OptionalMovieArgs, |args| Ok(args.movie_id));
 mcp!(
-    Rescan, OptionalMovieArgs => Receipt,
+    Rescan, OptionalMovieArgs => Full<CommandResource>,
     |args| Ok((args.movie_id, ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );
 
 /// Renames one movie's files to the naming settings.
@@ -486,13 +474,13 @@ pub struct Rename;
 
 impl Operation for Rename {
     type Params = MovieId;
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "rename_files",
         "Rename files",
         "Queue a rename of one movie's files to the naming settings",
         Policy::EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .cli(GROUP, "rename")
     .mcp(
@@ -500,17 +488,16 @@ impl Operation for Rename {
         "Queue a rename of one movie's files to the naming settings; preview it first with radarr_preview_movie_rename. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
 
-    async fn call(client: &RadarrClient, movie_id: MovieId) -> radarr_core::Result<Receipt> {
-        let command = client.commands().rename_movie(movie_id).await?;
-        Ok(queued("rename", &command))
+    async fn call(client: &RadarrClient, movie_id: MovieId) -> radarr_core::Result<Self::Output> {
+        client.commands().rename_movie(movie_id).await
     }
 }
 
 cli!(Rename, MovieArgs, |args| Ok(args.movie_id));
 mcp!(
-    Rename, MovieArgs => Receipt,
+    Rename, MovieArgs => Full<CommandResource>,
     |args| Ok((args.movie_id, ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );
 
 /// Runs an RSS sync across every indexer.
@@ -519,13 +506,13 @@ pub struct RssSync;
 
 impl Operation for RssSync {
     type Params = ();
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "sync_rss",
         "Sync RSS",
         "Queue an RSS sync across every indexer",
         Policy::EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .cli(GROUP, "rss-sync")
     .mcp(
@@ -533,17 +520,16 @@ impl Operation for RssSync {
         "Queue an RSS sync across every indexer, grabbing new releases monitored movies want. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Receipt> {
-        let command = client.commands().rss_sync().await?;
-        Ok(queued("rss-sync", &command))
+    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Self::Output> {
+        client.commands().rss_sync().await
     }
 }
 
 cli!(RssSync, CliNoArgs, |_args| Ok(()));
 mcp!(
-    RssSync, McpNoArgs => Receipt,
+    RssSync, McpNoArgs => Full<CommandResource>,
     |_args| Ok(((), ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );
 
 /// Queues any Radarr command by name.
@@ -552,13 +538,13 @@ pub struct Run;
 
 impl Operation for Run {
     type Params = (String, Option<serde_json::Value>);
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "run_command",
         "Run command",
         "Queue any Radarr command by name, with its fields as a JSON object",
         Policy::DESTRUCTIVE_EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .long_about(
         "Queue any Radarr command by name, with its fields as a JSON object.\n\n\
@@ -607,11 +593,10 @@ impl Operation for Run {
     async fn call(
         client: &RadarrClient,
         params: (String, Option<serde_json::Value>),
-    ) -> radarr_core::Result<Receipt> {
+    ) -> radarr_core::Result<Self::Output> {
         Self::check(&params)?;
         let (name, body) = params;
-        let command = client.commands().run(&name, body).await?;
-        Ok(queued("run", &command))
+        client.commands().run(&name, body).await
     }
 }
 
@@ -628,9 +613,9 @@ cli!(Run, CliRunCommandArgs, |args| {
     Ok((args.name, body))
 });
 mcp!(
-    Run, McpRunCommandArgs => Receipt,
+    Run, McpRunCommandArgs => Full<CommandResource>,
     |args| Ok(((args.name, args.body), ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );
 
 /// Imports manual-import candidates.
@@ -639,13 +624,13 @@ pub struct CommitManualImport;
 
 impl Operation for CommitManualImport {
     type Params = ManualImport;
-    type Output = Receipt;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "commit_manual_import",
         "Commit manual import",
         "Queue the import of manual-import candidates, moving or copying their files",
         Policy::DESTRUCTIVE_EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::QUEUED_COMMAND,
     )
     .cli("manual-import", "commit")
     .mcp(
@@ -692,12 +677,14 @@ impl Operation for CommitManualImport {
         Ok(())
     }
 
-    async fn call(client: &RadarrClient, import: ManualImport) -> radarr_core::Result<Receipt> {
-        let command = client
+    async fn call(
+        client: &RadarrClient,
+        import: ManualImport,
+    ) -> radarr_core::Result<Self::Output> {
+        client
             .commands()
             .manual_import(import.files, import.import_mode)
-            .await?;
-        Ok(queued("import", &command))
+            .await
     }
 }
 
@@ -710,10 +697,10 @@ cli!(
     ))
 );
 mcp!(
-    CommitManualImport, McpCommitManualImportArgs => Receipt,
+    CommitManualImport, McpCommitManualImportArgs => Full<CommandResource>,
     |args| Ok((
         ManualImport::from_candidates(decode_objects("files", args.files)?, args.import_mode),
         (),
     )),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );

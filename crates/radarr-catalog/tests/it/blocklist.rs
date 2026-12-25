@@ -98,8 +98,5 @@ async fn clear_blocklist_reads_every_entry_then_deletes_them_in_bulk() {
             sent("DELETE", "/api/v3/blocklist/bulk", &[]),
         ]
     );
-    assert_eq!(
-        output,
-        json!({ "operation": "clear", "count": 2, "queued": false })
-    );
+    assert_eq!(output, json!({ "operation": "clear", "count": 2 }));
 }

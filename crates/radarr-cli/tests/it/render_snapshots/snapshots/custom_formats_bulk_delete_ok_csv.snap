@@ -1,9 +1,8 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
-Operation,Custom Format ID,Count,Queued
-bulk-delete,3,2,false
-bulk-delete,1,2,false
+Operation,Custom Format ID,Count
+bulk-delete,3,2
+bulk-delete,1,2
 ␄

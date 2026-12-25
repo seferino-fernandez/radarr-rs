@@ -182,27 +182,27 @@ An error prints `radarr: <message>`, then each cause once on its own line as
 response the message or its cause shows what Radarr said: its own message or, when
 it gives none, the whole response body.
 
-### Receipts
+### Queued commands
 
-A write that returns no resource prints a receipt. In JSON it is
-`{"operation": "<subcommand>", "<noun>Ids": [...], "count": <n>, "queued": <bool>}`;
-table and CSV use the headers `Operation`, `<Noun> ID`, `Count`, `Queued` with one row
-per id. `releases grab` keys its receipt by `releaseGuids` (header `Release GUID`). A
-receipt with no ids drops the id key and column. A command-queuing write has
-`queued: true`, lists the command id under `commandIds` and exits 4.
+A write that queues a command prints the command as Radarr answered it, then says
+how to follow it on stderr and exits 4:
 
 ```shell
-$ radarr -o json commands rss-sync
-{
-  "operation": "rss-sync",
-  "commandIds": [
-    8
-  ],
-  "count": 1,
-  "queued": true
-}
-radarr: rss-sync queued as command 8; follow it with `radarr commands get 8`
+$ radarr commands rss-sync
++----+---------+--------+---------+---------+----------------------+-------+---------+
+| ID | Name    | Status | Result  | Trigger | Queued               | Ended | Message |
++====================================================================================+
+| 8  | RssSync | queued | unknown | manual  | 2026-01-14T04:35:00Z |       |         |
++----+---------+--------+---------+---------+----------------------+-------+---------+
+radarr: RssSync is queued as command 8; follow it with `radarr commands get 8`
 ```
+
+### Receipts
+
+A write that Radarr answers with no resource, such as a delete, prints a receipt. In
+JSON it is `{"operation": "<subcommand>", "<noun>Ids": [...], "count": <n>}`; table and
+CSV use the headers `Operation`, `<Noun> ID`, `Count` with one row per id. A receipt
+with no ids (`blocklist clear`) drops the id key and column.
 
 ### Shell completions
 
@@ -270,8 +270,9 @@ manual imports.
 
 Every tool has a title, a closed input schema (`additionalProperties: false`)
 and an output schema. Paged lists take `page` (from 1) and `page_size` (1 to 100,
-default 25) and return Radarr's page object, whose items are its `records`. Tools with a `verbose` argument return compact summaries unless it
-is true. `radarr_bulk_edit_providers` always does, and
+default 25) and return Radarr's page object, whose items are its `records`. Tools
+with a `verbose` argument return compact summaries, a choice of fields as Radarr
+sent them, unless it is true. `radarr_bulk_edit_providers` always does, and
 `radarr_get_provider_schema` with an `implementation` returns the whole template;
 other lists return whole records. Tool results are capped to a configurable byte
 budget. The [`radarr-mcp` README](crates/radarr-mcp/README.md#tools) lists every
@@ -320,10 +321,11 @@ Radarr itself hides some stored secrets, such as a provider's password or API
 key, and returns `********` in their place. Send that back on an update to keep
 the stored value.
 
-JSON output, whole records in MCP results included, is the JSON Radarr sent, with
-its nulls, its `0` ids and its key order. Only the white space differs, and a
-number written in an unusual way: `8.50` becomes `8.5`, and a whole number past 64
-bits loses digits.
+JSON output, MCP results included, holds the values Radarr sent in the order it sent
+them, with its nulls and its `0` ids. Only their spelling can differ: the white space,
+an escape in a string (`\u0027` becomes `'`) and a number written in an unusual way
+(`8.50` becomes `8.5`, and a whole number past 64 bits loses digits). Of a key that
+is there twice, the last one stays.
 
 Neither binary logs the API key it connects with. The MCP server also keeps
 request and result payloads out of its log unless `RUST_LOG` asks for them; see

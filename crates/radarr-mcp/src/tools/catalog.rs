@@ -8,7 +8,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use radarr_catalog::mcp::{McpOperation, NoArgs};
-use radarr_catalog::{Visitor, question, visit};
+use radarr_catalog::{View, Visitor, question, visit};
 use radarr_core::RadarrClient;
 use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input};
 use rmcp::handler::server::wrapper::Parameters;
@@ -48,6 +48,8 @@ pub(crate) struct Entry {
     pub(crate) prepare: Prepare,
     /// The tool that lists or shows what this tool reads or changes.
     pub(crate) list_tool: Option<&'static str>,
+    /// Whether it queues a command Radarr runs later.
+    pub(crate) queues: bool,
 }
 
 impl Entry {
@@ -159,6 +161,7 @@ fn entry<O: McpOperation>() -> Option<(&'static str, Entry)> {
             read_only: policy.read_only,
             prepare: prepare::<O>,
             list_tool: None,
+            queues: matches!(O::SPEC.view, View::Queued { .. }),
         },
     ))
 }

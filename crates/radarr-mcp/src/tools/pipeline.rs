@@ -112,13 +112,7 @@ impl AppTools {
                 text.text.push_str("; find valid ids with ");
                 text.text.push_str(list_tool);
             }
-        } else if result
-            .structured_content
-            .as_ref()
-            .and_then(|value| value.get("queued"))
-            .and_then(serde_json::Value::as_bool)
-            == Some(true)
-        {
+        } else if entry.queues {
             result.content.push(ContentBlock::text(QUEUED_HINT));
         }
         enforce_response_budget(entry, result, self.settings.max_response_bytes)
@@ -640,25 +634,22 @@ mod tests {
     }
 
     #[test]
-    fn a_queued_result_points_at_the_command_tool() {
-        let result =
-            CallToolResult::structured(json!({"operation": "refresh", "count": 1, "queued": true}));
-        let finished = finish(&tools(), "radarr_refresh_movie", result);
-        assert_eq!(finished.content.len(), 2);
-        assert!(
-            finished.content[1]
-                .as_text()
-                .unwrap()
-                .text
-                .contains("radarr_get_command")
-        );
-        let plain = CallToolResult::structured(json!({"queued": false}));
-        assert_eq!(
-            finish(&tools(), "radarr_refresh_movie", plain)
-                .content
-                .len(),
-            1
-        );
+    fn a_queued_command_points_at_the_command_tool() {
+        for (name, hinted) in [
+            ("radarr_refresh_movie", true),
+            ("radarr_commit_manual_import", true),
+            ("radarr_get_command", false),
+            ("radarr_cancel_command", false),
+        ] {
+            let command = CallToolResult::structured(json!({"id": 9, "queued": "2026-01-02"}));
+            let finished = finish(&tools(), name, command);
+            let hint = finished.content.get(1).and_then(ContentBlock::as_text);
+            assert_eq!(
+                hint.is_some_and(|hint| hint.text.contains("radarr_get_command")),
+                hinted,
+                "{name}"
+            );
+        }
     }
 
     #[test]

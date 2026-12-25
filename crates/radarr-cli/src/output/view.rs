@@ -33,7 +33,7 @@ pub(crate) fn write(
             w,
             value.get(*key).and_then(Value::as_str).unwrap_or_default(),
         ),
-        (View::Columns { columns }, _) => {
+        (View::Columns { columns } | View::Queued { columns }, _) => {
             let items = match value {
                 Value::Array(items) => items.as_slice(),
                 other @ (Value::Null
@@ -349,10 +349,10 @@ mod tests {
 
     #[test]
     fn a_receipt_view_writes_the_receipt() {
-        let value = json!({"operation": "delete", "tagIds": [4], "count": 1, "queued": false});
+        let value = json!({"operation": "delete", "tagIds": [4], "count": 1});
         assert_eq!(
             written(&View::Receipt, OutputFormat::Csv, &value),
-            "Operation,Tag ID,Count,Queued\ndelete,4,1,false\n"
+            "Operation,Tag ID,Count\ndelete,4,1\n"
         );
     }
 }

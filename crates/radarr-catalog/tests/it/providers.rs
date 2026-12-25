@@ -84,7 +84,7 @@ macro_rules! kind_tests {
                 assert_eq!(common::received(&server), [sent("DELETE", &path, &[])]);
                 assert_eq!(
                     output,
-                    json!({ "operation": "delete", $key: [4], "count": 1, "queued": false })
+                    json!({ "operation": "delete", $key: [4], "count": 1 })
                 );
             }
 

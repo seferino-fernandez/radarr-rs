@@ -166,7 +166,7 @@ fn a_ping_without_an_answer_exits_one_after_its_output() {
 }
 
 #[test]
-fn a_queued_command_exits_four_with_its_receipt() {
+fn a_queued_command_exits_four_after_its_output() {
     let radarr = Radarr::new();
     radarr.respond(
         Method::POST,
@@ -177,11 +177,11 @@ fn a_queued_command_exits_four_with_its_receipt() {
 
     assert_eq!(
         run.failure(4),
-        "radarr: rss-sync queued as command 42; follow it with `radarr commands get 42`\n"
+        "radarr: RssSync is queued as command 42; follow it with `radarr commands get 42`\n"
     );
     assert_eq!(
         run.out,
-        "Operation,Command ID,Count,Queued\nrss-sync,42,1,true\n"
+        "id,name,status,result,trigger,queued,ended,message\n42,RssSync,queued,,,,,\n"
     );
 }
 

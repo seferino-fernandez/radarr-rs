@@ -1318,23 +1318,21 @@ fn movie_files_bulk_delete_prints_the_receipt_as_json_csv_and_table() {
     let json: serde_json::Value = serde_json::from_str(&run("json")).unwrap();
     assert_eq!(
         json,
-        serde_json::json!({"operation": "bulk-delete", "movieFileIds": [101, 102], "count": 2, "queued": false})
+        serde_json::json!({"operation": "bulk-delete", "movieFileIds": [101, 102], "count": 2})
     );
     assert_eq!(
         run("csv"),
-        "Operation,Movie File ID,Count,Queued\nbulk-delete,101,2,false\nbulk-delete,102,2,false\n"
+        "Operation,Movie File ID,Count\nbulk-delete,101,2\nbulk-delete,102,2\n"
     );
     let table = run("table");
     assert!(
-        predicates::str::is_match(
-            r"(?m)^\|\s*Operation\s*\|\s*Movie File ID\s*\|\s*Count\s*\|\s*Queued\s*\|$"
-        )
-        .unwrap()
-        .eval(&table),
+        predicates::str::is_match(r"(?m)^\|\s*Operation\s*\|\s*Movie File ID\s*\|\s*Count\s*\|$")
+            .unwrap()
+            .eval(&table),
         "{table}"
     );
     for id in ["101", "102"] {
-        let row = format!(r"(?m)^\|\s*bulk-delete\s*\|\s*{id}\s*\|\s*2\s*\|\s*No\s*\|$");
+        let row = format!(r"(?m)^\|\s*bulk-delete\s*\|\s*{id}\s*\|\s*2\s*\|$");
         assert!(
             predicates::str::is_match(row).unwrap().eval(&table),
             "{table}"
@@ -1376,7 +1374,7 @@ fn movie_files_bulk_delete_removes_duplicate_ids_from_the_request_and_receipt() 
     let json: serde_json::Value = serde_json::from_str(run.success()).unwrap();
     assert_eq!(
         json,
-        serde_json::json!({"operation": "bulk-delete", "movieFileIds": [1], "count": 1, "queued": false})
+        serde_json::json!({"operation": "bulk-delete", "movieFileIds": [1], "count": 1})
     );
     assert_bulk_delete_requests(
         &radarr,

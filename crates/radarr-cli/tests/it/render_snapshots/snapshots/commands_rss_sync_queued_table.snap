@@ -1,14 +1,13 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
-+-----------+------------+-------+--------+
-| Operation | Command ID | Count | Queued |
-+=========================================+
-| rss-sync  | 9          | 1     | Yes    |
-+-----------+------------+-------+--------+
++----+---------+--------+--------+---------+--------+-------+---------+
+| ID | Name    | Status | Result | Trigger | Queued | Ended | Message |
++=====================================================================+
+| 9  | Command | queued |        |         |        |       |         |
++----+---------+--------+--------+---------+--------+-------+---------+
 ␄
 exit 4
-radarr: rss-sync queued as command 9; follow it with `radarr commands get 9`
+radarr: Command is queued as command 9; follow it with `radarr commands get 9`
 ␄

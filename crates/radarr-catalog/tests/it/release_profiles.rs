@@ -38,6 +38,6 @@ async fn delete_release_profile_deletes_it_and_reports_the_id() {
     );
     assert_eq!(
         output,
-        json!({ "operation": "delete", "releaseProfileIds": [3], "count": 1, "queued": false })
+        json!({ "operation": "delete", "releaseProfileIds": [3], "count": 1 })
     );
 }

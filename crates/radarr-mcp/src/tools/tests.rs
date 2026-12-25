@@ -196,7 +196,10 @@ async fn a_queued_command_points_at_the_command_tool() {
     let result = call(&tools, "radarr_sync_rss", json!({})).await;
 
     assert_eq!(result.is_error, Some(false), "{}", text(&result));
-    assert_eq!(result.structured_content.as_ref().unwrap()["queued"], true);
+    assert_eq!(
+        result.structured_content.as_ref(),
+        Some(&fixture("command/queued"))
+    );
     assert_eq!(result.content.len(), 2);
     assert!(
         result.content[1]

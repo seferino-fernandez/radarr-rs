@@ -3,11 +3,7 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "operation": "grab",
-  "releaseGuids": [
-    "https://nzb.example/details/abc123"
-  ],
-  "count": 1,
-  "queued": false
+  "guid": "https://nzb.example/details/abc123",
+  "indexerId": 7
 }
 ␄

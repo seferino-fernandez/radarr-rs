@@ -1,12 +1,11 @@
 //! Receipts: what a write that reports an operation instead of resources did.
 //!
 //! A receipt is read back from its JSON,
-//! `{"operation": "delete", "movieIds": [5], "count": 1, "queued": false}`.
+//! `{"operation": "delete", "movieIds": [5], "count": 1}`.
 //! JSON is printed as is; table and CSV use the headers `Operation`,
-//! `<Noun> ID`, `Count`, `Queued` with one row per id and the count repeated
-//! on each row. A receipt keyed by guids (`releaseGuids`) heads its id
-//! column `<Noun> GUID`. A receipt with no ids (`blocklist clear`) drops the
-//! id column and prints one row.
+//! `<Noun> ID` and `Count` with one row per id and the count repeated on each
+//! row. A receipt with no ids (`blocklist clear`) drops the id column and
+//! prints one row.
 
 use std::io::Write;
 
@@ -20,11 +19,9 @@ use super::{OutputFormat, StdoutError, TableWidth, print_csv, print_json, print_
 pub(crate) struct Receipt<'a> {
     value: &'a Value,
     operation: String,
-    /// The id key, such as `movieIds` or `releaseGuids`, and the ids as
-    /// text.
+    /// The id key, such as `movieIds`, and the ids as text.
     target: Option<(&'a str, Vec<String>)>,
     count: String,
-    queued: bool,
 }
 
 impl<'a> Receipt<'a> {
@@ -34,7 +31,7 @@ impl<'a> Receipt<'a> {
             .as_object()
             .into_iter()
             .flatten()
-            .find(|(key, _)| id_noun(key).is_some())
+            .find(|(key, _)| key.ends_with("Ids"))
             .map(|(key, ids)| {
                 let ids = ids.as_array().map_or(&[][..], Vec::as_slice);
                 (
@@ -47,29 +44,7 @@ impl<'a> Receipt<'a> {
             operation: Mode::Csv.text(value.get("operation")),
             target,
             count: Mode::Csv.text(value.get("count")),
-            queued: value.get("queued").and_then(Value::as_bool) == Some(true),
         }
-    }
-
-    /// What to tell the user about a queued receipt, or `None` when the work
-    /// is done.
-    pub(crate) fn queued_message(&self) -> Option<String> {
-        if !self.queued {
-            return None;
-        }
-        let operation = &self.operation;
-        Some(match &self.target {
-            Some(("commandIds", ids)) if !ids.is_empty() => {
-                let first = ids.first().map_or("", String::as_str);
-                format!(
-                    "{operation} queued as command {}; follow it with `radarr commands get {first}`",
-                    ids.join(", ")
-                )
-            }
-            Some(_) | None => {
-                format!("{operation} queued; follow it with `radarr commands list`")
-            }
-        })
     }
 
     /// Table and CSV headers.
@@ -78,18 +53,17 @@ impl<'a> Receipt<'a> {
         if let Some((key, _)) = &self.target {
             headers.push(id_header(key));
         }
-        headers.extend(["Count".to_owned(), "Queued".to_owned()]);
+        headers.push("Count".to_owned());
         headers
     }
 
     /// Table and CSV rows: one per id with the count repeated, or one row
     /// for a receipt with no ids.
-    fn rows(&self, mode: Mode) -> Vec<Vec<String>> {
-        let queued = mode.flag(self.queued).to_owned();
+    fn rows(&self) -> Vec<Vec<String>> {
         let row = |id: Option<&String>| {
             let mut row = vec![self.operation.clone()];
             row.extend(id.cloned());
-            row.extend([self.count.clone(), queued.clone()]);
+            row.push(self.count.clone());
             row
         };
         match &self.target {
@@ -109,23 +83,15 @@ impl<'a> Receipt<'a> {
         let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
         match format {
             OutputFormat::Json => print_json(w, self.value),
-            OutputFormat::Csv => print_csv(w, &headers, &self.rows(Mode::Csv)),
-            OutputFormat::Table => print_table(w, &headers, &self.rows(Mode::Table), width),
+            OutputFormat::Csv => print_csv(w, &headers, &self.rows()),
+            OutputFormat::Table => print_table(w, &headers, &self.rows(), width),
         }
     }
 }
 
-/// The noun of an id key and the suffix its header takes: `movieFileIds` is
-/// `movieFile` and ` ID`, `releaseGuids` is `release` and ` GUID`.
-fn id_noun(key: &str) -> Option<(&str, &'static str)> {
-    key.strip_suffix("Ids")
-        .map(|noun| (noun, " ID"))
-        .or_else(|| key.strip_suffix("Guids").map(|noun| (noun, " GUID")))
-}
-
-/// `movieFileIds` becomes `Movie File ID`, `releaseGuids` `Release GUID`.
+/// `movieFileIds` becomes `Movie File ID`.
 fn id_header(key: &str) -> String {
-    let (noun, suffix) = id_noun(key).unwrap_or((key, " ID"));
+    let noun = key.strip_suffix("Ids").unwrap_or(key);
     let mut header = String::new();
     for (index, character) in noun.char_indices() {
         if index == 0 {
@@ -137,7 +103,7 @@ fn id_header(key: &str) -> String {
             header.push(character);
         }
     }
-    header.push_str(suffix);
+    header.push_str(" ID");
     header
 }
 
@@ -161,50 +127,42 @@ mod tests {
         let value = serde_json::to_value(receipt).unwrap();
         assert_eq!(
             printed(&value, OutputFormat::Json),
-            "{\n  \"operation\": \"delete\",\n  \"movieIds\": [\n    5\n  ],\n  \"count\": 1,\n  \"queued\": false\n}\n"
+            "{\n  \"operation\": \"delete\",\n  \"movieIds\": [\n    5\n  ],\n  \"count\": 1\n}\n"
         );
     }
 
     #[test]
     fn rows_are_one_per_id_with_the_count_repeated() {
-        let value =
-            json!({"operation": "bulk-delete", "movieIds": [1, 2], "count": 2, "queued": false});
+        let value = json!({"operation": "bulk-delete", "movieIds": [1, 2], "count": 2});
         let receipt = Receipt::read(&value);
+        assert_eq!(receipt.headers(), ["Operation", "Movie ID", "Count"]);
         assert_eq!(
-            receipt.headers(),
-            ["Operation", "Movie ID", "Count", "Queued"]
-        );
-        assert_eq!(
-            receipt.rows(Mode::Table),
-            [
-                ["bulk-delete", "1", "2", "No"],
-                ["bulk-delete", "2", "2", "No"]
-            ]
+            receipt.rows(),
+            [["bulk-delete", "1", "2"], ["bulk-delete", "2", "2"]]
         );
     }
 
     #[test]
     fn a_receipt_without_ids_is_one_row() {
-        let value = json!({"operation": "clear", "count": 3, "queued": false});
+        let value = json!({"operation": "clear", "count": 3});
         let receipt = Receipt::read(&value);
-        assert_eq!(receipt.headers(), ["Operation", "Count", "Queued"]);
+        assert_eq!(receipt.headers(), ["Operation", "Count"]);
         assert_eq!(
             printed(&value, OutputFormat::Csv),
-            "Operation,Count,Queued\nclear,3,false\n"
+            "Operation,Count\nclear,3\n"
         );
         assert_eq!(
             printed(&value, OutputFormat::Json),
-            "{\n  \"operation\": \"clear\",\n  \"count\": 3,\n  \"queued\": false\n}\n"
+            "{\n  \"operation\": \"clear\",\n  \"count\": 3\n}\n"
         );
     }
 
     #[test]
     fn an_empty_id_list_has_no_rows() {
-        let value =
-            json!({"operation": "bulk-delete", "movieIds": [], "count": 0, "queued": false});
+        let value = json!({"operation": "bulk-delete", "movieIds": [], "count": 0});
         assert_eq!(
             printed(&value, OutputFormat::Csv),
-            "Operation,Movie ID,Count,Queued\n"
+            "Operation,Movie ID,Count\n"
         );
     }
 
@@ -213,55 +171,5 @@ mod tests {
         assert_eq!(id_header("movieFileIds"), "Movie File ID");
         assert_eq!(id_header("tagIds"), "Tag ID");
         assert_eq!(id_header("remotePathMappingIds"), "Remote Path Mapping ID");
-        assert_eq!(id_header("releaseGuids"), "Release GUID");
-    }
-
-    #[test]
-    fn a_guid_receipt_has_one_row_per_guid() {
-        let value =
-            json!({"operation": "grab", "releaseGuids": ["abc"], "count": 1, "queued": false});
-        assert_eq!(
-            printed(&value, OutputFormat::Csv),
-            "Operation,Release GUID,Count,Queued\ngrab,abc,1,false\n"
-        );
-        assert_eq!(
-            printed(&value, OutputFormat::Json),
-            "{\n  \"operation\": \"grab\",\n  \"releaseGuids\": [\n    \"abc\"\n  ],\n  \"count\": 1,\n  \"queued\": false\n}\n"
-        );
-    }
-
-    #[test]
-    fn a_queued_command_receipt_names_the_command() {
-        let value =
-            json!({"operation": "rss-sync", "commandIds": [42], "count": 1, "queued": true});
-        assert_eq!(
-            Receipt::read(&value).queued_message().as_deref(),
-            Some("rss-sync queued as command 42; follow it with `radarr commands get 42`")
-        );
-        assert_eq!(
-            printed(&value, OutputFormat::Table).lines().nth(3),
-            Some("| rss-sync  | 42         | 1     | Yes    |")
-        );
-    }
-
-    #[test]
-    fn a_queued_receipt_without_a_command_id_points_at_the_command_list() {
-        for value in [
-            json!({"operation": "commit", "count": 1, "queued": true}),
-            json!({"operation": "refresh", "commandIds": [], "count": 0, "queued": true}),
-            json!({"operation": "refresh", "movieIds": [3], "count": 1, "queued": true}),
-        ] {
-            let message = Receipt::read(&value).queued_message().unwrap();
-            assert!(
-                message.ends_with("queued; follow it with `radarr commands list`"),
-                "{message}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_finished_receipt_has_no_queued_message() {
-        let value = json!({"operation": "clear", "count": 1, "queued": false});
-        assert_eq!(Receipt::read(&value).queued_message(), None);
     }
 }

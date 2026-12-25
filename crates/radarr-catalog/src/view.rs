@@ -13,6 +13,12 @@ pub enum View {
         /// Columns in output order.
         columns: &'static [Column],
     },
+    /// A command Radarr queued to run later, as one row: the CLI then exits
+    /// with status 4, and the MCP server says how to follow the command.
+    Queued {
+        /// Columns in output order.
+        columns: &'static [Column],
+    },
     /// One row per record of a [`Listing`](crate::Listing), whether it is a
     /// plain array or a page object.
     Page {

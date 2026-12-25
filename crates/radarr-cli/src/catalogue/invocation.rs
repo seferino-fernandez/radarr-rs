@@ -70,6 +70,7 @@ pub(crate) const fn formats(view: View) -> Formats {
         View::Text { .. } => Formats::NO_CSV,
         View::Columns { .. }
         | View::Page { .. }
+        | View::Queued { .. }
         | View::Nested { .. }
         | View::Fields { .. }
         | View::AllFields

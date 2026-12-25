@@ -52,6 +52,6 @@ async fn delete_tag_deletes_it_and_reports_the_id() {
     );
     assert_eq!(
         output,
-        json!({ "operation": "delete", "tagIds": [4], "count": 1, "queued": false })
+        json!({ "operation": "delete", "tagIds": [4], "count": 1 })
     );
 }

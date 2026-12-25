@@ -180,7 +180,7 @@ fn delete_prints_the_receipt_with_auto_tagging_ids() {
     let parsed: Value = serde_json::from_str(&printed).unwrap_or_default();
     assert_eq!(
         parsed,
-        json!({"operation": "delete", "autoTaggingIds": [4], "count": 1, "queued": false})
+        json!({"operation": "delete", "autoTaggingIds": [4], "count": 1})
     );
     let requests = server.requests();
     assert_eq!(requests.len(), 1, "{requests:?}");

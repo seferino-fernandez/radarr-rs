@@ -297,13 +297,10 @@ fn manual_commit_maps_candidate_movie_id_and_queues_manual_import() {
         [(Method::POST, "/api/v3/command".to_owned(), Some(expected))]
     );
     let parsed: Value = serde_json::from_str(&run.out).expect("JSON output");
-    assert_eq!(
-        parsed,
-        json!({"operation": "import", "commandIds": [51], "count": 1, "queued": true})
-    );
+    assert_eq!(parsed, queued_import());
     assert_eq!(
         stderr,
-        "radarr: import queued as command 51; follow it with `radarr commands get 51`\n"
+        "radarr: ManualImport is queued as command 51; follow it with `radarr commands get 51`\n"
     );
 }
 

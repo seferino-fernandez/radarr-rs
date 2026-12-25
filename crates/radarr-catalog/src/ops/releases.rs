@@ -7,10 +7,10 @@ use radarr_core::{RadarrClient, Received};
 use crate::Items;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
-use crate::mcp::Shown;
+use crate::mcp::{Full, Shown};
 #[cfg(feature = "mcp")]
 use crate::views::ReleaseSummary;
-use crate::{Operation, Policy, Receipt, Spec, views};
+use crate::{Operation, Policy, Spec, views};
 
 const GROUP: &str = "releases";
 
@@ -89,13 +89,13 @@ pub struct Grab;
 
 impl Operation for Grab {
     type Params = GrabRelease;
-    type Output = Receipt;
+    type Output = Received<ReleaseResource>;
     const SPEC: Spec = Spec::new(
         "grab_release",
         "Grab release",
         "Send a release from a search to the download client",
         Policy::EXTERNAL_ACTION,
-        views::RECEIPT,
+        views::RELEASE,
     )
     .cli(GROUP, "grab")
     .mcp(
@@ -103,12 +103,11 @@ impl Operation for Grab {
         "Send a release to the download client by the guid and indexerId a radarr_search_releases row shows.",
     );
 
-    async fn call(client: &RadarrClient, grab: GrabRelease) -> radarr_core::Result<Receipt> {
-        client
-            .releases()
-            .grab(grab.guid.clone(), grab.indexer_id)
-            .await?;
-        Ok(Receipt::guids("grab", "releaseGuids", [grab.guid]))
+    async fn call(
+        client: &RadarrClient,
+        grab: GrabRelease,
+    ) -> radarr_core::Result<Received<ReleaseResource>> {
+        client.releases().grab(grab.guid, grab.indexer_id).await
     }
 }
 
@@ -124,7 +123,7 @@ impl From<GrabReleaseArgs> for GrabRelease {
 
 cli!(Grab, GrabReleaseArgs, |args| Ok(args.into()));
 mcp!(
-    Grab, GrabReleaseArgs => Receipt,
+    Grab, GrabReleaseArgs => Full<ReleaseResource>,
     |args| Ok((args.into(), ())),
-    |output, _shape: ()| output,
+    |output, _shape: ()| Full(output),
 );

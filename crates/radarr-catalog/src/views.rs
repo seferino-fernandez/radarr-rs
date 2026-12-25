@@ -1,8 +1,9 @@
 //! Compact views of list items and the default table views.
 //!
-//! A compact view keeps the fields an agent or a terminal needs to pick an
-//! item, each under the resource's own wire key, so the whole resource also
-//! matches its schema. A field that is not a copy (`qualityName`,
+//! A compact view names the fields an agent needs to pick an item, each under
+//! the resource's own wire key, so the whole resource also matches its schema.
+//! [`Compact`](crate::mcp::Compact) shows such a field as Radarr sent it. A
+//! field that is not a copy (`qualityName`,
 //! `movieCount`) has a name the resource does not use.
 
 #[cfg(feature = "mcp")]
@@ -28,16 +29,12 @@ use crate::view::{Column, View};
 #[serde(rename_all = "camelCase")]
 pub struct ProviderSummary {
     /// Provider id; absent for a template.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<i32>,
     /// Display name.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Implementation, the template a provider is created from.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub implementation: Option<String>,
     /// Settings contract of the implementation.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub config_contract: Option<String>,
 }
 
@@ -169,48 +166,34 @@ impl schemars::JsonSchema for ProviderTestOutcome {
 #[serde(rename_all = "camelCase")]
 pub struct MovieSummary {
     /// Library id; absent for a lookup result not yet in the library.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<MovieId>,
     /// Title.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// Release year.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub year: Option<i32>,
     /// TMDB id, the id a movie is added by.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub tmdb_id: Option<TmdbId>,
     /// Internet Movie Database id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub imdb_id: Option<String>,
     /// Whether Radarr searches for and upgrades the movie.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub monitored: Option<bool>,
     /// Whether the movie has a file on disk.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub has_file: Option<bool>,
     /// Release status.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<MovieStatusType>,
     /// Quality profile id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_profile_id: Option<QualityProfileId>,
     /// Bytes on disk.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub size_on_disk: Option<i64>,
     /// Folder on the Radarr host.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     /// Cinema release date.
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "mcp", schemars(with = "Option<String>"))]
     pub in_cinemas: Option<Timestamp>,
     /// Digital release date.
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "mcp", schemars(with = "Option<String>"))]
     pub digital_release: Option<Timestamp>,
     /// Physical release date.
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "mcp", schemars(with = "Option<String>"))]
     pub physical_release: Option<Timestamp>,
 }
@@ -242,22 +225,16 @@ impl From<models::MovieResource> for MovieSummary {
 #[serde(rename_all = "camelCase")]
 pub struct MovieFileSummary {
     /// Movie file id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<MovieFileId>,
     /// The movie the file belongs to.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub movie_id: Option<MovieId>,
     /// Path below the movie's folder.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub relative_path: Option<String>,
     /// Bytes on disk.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<i64>,
     /// Quality name, such as `Bluray-1080p`.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_name: Option<String>,
     /// Whether a better quality is still wanted.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_cutoff_not_met: Option<bool>,
 }
 
@@ -280,28 +257,20 @@ impl From<models::MovieFileResource> for MovieFileSummary {
 #[serde(rename_all = "camelCase")]
 pub struct CollectionSummary {
     /// Collection id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<models::CollectionId>,
     /// Title.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// TMDB id of the collection.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub tmdb_id: Option<TmdbId>,
     /// Whether Radarr adds the collection's movies.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub monitored: Option<bool>,
     /// Quality profile added movies get.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_profile_id: Option<QualityProfileId>,
     /// Root folder added movies go to.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub root_folder_path: Option<String>,
     /// Movies of the collection not in the library.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub missing_movies: Option<i32>,
     /// Movies in the collection.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub movie_count: Option<usize>,
 }
 
@@ -326,37 +295,26 @@ impl From<models::CollectionResource> for CollectionSummary {
 #[serde(rename_all = "camelCase")]
 pub struct QueueItemSummary {
     /// Queue item id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<QueueItemId>,
     /// The movie being downloaded.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub movie_id: Option<MovieId>,
     /// Release title.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// Download status.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<QueueStatus>,
     /// Usenet or torrent.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub protocol: Option<DownloadProtocol>,
     /// Download client name.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub download_client: Option<String>,
     /// Release size in bytes.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<f64>,
     /// Bytes left to download.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub sizeleft: Option<f64>,
     /// Time left, as `hh:mm:ss`.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub timeleft: Option<String>,
     /// Why the download failed, when it did.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
     /// Quality name.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_name: Option<String>,
 }
 
@@ -384,26 +342,19 @@ impl From<models::QueueResource> for QueueItemSummary {
 #[serde(rename_all = "camelCase")]
 pub struct HistorySummary {
     /// History record id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<HistoryId>,
     /// The movie the event belongs to.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub movie_id: Option<MovieId>,
     /// What happened.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub event_type: Option<MovieHistoryEventType>,
     /// Release title.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub source_title: Option<String>,
     /// When it happened.
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "mcp", schemars(with = "Option<String>"))]
     pub date: Option<Timestamp>,
     /// Download client id of the release.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub download_id: Option<String>,
     /// Quality name.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_name: Option<String>,
 }
 
@@ -427,26 +378,19 @@ impl From<models::HistoryResource> for HistorySummary {
 #[serde(rename_all = "camelCase")]
 pub struct BlocklistSummary {
     /// Blocklist entry id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<BlocklistId>,
     /// The movie the release was for.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub movie_id: Option<MovieId>,
     /// Release title.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub source_title: Option<String>,
     /// When it was blocklisted.
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "mcp", schemars(with = "Option<String>"))]
     pub date: Option<Timestamp>,
     /// Usenet or torrent.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub protocol: Option<DownloadProtocol>,
     /// Indexer name.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub indexer: Option<String>,
     /// Why the release was blocklisted.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 }
 
@@ -470,40 +414,28 @@ impl From<models::BlocklistResource> for BlocklistSummary {
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseSummary {
     /// Release guid; grab the release with it and `indexerId`.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub guid: Option<String>,
     /// Indexer that returned the release.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub indexer_id: Option<IndexerId>,
     /// Indexer name.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub indexer: Option<String>,
     /// Release title.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// Size in bytes.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<i64>,
     /// Age in days.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub age: Option<i32>,
     /// Usenet or torrent.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub protocol: Option<DownloadProtocol>,
     /// Torrent seeders.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub seeders: Option<i32>,
     /// Custom-format score.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_format_score: Option<i32>,
     /// Whether Radarr would grab the release automatically.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub approved: Option<bool>,
     /// Why Radarr would not grab it.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub rejections: Option<Vec<String>>,
     /// Quality name.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_name: Option<String>,
 }
 
@@ -710,16 +642,23 @@ pub const BLOCKLIST_PAGE: View = View::Page {
     ],
 };
 
+const RELEASE_COLUMNS: &[Column] = &[
+    col("guid", "GUID"),
+    col("indexerId", "Indexer ID"),
+    col("title", "Title"),
+    col("size", "Size"),
+    QUALITY,
+    col("approved", "Approved"),
+];
+
 /// Indexer search results.
 pub const RELEASES: View = View::Columns {
-    columns: &[
-        col("guid", "GUID"),
-        col("indexerId", "Indexer ID"),
-        col("title", "Title"),
-        col("size", "Size"),
-        QUALITY,
-        col("approved", "Approved"),
-    ],
+    columns: RELEASE_COLUMNS,
+};
+
+/// A grabbed release.
+pub const RELEASE: View = View::Columns {
+    columns: RELEASE_COLUMNS,
 };
 
 /// A parsed release title.
@@ -1005,16 +944,12 @@ pub const INDEXER_FLAGS: View = View::Columns {
 #[serde(rename_all = "camelCase")]
 pub struct ExclusionSummary {
     /// Exclusion id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<models::ImportListExclusionId>,
     /// TMDB id of the excluded movie.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub tmdb_id: Option<TmdbId>,
     /// Title of the excluded movie.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub movie_title: Option<String>,
     /// Release year of the excluded movie.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub movie_year: Option<i32>,
 }
 
@@ -1035,28 +970,20 @@ impl From<models::ImportListExclusionResource> for ExclusionSummary {
 #[serde(rename_all = "camelCase")]
 pub struct ImportListMovieSummary {
     /// Title.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// Release year.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub year: Option<i32>,
     /// TMDB id, the id a movie is added by.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub tmdb_id: Option<TmdbId>,
     /// Internet Movie Database id.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub imdb_id: Option<String>,
     /// Release status.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<MovieStatusType>,
     /// Whether the movie is already in the library.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub is_existing: Option<bool>,
     /// Whether an exclusion keeps the movie out of the library.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub is_excluded: Option<bool>,
     /// Ids of the import lists that found the movie.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub lists: Option<Vec<models::ImportListId>>,
 }
 
@@ -1297,6 +1224,11 @@ pub const COMMAND: View = View::Columns {
     columns: COMMAND_COLUMNS,
 };
 
+/// A background command Radarr has just queued.
+pub const QUEUED_COMMAND: View = View::Queued {
+    columns: COMMAND_COLUMNS,
+};
+
 /// One page of application log entries.
 pub const LOG_PAGE: View = View::Page {
     columns: &[
@@ -1385,36 +1317,46 @@ impl LogFileContent {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "mcp")]
+    use radarr_core::Received;
+    #[cfg(feature = "mcp")]
     use radarr_core::models::{MovieResource, ReleaseResource};
     use serde_json::json;
 
-    use super::{LogFileContent, MovieSummary, ReleaseSummary};
+    use super::LogFileContent;
+    #[cfg(feature = "mcp")]
+    use super::{MovieSummary, ReleaseSummary};
+    #[cfg(feature = "mcp")]
+    use crate::mcp::Shown;
 
+    #[cfg(feature = "mcp")]
     #[test]
-    fn a_movie_summary_keeps_the_picking_fields_under_their_wire_keys() {
-        let movie: MovieResource = serde_json::from_value(json!({
-            "id": 1, "title": "Heat", "year": 1995, "tmdbId": 949, "monitored": true,
-            "overview": "long text", "inCinemas": "1995-12-15T00:00:00Z"
-        }))
+    fn a_movie_summary_keeps_the_picking_fields_as_sent() {
+        let movie: Received<MovieResource> = serde_json::from_str(
+            r#"{"year":1995,"id":0,"title":null,"overview":"long text",
+                "inCinemas":"1995-12-15T01:00:00.50+01:00","sizeOnDisk":10}"#,
+        )
         .unwrap();
+        let compact = Shown::<MovieSummary, _>::of(movie, false);
         assert_eq!(
-            serde_json::to_value(MovieSummary::from(movie)).unwrap(),
+            serde_json::to_value(compact).unwrap(),
             json!({
-                "id": 1, "title": "Heat", "year": 1995, "tmdbId": 949, "monitored": true,
-                "inCinemas": "1995-12-15T00:00:00Z"
+                "id": 0, "title": null, "year": 1995, "sizeOnDisk": 10,
+                "inCinemas": "1995-12-15T01:00:00.50+01:00"
             })
         );
     }
 
+    #[cfg(feature = "mcp")]
     #[test]
     fn a_release_summary_names_its_quality() {
-        let release: ReleaseResource = serde_json::from_value(json!({
-            "guid": "g", "indexerId": 2,
-            "quality": { "quality": { "id": 7, "name": "Bluray-1080p" } }
-        }))
+        let release: Received<ReleaseResource> = serde_json::from_str(
+            r#"{"guid":"g","indexerId":2,"quality":{"quality":{"id":7,"name":"Bluray-1080p"}}}"#,
+        )
         .unwrap();
+        let compact = Shown::<ReleaseSummary, _>::of(release, false);
         assert_eq!(
-            serde_json::to_value(ReleaseSummary::from(release)).unwrap(),
+            serde_json::to_value(compact).unwrap(),
             json!({ "guid": "g", "indexerId": 2, "qualityName": "Bluray-1080p" })
         );
     }

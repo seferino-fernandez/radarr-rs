@@ -2,9 +2,9 @@
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
-+-----------+---------------+-------+--------+
-| Operation | Queue Item ID | Count | Queued |
-+============================================+
-| delete    | 2             | 1     | No     |
-+-----------+---------------+-------+--------+
++-----------+---------------+-------+
+| Operation | Queue Item ID | Count |
++===================================+
+| delete    | 2             | 1     |
++-----------+---------------+-------+
 ␄

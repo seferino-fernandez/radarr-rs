@@ -120,7 +120,8 @@ with no tabular form (`auto-tagging schema`, `custom-formats schema`,
 asking it for `-o table` or `-o csv` explicitly exits 2 before any request.
 `logs file`
 prints the log text as is, or JSON with `-o json`; it has no CSV form.
-With `-o json`, a result is the JSON Radarr sent. A list shown whole is an array.
+With `-o json`, a result is the JSON Radarr sent, except for a receipt, a `ping` and
+the result of a provider `test`, which are made here. A list shown whole is an array.
 A page is an object with `records`, `page`, `pageSize` and `totalRecords`. Radarr
 returns `movies list`, `history list --movie-id` and `blocklist list --movie-id`
 only whole, so their pages are cut out here and have those keys and no others.
@@ -135,11 +136,10 @@ radarr -o json movies list | jq '.[] | {id, title}'
 radarr -o csv movies list > movies.csv
 ```
 
-Writes that return no resource print a receipt:
-`{"operation", "<noun>Ids", "count", "queued"}` in JSON, and the headers
-`Operation`, `<Noun> ID`, `Count`, `Queued` with one row per id in a table or
-CSV. `releases grab` keys its receipt by `releaseGuids` (`Release GUID`). A command-queuing write has `"queued": true` and exits 4; a provider
-`test`/`test-all` that fails, or `system health` with an error, exits 3 after
+Writes that Radarr answers with no resource print a receipt:
+`{"operation", "<noun>Ids", "count"}` in JSON, and the headers `Operation`,
+`<Noun> ID`, `Count` with one row per id in a table or CSV. A write that queues a
+command prints the command and exits 4; a provider `test`/`test-all` that fails, or `system health` with an error, exits 3 after
 printing its result. `system ping` exits 1 after printing its result unless the
 status is `ok`.
 

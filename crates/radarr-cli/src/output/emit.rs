@@ -5,7 +5,6 @@ use std::io::{BufWriter, Write};
 use radarr_catalog::View;
 use serde_json::Value;
 
-use super::receipt::Receipt;
 use super::{OutputFormat, StdoutError, TableWidth, print_raw, view};
 use crate::error::{CliError, CliResult, IoError};
 
@@ -87,12 +86,22 @@ impl Outcome {
             return Err(CliError::CheckFailed(message.clone()));
         }
         match &self.body {
-            Body::View(data, View::Receipt) => Receipt::read(data)
-                .queued_message()
-                .map_or(Ok(()), |message| Err(CliError::Queued(message))),
+            Body::View(command, View::Queued { .. }) => {
+                Err(CliError::Queued(queued_message(command)))
+            }
             Body::View(..) | Body::Raw(_) | Body::Written => Ok(()),
         }
     }
+}
+
+/// What to tell the user about the `command` Radarr queued.
+fn queued_message(command: &Value) -> String {
+    let name = command.get("name").and_then(Value::as_str);
+    let name = name.unwrap_or("the command");
+    command.get("id").map_or_else(
+        || format!("{name} is queued; follow it with `radarr commands list`"),
+        |id| format!("{name} is queued as command {id}; follow it with `radarr commands get {id}`"),
+    )
 }
 
 /// Bytes of output gathered before each write to stdout, eight times the
@@ -100,7 +109,7 @@ impl Outcome {
 const STDOUT_BUFFER_BYTES: usize = 65_536;
 
 /// Writes `outcome` to `out` in `format` and flushes it, then writes its
-/// notes to `err`. A runtime error, a failed check or a queued receipt is
+/// notes to `err`. A runtime error, a failed check or a queued command is
 /// returned as the error that sets the exit status, once everything is
 /// written; a failed write wins over them, and a failed stdout write skips the
 /// notes.
@@ -139,16 +148,10 @@ mod tests {
     use std::io;
     use std::rc::Rc;
 
+    use radarr_catalog::Column;
     use serde_json::json;
 
     use super::*;
-
-    fn receipt(queued: bool) -> Outcome {
-        Outcome::view(
-            json!({"operation": "refresh", "commandIds": [9], "count": 1, "queued": queued}),
-            View::Receipt,
-        )
-    }
 
     /// Emits `outcome` as a full-width table into buffers, returning the
     /// result, stdout and stderr.
@@ -161,29 +164,37 @@ mod tests {
 
     #[test]
     fn a_receipt_renders_in_the_requested_format() {
-        let (result, out, _) = emitted(&receipt(false), OutputFormat::Csv);
+        let receipt = Outcome::view(
+            json!({"operation": "delete", "tagIds": [9], "count": 1}),
+            View::Receipt,
+        );
+        let (result, out, _) = emitted(&receipt, OutputFormat::Csv);
         result.unwrap();
-        assert_eq!(
-            out,
-            b"Operation,Command ID,Count,Queued\nrefresh,9,1,false\n"
-        );
+        assert_eq!(out, b"Operation,Tag ID,Count\ndelete,9,1\n");
     }
 
     #[test]
-    fn a_queued_receipt_is_written_then_reported_as_queued() {
-        let (result, out, _) = emitted(&receipt(true), OutputFormat::Csv);
-        assert_eq!(
-            out,
-            b"Operation,Command ID,Count,Queued\nrefresh,9,1,true\n"
-        );
-        let error = result.unwrap_err();
-        assert_matches!(error, CliError::Queued(_));
-    }
-
-    #[test]
-    fn a_queued_flag_outside_a_receipt_is_plain_data() {
-        let outcome = Outcome::view(json!({"queued": true}), View::JsonOnly);
-        emitted(&outcome, OutputFormat::Json).0.unwrap();
+    fn a_queued_command_is_written_then_reported_as_queued() {
+        const QUEUED: View = View::Queued {
+            columns: &[Column::new("name", "Name")],
+        };
+        for (command, written, reported) in [
+            (
+                json!({"id": 42, "name": "RssSync", "queued": "2026-01-02T03:04:05Z"}),
+                "name\nRssSync\n",
+                "RssSync is queued as command 42; follow it with `radarr commands get 42`",
+            ),
+            (
+                json!({}),
+                "name\n\n",
+                "the command is queued; follow it with `radarr commands list`",
+            ),
+        ] {
+            let (result, out, _) = emitted(&Outcome::view(command, QUEUED), OutputFormat::Csv);
+            assert_eq!(String::from_utf8(out).unwrap(), written);
+            let error = result.unwrap_err();
+            assert_matches!(error, CliError::Queued(message) if message == reported);
+        }
     }
 
     #[test]
