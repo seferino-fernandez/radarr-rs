@@ -163,11 +163,6 @@ canonical! {
         "other" => OtherList,
         "advanced" => Advanced,
     }
-    import_mode: open ImportMode {
-        "auto" => Auto,
-        "move" => Move,
-        "copy" => Copy,
-    }
     media_cover_types: open MediaCoverTypes {
         "unknown" => Unknown,
         "poster" => Poster,
