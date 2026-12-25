@@ -2,29 +2,27 @@
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
-[
-  {
-    "configContract": "SabnzbdSettings",
-    "enable": true,
-    "fields": [
-      {
-        "label": "Host",
-        "name": "host",
-        "order": 0,
-        "privacy": "normal",
-        "value": "sab.example"
-      },
-      {
-        "label": "Password",
-        "name": "password",
-        "order": 1,
-        "privacy": "password",
-        "value": "fixture-secret"
-      }
-    ],
-    "implementation": "Sabnzbd",
-    "priority": 1,
-    "protocol": "usenet"
-  }
-]
+{
+  "configContract": "SabnzbdSettings",
+  "enable": true,
+  "fields": [
+    {
+      "label": "Host",
+      "name": "host",
+      "order": 0,
+      "privacy": "normal",
+      "value": "sab.example"
+    },
+    {
+      "label": "Password",
+      "name": "password",
+      "order": 1,
+      "privacy": "password",
+      "value": "fixture-secret"
+    }
+  ],
+  "implementation": "Sabnzbd",
+  "priority": 1,
+  "protocol": "usenet"
+}
 ␄

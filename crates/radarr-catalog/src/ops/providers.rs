@@ -37,7 +37,7 @@ pub use merged::{
     GetProvider, GetProviderSchema, ListProviders, TestAllProviders, TestProvider, UpdateProvider,
 };
 pub use operations::{
-    BulkDelete, BulkEdit, Create, Delete, Get, List, Schema, Test, TestAll, Update,
+    BulkDelete, BulkEdit, Create, Delete, Get, List, Schema, Templates, Test, TestAll, Update,
 };
 
 /// The name, title and help of one verb for one kind.
@@ -132,8 +132,9 @@ macro_rules! catalogue_kind {
                     name: concat!("create_", $snake_one),
                     long_about: Some(concat!(
                         "Create ", $a, " ", $one, " from a JSON body, read from a file or `-` for stdin; Radarr tests it first.\n\n",
-                        "Build the JSON from `radarr ", $group, " schema --implementation <NAME> -o json` and fill in ",
-                        "the real secret values: a field still holding `********` is refused before any request."
+                        "Save the template that `radarr ", $group, " schema --implementation <NAME> -o json` prints, then ",
+                        "give it a name and fill in the real values: a field still holding `********` is refused ",
+                        "before any request."
                     )),
                     title: concat!("Create ", $one),
                     about: concat!(

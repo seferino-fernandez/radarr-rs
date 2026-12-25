@@ -291,3 +291,23 @@ async fn reading_the_newest_log_file_without_any_says_there_is_none() {
     assert_eq!(result.is_error, Some(true));
     assert_eq!(text(&result), "Radarr has no update log files to read");
 }
+
+#[tokio::test]
+async fn an_unknown_implementation_names_the_ones_radarr_has() {
+    let server = Radarr::new();
+    server.respond(
+        Method::GET,
+        "/api/v3/indexer/schema",
+        Canned::json(&json!([{"implementation": "Newznab"}, {"implementation": "Torznab"}])),
+    );
+    let tools = tools_for(&server);
+
+    let arguments = json!({"kind": "indexer", "implementation": "nope"});
+    let result = call(&tools, "radarr_get_provider_schema", arguments).await;
+
+    assert_eq!(result.is_error, Some(true));
+    assert_eq!(
+        text(&result),
+        "no indexer implementation is named \"nope\"; the known ones are Newznab, Torznab"
+    );
+}

@@ -46,7 +46,7 @@ pub struct CliProviderIdsArgs<
 /// Arguments of a schema listing.
 #[derive(Clone, Debug, clap::Args)]
 pub struct CliProviderSchemaArgs {
-    /// Only this implementation's template, matched case-insensitively.
+    /// Show only this implementation's template, as the object `create` takes; matched case-insensitively.
     #[arg(long)]
     pub implementation: Option<String>,
 }

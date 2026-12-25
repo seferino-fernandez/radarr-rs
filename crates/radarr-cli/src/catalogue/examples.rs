@@ -61,6 +61,7 @@ const EXAMPLES: &[(&str, Option<&str>, &str, &str)] = &[
         "create",
         "Examples:\n  \
          radarr -o json indexers schema --implementation Newznab > indexer.json\n  \
+         # set the name, the address and the API key in indexer.json\n  \
          radarr indexers create --file indexer.json\n  \
          radarr indexers create --file indexer.json --force-save",
     ),

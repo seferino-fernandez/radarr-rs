@@ -63,10 +63,20 @@ radarr -o json settings naming get > naming.json
 radarr settings naming set --file naming.json
 ```
 
+To create a provider, save the template of its implementation, fill it in and
+send it. `schema --implementation <X>` shows that one template; without the flag
+`schema` lists every template. A name Radarr does not know exits 1 and lists the
+known ones.
+
+```shell
+radarr -o json indexers schema --implementation Newznab > indexer.json
+# set the name, the address and the API key in indexer.json
+radarr indexers create --file indexer.json
+```
+
 Output shows what Radarr returned, secrets included. Radarr returns `********`
-in place of a provider's stored password or API key. To create a provider, start
-from `schema --implementation <X> -o json` and fill in the real secrets; a create
-that still holds `********` is refused before any request. To update one, leave
+in place of a provider's stored password or API key. A create that still holds
+`********` is refused before any request. To update a provider, leave
 `********` in place to keep the stored value.
 
 `radarr <group> <verb> --help` documents every flag; the main commands end
