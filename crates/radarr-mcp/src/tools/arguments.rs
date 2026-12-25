@@ -80,7 +80,7 @@ pub(super) fn reason(error: &serde_json::Error) -> String {
     let kind = VALUE_QUOTING_KINDS
         .into_iter()
         .find(|kind| message.starts_with(kind));
-    match (kind, message.split_once(", expected ")) {
+    match (kind, message.rsplit_once(", expected ")) {
         (Some(kind), Some((_value, expected))) => format!("{kind}; expected {expected}"),
         (Some(kind), None) => kind.to_owned(),
         (None, _)
@@ -129,6 +129,14 @@ mod tests {
             ),
             (
                 json!({"id": 1, "order": "SENTINEL"}),
+                "invalid_arguments: order: unknown variant; expected `ascending`",
+            ),
+            (
+                json!({"id": "x, expected SENTINEL"}),
+                "invalid_arguments: id: invalid type; expected u32",
+            ),
+            (
+                json!({"id": 1, "order": "x`, expected SENTINEL"}),
                 "invalid_arguments: order: unknown variant; expected `ascending`",
             ),
             (json!({}), "invalid_arguments: missing field `id`"),
