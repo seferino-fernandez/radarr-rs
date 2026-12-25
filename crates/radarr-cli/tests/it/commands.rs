@@ -573,8 +573,8 @@ fn indexers_test_json_prints_invalid_result_with_failure() {
         .stderr("radarr: the indexer failed its test\n")
         .stdout(
             "{\n  \"isValid\": false,\n  \"validationFailures\": [\n    {\n      \
-             \"errorMessage\": \"Invalid API Key\",\n      \"isWarning\": false,\n      \
-             \"propertyName\": \"ApiKey\",\n      \"severity\": \"error\"\n    }\n  ]\n}\n",
+             \"propertyName\": \"ApiKey\",\n      \"errorMessage\": \"Invalid API Key\",\n      \
+             \"severity\": \"error\",\n      \"isWarning\": false\n    }\n  ]\n}\n",
         );
     server.verify();
 }

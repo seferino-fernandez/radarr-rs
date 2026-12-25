@@ -1,24 +1,23 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
+    "version": "5.2.6.8376",
     "branch": "master",
+    "releaseDate": "2024-05-01T12:30:00Z",
+    "installed": false,
+    "installable": true,
+    "latest": true,
     "changes": {
-      "fixed": [
-        "Import handling"
-      ],
       "new": [
         "New indexer support"
+      ],
+      "fixed": [
+        "Import handling"
       ]
-    },
-    "installable": true,
-    "installed": false,
-    "latest": true,
-    "releaseDate": "2024-05-01T12:30:00Z",
-    "version": "5.2.6.8376"
+    }
   }
 ]
 ␄

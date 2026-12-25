@@ -3,28 +3,28 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "configContract": "TraktPopularSettings",
-  "enableAuto": true,
-  "enabled": false,
+  "id": 3,
+  "name": "Popular (saved)",
   "fields": [
     {
-      "label": "Auth User",
-      "name": "authUser",
       "order": 0,
-      "privacy": "normal",
-      "value": "visible-auth-user"
+      "name": "authUser",
+      "label": "Auth User",
+      "value": "visible-auth-user",
+      "privacy": "normal"
     },
     {
-      "label": "Access Token",
-      "name": "accessToken",
       "order": 1,
-      "privacy": "apiKey",
-      "value": "fixture-secret"
+      "name": "accessToken",
+      "label": "Access Token",
+      "value": "fixture-secret",
+      "privacy": "apiKey"
     }
   ],
-  "id": 3,
   "implementation": "TraktPopularImport",
-  "name": "Popular (saved)",
+  "configContract": "TraktPopularSettings",
+  "enabled": false,
+  "enableAuto": true,
   "qualityProfileId": 4
 }
 ␄

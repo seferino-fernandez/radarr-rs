@@ -1,19 +1,18 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
-  "count": 1,
   "items": [
     {
       "id": 1,
+      "time": "2024-05-01T12:30:00Z",
       "level": "Warn",
       "logger": "ImportDecisionMaker",
-      "message": "No files found, waiting for download",
-      "time": "2024-05-01T12:30:00Z"
+      "message": "No files found, waiting for download"
     }
   ],
+  "count": 1,
   "page": 1,
   "page_size": 20,
   "total_records": 1

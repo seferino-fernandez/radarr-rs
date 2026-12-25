@@ -16,10 +16,9 @@ use super::{
 /// What a table with no rows prints instead.
 const EMPTY: &str = "No results.";
 
-/// Writes `value` as `view` shows it in `format`. JSON is the value itself,
-/// except a receipt, which keeps its contract key order; a view with no
-/// tabular form is JSON in every format, and a text view prints its text as
-/// is in any other.
+/// Writes `value` as `view` shows it in `format`. JSON is the value itself;
+/// a view with no tabular form is JSON in every format, and a text view
+/// prints its text as is in any other.
 pub(crate) fn write(
     w: &mut impl Write,
     format: OutputFormat,
@@ -64,16 +63,18 @@ pub(crate) fn write(
                 .iter()
                 .map(|(key, label)| (*key, *label, value.get(*key))),
         ),
-        (View::AllFields, _) => write_card(
-            w,
-            format,
-            width,
-            value
-                .as_object()
-                .into_iter()
-                .flatten()
-                .map(|(key, field)| (key.as_str(), key.as_str(), Some(field))),
-        ),
+        (View::AllFields, _) => {
+            let mut fields: Vec<_> = value.as_object().into_iter().flatten().collect();
+            fields.sort_unstable_by_key(|(key, _)| key.as_str());
+            write_card(
+                w,
+                format,
+                width,
+                fields
+                    .into_iter()
+                    .map(|(key, field)| (key.as_str(), key.as_str(), Some(field))),
+            )
+        }
     }
 }
 

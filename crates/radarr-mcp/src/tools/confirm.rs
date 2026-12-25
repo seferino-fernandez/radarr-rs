@@ -320,10 +320,13 @@ fn channel_for(
     }
 }
 
-/// The SHA-256 of the canonical arguments: `serde_json` keeps object keys
-/// sorted, so equal arguments serialize to equal bytes.
+/// The SHA-256 of the canonical arguments: with every object's keys sorted,
+/// equal arguments serialize to equal bytes in whatever order a client sends
+/// them.
 fn fingerprint(arguments: &JsonObject) -> String {
-    let encoded = serde_json::to_vec(arguments).unwrap_or_default();
+    let mut canonical = Value::Object(arguments.clone());
+    canonical.sort_all_objects();
+    let encoded = serde_json::to_vec(&canonical).unwrap_or_default();
     Sha256::digest(encoded)
         .iter()
         .flat_map(|byte| [byte / 16, byte % 16])
@@ -487,6 +490,19 @@ mod tests {
         assert_eq!(
             fingerprint(&arguments(7)),
             "a3c90e3b7448d23d9eacebd0ebf15cae100e21f9b2c688f3f9d238edcd26d67f"
+        );
+    }
+
+    #[test]
+    fn the_fingerprint_ignores_the_order_of_the_keys() {
+        let arguments = |value: Value| value.as_object().unwrap().clone();
+        assert_eq!(
+            fingerprint(&arguments(
+                json!({"id": 7, "resource": {"path": "/a", "name": "b"}})
+            )),
+            fingerprint(&arguments(
+                json!({"resource": {"name": "b", "path": "/a"}, "id": 7})
+            ))
         );
     }
 

@@ -1,13 +1,12 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
-    "existingPath": "/movies/Dune.mkv",
-    "movieFileId": 11,
     "movieId": 7,
+    "movieFileId": 11,
+    "existingPath": "/movies/Dune.mkv",
     "newPath": "/movies/Dune (2024).mkv"
   }
 ]

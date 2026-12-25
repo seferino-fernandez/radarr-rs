@@ -3,12 +3,12 @@ source: crates/radarr-mcp/src/tools/envelope_tests.rs
 expression: result
 ---
 {
+  "resultType": "complete",
   "content": [
     {
-      "text": "not_found: Tag 5 not found.; find valid ids with radarr_list_tags",
-      "type": "text"
+      "type": "text",
+      "text": "not_found: Tag 5 not found.; find valid ids with radarr_list_tags"
     }
   ],
-  "isError": true,
-  "resultType": "complete"
+  "isError": true
 }

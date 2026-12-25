@@ -1,35 +1,34 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
-  "count": 1,
   "items": [
     {
-      "date": "2024-03-01T12:30:00Z",
       "id": 3,
-      "indexer": "Cinema Tracker",
-      "message": "Download failed",
       "movieId": 7,
-      "protocol": "torrent",
+      "sourceTitle": "Dune.Part.Two.2024.CAM",
       "quality": {
         "quality": {
           "id": 7,
-          "modifier": "none",
           "name": "Bluray-1080p",
+          "source": "bluray",
           "resolution": 1080,
-          "source": "bluray"
+          "modifier": "none"
         },
         "revision": {
-          "isRepack": false,
+          "version": 1,
           "real": 0,
-          "version": 1
+          "isRepack": false
         }
       },
-      "sourceTitle": "Dune.Part.Two.2024.CAM"
+      "date": "2024-03-01T12:30:00Z",
+      "protocol": "torrent",
+      "indexer": "Cinema Tracker",
+      "message": "Download failed"
     }
   ],
+  "count": 1,
   "page": 1,
   "page_size": 20,
   "total_records": 1

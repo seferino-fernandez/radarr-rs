@@ -1,20 +1,19 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
+  "name": "HD-1080p",
+  "upgradeAllowed": true,
   "cutoff": 7,
   "items": [
     {
-      "allowed": true,
       "quality": {
         "id": 7,
         "name": "Bluray-1080p"
-      }
+      },
+      "allowed": true
     }
-  ],
-  "name": "HD-1080p",
-  "upgradeAllowed": true
+  ]
 }
 ␄

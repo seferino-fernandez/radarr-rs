@@ -1,14 +1,13 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
-  "colonReplacementFormat": "smart",
   "id": 1,
-  "movieFolderFormat": "{Movie Title} ({Release Year})",
   "renameMovies": true,
   "replaceIllegalCharacters": true,
-  "standardMovieFormat": "{Movie Title} ({Release Year}) {Quality Full}"
+  "colonReplacementFormat": "smart",
+  "standardMovieFormat": "{Movie Title} ({Release Year}) {Quality Full}",
+  "movieFolderFormat": "{Movie Title} ({Release Year})"
 }
 ␄

@@ -1,29 +1,28 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
     "id": 6,
-    "minimumAvailability": "released",
+    "title": "Dune Collection",
+    "tmdbId": 726871,
+    "overview": "The films based on Frank Herbert's Dune.",
     "monitored": true,
+    "rootFolderPath": "/movies",
+    "qualityProfileId": 4,
+    "searchOnAdd": false,
+    "minimumAvailability": "released",
     "movies": [
       {
-        "isExcluded": false,
-        "isExisting": true,
-        "runtime": 167,
-        "title": "Dune: Part Two",
         "tmdbId": 693134,
-        "year": 2024
+        "title": "Dune: Part Two",
+        "runtime": 167,
+        "year": 2024,
+        "isExisting": true,
+        "isExcluded": false
       }
-    ],
-    "overview": "The films based on Frank Herbert's Dune.",
-    "qualityProfileId": 4,
-    "rootFolderPath": "/movies",
-    "searchOnAdd": false,
-    "title": "Dune Collection",
-    "tmdbId": 726871
+    ]
   }
 ]
 ␄

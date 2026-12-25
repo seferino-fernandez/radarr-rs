@@ -4,25 +4,25 @@ expression: shown
 ---
 [
   {
-    "configContract": "MediaBrowserMetadataSettings",
-    "enable": true,
     "fields": [
       {
-        "label": "Movie Metadata",
-        "name": "movieMetadata",
         "order": 0,
-        "privacy": "normal",
-        "value": true
+        "name": "movieMetadata",
+        "label": "Movie Metadata",
+        "value": true,
+        "privacy": "normal"
       },
       {
-        "label": "Password",
-        "name": "password",
         "order": 1,
-        "privacy": "password",
-        "value": "fixture-secret"
+        "name": "password",
+        "label": "Password",
+        "value": "fixture-secret",
+        "privacy": "password"
       }
     ],
-    "implementation": "MediaBrowserMetadata"
+    "implementation": "MediaBrowserMetadata",
+    "configContract": "MediaBrowserMetadataSettings",
+    "enable": true
   }
 ]
 ␄

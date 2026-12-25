@@ -1,37 +1,36 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
-    "age": 2,
-    "approved": false,
-    "customFormatScore": 50,
     "guid": "https://nzb.example/details/abc123",
-    "indexer": "NZBgeek",
-    "indexerId": 7,
-    "protocol": "usenet",
     "quality": {
       "quality": {
         "id": 7,
-        "modifier": "none",
         "name": "Bluray-1080p",
+        "source": "bluray",
         "resolution": 1080,
-        "source": "bluray"
+        "modifier": "none"
       },
       "revision": {
-        "isRepack": false,
+        "version": 1,
         "real": 0,
-        "version": 1
+        "isRepack": false
       }
     },
+    "customFormatScore": 50,
+    "age": 2,
+    "size": 8589934592,
+    "indexerId": 7,
+    "indexer": "NZBgeek",
+    "title": "Dune.Part.Two.2024.1080p",
+    "approved": false,
     "rejected": true,
     "rejections": [
       "Quality is below cutoff"
     ],
-    "size": 8589934592,
-    "title": "Dune.Part.Two.2024.1080p"
+    "protocol": "usenet"
   }
 ]
 ␄
