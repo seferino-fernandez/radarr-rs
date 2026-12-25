@@ -56,15 +56,16 @@ fn provider_debug_hides_secret_fields_and_unknown_values() {
         "id": 3,
         "name": "Synthetic Newznab",
         "fields": [
-            {"name": "baseUrl", "value": "https://indexer.invalid"},
+            {"name": "baseUrl", "value": "https://indexer.invalid", "privacy": "normal"},
             {"name": "apiKey", "value": "K", "privacy": "apiKey"},
+            {"name": "passkey", "value": "S"},
         ],
         "futurePassword": "P",
     }))
     .unwrap();
     let debug = format!("{indexer:?}");
     assert!(
-        !debug.contains(r#""K""#) && !debug.contains(r#""P""#),
+        !debug.contains(r#""K""#) && !debug.contains(r#""P""#) && !debug.contains(r#""S""#),
         "{debug}"
     );
     assert!(debug.contains("https://indexer.invalid"), "{debug}");

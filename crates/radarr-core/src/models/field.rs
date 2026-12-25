@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 
 /// One configuration field of a provider's dynamic settings form.
 ///
-/// `Debug` hides the value unless [`privacy`](Self::privacy) is absent, `normal`
-/// or `userName`, so logging a field never prints a password or API key.
+/// `Debug` hides the value unless [`privacy`](Self::privacy) is `normal` or
+/// `userName`, so logging a field never prints a password or API key.
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,7 +83,7 @@ impl fmt::Debug for Field {
         } = self;
         let shown = matches!(
             privacy,
-            None | Some(models::PrivacyLevel::Normal | models::PrivacyLevel::UserName)
+            Some(models::PrivacyLevel::Normal | models::PrivacyLevel::UserName)
         );
         let concealed = value.as_ref().map(|_| "[REDACTED]");
         f.debug_struct("Field")
