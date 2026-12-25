@@ -751,15 +751,9 @@ mod tests {
 
     /// A transport error from a request to a port nothing listens on.
     async fn connection_refused() -> reqwest::Error {
-        // Bind then drop a listener so the port is free and nothing accepts on it.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|listener| listener.local_addr())
-            .expect("bind a local port")
-            .port();
+        // A privileged port, which no test server can be given.
         reqwest::Client::new()
-            .get(format!(
-                "http://127.0.0.1:{port}/api/v3/system/status?apikey=k"
-            ))
+            .get("http://127.0.0.1:9/api/v3/system/status?apikey=k")
             .send()
             .await
             .expect_err("nothing listens on the closed port")
