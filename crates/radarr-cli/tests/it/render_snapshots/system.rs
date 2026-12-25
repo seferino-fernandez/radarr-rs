@@ -3,6 +3,7 @@
 use radarr_core::Method;
 use radarr_core::testing::Canned;
 use serde_json::json;
+use tempfile::NamedTempFile;
 
 use super::harness::{Case, get, list, render, variant};
 use crate::fixtures::fixture;
@@ -98,22 +99,21 @@ fn commands() -> Vec<Case> {
     cases
 }
 
-/// A backup archive in the temporary directory, for `upload-restore`.
+/// The backup archive `upload-restore` sends, in a temporary file removed
+/// when the returned handle drops.
 #[expect(
     clippy::expect_used,
     reason = "the temporary directory is writable on every test host"
 )]
-fn archive() -> String {
-    let path = std::env::temp_dir().join(format!(
-        "radarr-cli-render-upload-{}.zip",
-        std::process::id()
-    ));
-    std::fs::write(&path, b"archive").expect("write the archive");
-    path.to_string_lossy().into_owned()
+fn archive() -> NamedTempFile {
+    let archive = NamedTempFile::with_suffix(".zip").expect("create the archive");
+    std::fs::write(&archive, b"archive").expect("write the archive");
+    archive
 }
 
 fn backups() -> Vec<Case> {
     let restore = json!({"restartRequired": true});
+    let archive = archive();
     let mut cases = list(
         "backups list",
         &[],
@@ -131,12 +131,14 @@ fn backups() -> Vec<Case> {
             &restore,
         ),
         Case::new("backups upload-restore", "ok")
-            .args(&[&archive()])
+            .args(&[&archive.path().to_string_lossy()])
             .json(
                 Method::POST,
                 "/api/v3/system/backup/restore/upload",
                 &restore,
-            ),
+            )
+            // The check owns the archive, so the file lasts until the case has run.
+            .check(move |_| assert!(archive.path().exists(), "the upload keeps the archive")),
     ]);
     cases
 }
