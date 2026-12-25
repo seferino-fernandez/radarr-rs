@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use radarr_core::client::Paging;
-use radarr_core::models::{Page, SortDirection};
+use radarr_core::models::{Page, SortDirection, UnknownFields};
 use serde::Serialize;
 
 /// Returns `paging` sorted newest first by `date` unless it names its own
@@ -53,10 +53,20 @@ pub struct Items<T> {
     /// Records across every page, for a paged read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_records: Option<u64>,
+    /// Field Radarr sorted the page by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
+    /// Direction Radarr sorted the page in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort_direction: Option<SortDirection>,
+    /// Page fields Radarr sent that this client does not model, kept apart so
+    /// that none can replace one of the keys above.
+    #[serde(skip_serializing_if = "UnknownFields::is_empty")]
+    pub extra: UnknownFields,
 }
 
 impl<T> Items<T> {
-    /// Wraps a page Radarr returned, keeping its page number, size and total.
+    /// Wraps a page Radarr returned, keeping everything Radarr says about it.
     #[must_use]
     pub fn from_page(page: Page<T>) -> Self {
         Self {
@@ -65,6 +75,9 @@ impl<T> Items<T> {
             page: page.page.and_then(|n| u32::try_from(n).ok()),
             page_size: page.page_size.and_then(|n| u32::try_from(n).ok()),
             total_records: page.total_records.and_then(|n| u64::try_from(n).ok()),
+            sort_key: page.sort_key,
+            sort_direction: page.sort_direction,
+            extra: page.extra,
         }
     }
 
@@ -114,11 +127,10 @@ impl<T> Items<T> {
     /// of `total` items.
     pub(crate) fn part(items: Vec<T>, total: usize, paging: &Paging) -> Self {
         Self {
-            count: items.len(),
-            items,
             page: Some(page_number(paging)),
             page_size: paging.page_size,
             total_records: u64::try_from(total).ok(),
+            ..Self::from(items)
         }
     }
 
@@ -131,6 +143,9 @@ impl<T> Items<T> {
             page: self.page,
             page_size: self.page_size,
             total_records: self.total_records,
+            sort_key: self.sort_key,
+            sort_direction: self.sort_direction,
+            extra: self.extra,
         }
     }
 }
@@ -143,6 +158,9 @@ impl<T> From<Vec<T>> for Items<T> {
             page: None,
             page_size: None,
             total_records: None,
+            sort_key: None,
+            sort_direction: None,
+            extra: UnknownFields::default(),
         }
     }
 }
