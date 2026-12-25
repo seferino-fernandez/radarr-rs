@@ -1,5 +1,7 @@
 //! Exact wire-query coverage for the public passthrough wrappers.
 
+use std::assert_matches;
+
 use crate::common;
 use radarr_core::Method;
 use radarr_core::client::{
@@ -687,7 +689,7 @@ async fn history_unrecognized_event_is_invalid_input_without_request() {
         )
         .await
         .unwrap_err();
-    assert!(matches!(error, Error::InvalidInput { .. }));
+    assert_matches!(error, Error::InvalidInput { .. });
     assert_eq!(server.requests(), []);
 }
 

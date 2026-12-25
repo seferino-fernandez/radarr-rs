@@ -1,6 +1,8 @@
 //! Offline integration tests for provider create, update, bulk edit and bulk
 //! delete on [`RadarrClient`](radarr_core::RadarrClient) against an in-memory Radarr.
 
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::Error;
@@ -165,10 +167,7 @@ macro_rules! provider_write_tests {
                     .providers::<$kind>().update(resource(None), radarr_core::providers::ForceSave::No)
                     .await
                     .unwrap_err();
-                assert!(
-                    matches!(err, Error::InvalidInput { .. }),
-                    "unexpected error: {err:?}"
-                );
+                assert_matches!(err, Error::InvalidInput { .. });
                 assert_eq!(server.requests(), []);
             }
 

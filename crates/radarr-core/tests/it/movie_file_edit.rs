@@ -5,6 +5,8 @@
 //! [`MovieFiles::bulk_edit`]: radarr_core::client::MovieFiles::bulk_edit
 //! [`MovieFiles::bulk_delete`]: radarr_core::client::MovieFiles::bulk_delete
 
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::Method;
@@ -110,9 +112,10 @@ fn assert_deletes(server: &InMemory, groups: &[&[i32]]) {
 }
 
 fn assert_bad_request(error: &Error, field: &str, expected: &str) {
-    assert!(
-        matches!(error, Error::InvalidInput { message, .. } if message == expected),
-        "expected Error::InvalidInput {expected:?}, got {error:?}"
+    assert_matches!(
+        error,
+        Error::InvalidInput { message, .. } if message == expected,
+        "expected {expected:?}"
     );
     assert_eq!(
         error.to_string(),
@@ -615,10 +618,7 @@ async fn bulk_delete_later_group_failure_names_the_ids_already_deleted() {
         panic!("expected Error::PartialBulkDelete, got {error:?}");
     };
     assert_eq!(deleted_ids, [common::id(101), common::id(102)]);
-    assert!(
-        matches!(*source, Error::Api(ref api) if api.status() == 500),
-        "{source:?}"
-    );
+    assert_matches!(*source, Error::Api(ref api) if api.status() == 500);
     common::assert_query(
         &server,
         "GET",
@@ -673,10 +673,7 @@ async fn bulk_delete_failure_after_two_groups_accumulates_both_and_sends_no_late
         [common::id(101), common::id(102), common::id(205)],
         "every succeeded group, in send order"
     );
-    assert!(
-        matches!(*source, Error::Api(ref api) if api.status() == 500),
-        "{source:?}"
-    );
+    assert_matches!(*source, Error::Api(ref api) if api.status() == 500);
     common::assert_query(
         &server,
         "GET",

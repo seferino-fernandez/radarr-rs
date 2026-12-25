@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -72,8 +74,5 @@ async fn release_grab_empty_body_is_decode_error() {
         .releases()
         .grab("abc".to_string(), common::id(2))
         .await;
-    assert!(
-        matches!(result, Err(Error::Deserialization { .. })),
-        "{result:?}"
-    );
+    assert_matches!(result, Err(Error::Deserialization { .. }));
 }

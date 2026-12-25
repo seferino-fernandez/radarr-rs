@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -52,10 +54,10 @@ async fn system_status_parses_unknown_enum_value() {
         })),
     );
     let status = common::client(&server).system().status().await.unwrap();
-    assert!(matches!(
+    assert_matches!(
         status.authentication,
         Some(models::AuthenticationType::Other(ref raw)) if raw == "someFutureAuth"
-    ));
+    );
     common::assert_query(&server, "GET", "/api/v3/system/status", &[]);
 }
 
@@ -190,12 +192,9 @@ async fn ping_status_maps_429_to_rate_limited() {
         .ping_status()
         .await
         .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            Error::RateLimited { retry_after } if retry_after == std::time::Duration::from_secs(17)
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::RateLimited { retry_after } if retry_after == std::time::Duration::from_secs(17)
     );
     common::assert_query(&server, "GET", "/ping", &[]);
 }

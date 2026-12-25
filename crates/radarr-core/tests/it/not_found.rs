@@ -1,5 +1,7 @@
 //! Typed by-id error contracts and transport decode paths.
 
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::Method;
@@ -29,7 +31,7 @@ macro_rules! by_id {
             server.respond(method.clone(), $route, Canned::status(404));
             let err = common::client(&server).$handle().$op($($arg),*).await.unwrap_err();
             assert!(err.is_not_found(), "{err:?}");
-            assert!(matches!(&err, Error::NotFound { kind, id } if *kind == $kind && id == "5"), "{err:?}");
+            assert_matches!(&err, Error::NotFound { kind, id } if *kind == $kind && id == "5");
             assert_eq!(err.to_string(), concat!($kind, " 5 not found."));
             common::assert_query(&server, $verb, $route, $query);
             common::assert_count(&server, &method, $route, 1);
@@ -43,7 +45,7 @@ macro_rules! by_id {
             server.respond(method.clone(), $route, Canned::status(404));
             let err = common::client(&server).providers::<$provider>().$op($($arg),*).await.unwrap_err();
             assert!(err.is_not_found(), "{err:?}");
-            assert!(matches!(&err, Error::NotFound { kind, id } if *kind == $kind && id == "5"), "{err:?}");
+            assert_matches!(&err, Error::NotFound { kind, id } if *kind == $kind && id == "5");
             assert_eq!(err.to_string(), concat!($kind, " 5 not found."));
             common::assert_query(&server, $verb, $route, $query);
             common::assert_count(&server, &method, $route, 1);
@@ -622,10 +624,7 @@ async fn excluded_requests_keep_api_404() {
     ];
     for error in errors {
         assert!(error.is_not_found());
-        assert!(
-            matches!(error, Error::Api(ref api) if api.status() == 404),
-            "{error:?}"
-        );
+        assert_matches!(error, Error::Api(ref api) if api.status() == 404);
     }
     common::assert_query(
         &server,
@@ -650,15 +649,12 @@ async fn by_id_500_stays_api() {
         .await
         .unwrap_err();
     assert!(!error.is_not_found());
-    assert!(matches!(error, Error::Api(ref api) if api.status() == 500));
+    assert_matches!(error, Error::Api(ref api) if api.status() == 500);
     common::assert_count(&server, &Method::GET, "/api/v3/tag/5", 1);
 }
 
 fn assert_decode(error: &Error, expected_endpoint: &str) {
-    assert!(
-        matches!(error, Error::Deserialization { endpoint, .. } if *endpoint == expected_endpoint),
-        "{error:?}"
-    );
+    assert_matches!(error, Error::Deserialization { endpoint, .. } if *endpoint == expected_endpoint);
     assert!(
         std::error::Error::source(error)
             .and_then(|source| source.downcast_ref::<radarr_core::error::DeserializationError>())

@@ -147,6 +147,8 @@ impl RadarrClientBuilder {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use crate::error::ConfigError;
     use crate::{Error, RadarrClient, SecretString};
 
@@ -157,7 +159,7 @@ mod tests {
         let err = RadarrClient::builder()
             .build()
             .expect_err("the key is required");
-        assert!(matches!(err, Error::MissingApiKey), "{err:?}");
+        assert_matches!(err, Error::MissingApiKey);
     }
 
     #[test]
@@ -166,10 +168,7 @@ mod tests {
             .api_key(SecretString::from("  "))
             .build()
             .expect_err("a blank key is refused");
-        assert!(
-            matches!(err, Error::Config(ConfigError::BlankApiKey { .. })),
-            "{err:?}"
-        );
+        assert_matches!(err, Error::Config(ConfigError::BlankApiKey { .. }));
         assert_eq!(err.to_string(), "the API key is empty");
     }
 
@@ -180,9 +179,6 @@ mod tests {
             .api_key(SecretString::from(KEY))
             .build()
             .expect_err("only http and https are accepted");
-        assert!(
-            matches!(err, Error::Config(ConfigError::InvalidBaseUrl { .. })),
-            "{err:?}"
-        );
+        assert_matches!(err, Error::Config(ConfigError::InvalidBaseUrl { .. }));
     }
 }

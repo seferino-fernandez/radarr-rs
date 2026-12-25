@@ -1,6 +1,8 @@
 //! Offline integration tests for system restart and shutdown and backup
 //! restore on [`RadarrClient`](radarr_core::RadarrClient) against an in-memory Radarr.
 
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::Error;
@@ -95,7 +97,7 @@ async fn backup_restore_unknown_id_is_not_found() {
         .await
         .unwrap_err();
     assert!(error.is_not_found(), "{error:?}");
-    assert!(matches!(&error, Error::NotFound { kind: "Backup", id } if id == "7"));
+    assert_matches!(&error, Error::NotFound { kind: "Backup", id } if id == "7");
     common::assert_query(&server, "POST", "/api/v3/system/backup/restore/7", &[]);
 }
 

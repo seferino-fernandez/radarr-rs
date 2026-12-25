@@ -1,3 +1,5 @@
+use std::assert_matches;
+
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -203,7 +205,7 @@ async fn log_file_not_found_maps_to_api_404() {
         .file("missing.txt")
         .await
         .unwrap_err();
-    assert!(matches!(error, Error::Api(api) if api.status() == 404));
+    assert_matches!(error, Error::Api(api) if api.status() == 404);
     common::assert_query(&server, "GET", "/api/v3/log/file/missing.txt", &[]);
 }
 
@@ -212,8 +214,9 @@ async fn log_file_rejects_empty_filename_without_request() {
     let server = radarr_core::testing::InMemory::new();
     server.fallback(Canned::status(200));
     let error = common::client(&server).logs().file("").await.unwrap_err();
-    assert!(
-        matches!(error, Error::InvalidInput { message, .. } if message == "log filename must not be empty")
+    assert_matches!(
+        error,
+        Error::InvalidInput { message, .. } if message == "log filename must not be empty"
     );
     assert_eq!(server.requests(), []);
 }
@@ -271,8 +274,9 @@ async fn update_log_file_rejects_empty_filename_without_request() {
         .update_file("")
         .await
         .unwrap_err();
-    assert!(
-        matches!(error, Error::InvalidInput { message, .. } if message == "log filename must not be empty")
+    assert_matches!(
+        error,
+        Error::InvalidInput { message, .. } if message == "log filename must not be empty"
     );
     assert_eq!(server.requests(), []);
 }

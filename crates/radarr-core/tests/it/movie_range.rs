@@ -1,5 +1,6 @@
 //! Reading part of the library with [`Movies::list_range`](radarr_core::client::Movies::list_range).
 
+use std::assert_matches;
 use std::ops::Range;
 
 use radarr_core::client::{MovieListQuery, MovieRange};
@@ -79,7 +80,7 @@ async fn only_a_movie_inside_the_range_has_to_decode() {
     assert_eq!((first.records.len(), first.total_records), (1, 2));
 
     let err = list_range(Canned::json(&library), 0..2).await.unwrap_err();
-    assert!(matches!(err, Error::Deserialization { .. }), "{err:?}");
+    assert_matches!(err, Error::Deserialization { .. });
 }
 
 #[tokio::test]
