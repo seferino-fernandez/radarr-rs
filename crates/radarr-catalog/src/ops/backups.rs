@@ -171,9 +171,18 @@ impl Operation for RestoreArchive {
         ))
     }
 
-    // Only looks the file up: opening a pipe here would disturb its writer.
     fn check(path: &PathBuf) -> radarr_core::Result<()> {
-        std::fs::metadata(path).map_err(|error| unreadable(path, &error))?;
+        archive_name(path)?;
+        let archive = std::fs::metadata(path).map_err(|error| unreadable(path, &error))?;
+        if archive.is_dir() {
+            let error = std::io::Error::from(std::io::ErrorKind::IsADirectory);
+            return Err(unreadable(path, &error));
+        }
+        // Only a regular file is opened: opening a pipe here would disturb its
+        // writer.
+        if archive.is_file() {
+            std::fs::File::open(path).map_err(|error| unreadable(path, &error))?;
+        }
         Ok(())
     }
 
@@ -181,20 +190,25 @@ impl Operation for RestoreArchive {
         client: &RadarrClient,
         path: PathBuf,
     ) -> radarr_core::Result<BackupRestoreResource> {
+        Self::check(&path)?;
+        let file_name = archive_name(&path)?;
         let archive = tokio::fs::File::open(&path)
             .await
             .map_err(|error| unreadable(&path, &error))?;
-        let file_name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .ok_or_else(|| {
-                refused(
-                    "file",
-                    format!("backup archive {} has no file name", path.display()),
-                )
-            })?;
         client.backups().restore_upload(file_name, archive).await
     }
+}
+
+/// The file name of the archive at `path`, which Radarr reads its type from.
+fn archive_name(path: &Path) -> radarr_core::Result<String> {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .ok_or_else(|| {
+            refused(
+                "file",
+                format!("backup archive {} has no file name", path.display()),
+            )
+        })
 }
 
 fn unreadable(path: &Path, error: &std::io::Error) -> radarr_core::Error {

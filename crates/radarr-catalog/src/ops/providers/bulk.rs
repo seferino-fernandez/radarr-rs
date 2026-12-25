@@ -1,3 +1,6 @@
+//! The bulk edit and bulk delete some provider kinds have, and the settings a
+//! bulk edit changes.
+
 use radarr_core::models::{
     ApplyTags, DownloadClientBulkResource, ImportListBulkResource, IndexerBulkResource,
     MovieStatusType, QualityProfileId, TagId,
@@ -9,7 +12,7 @@ use radarr_core::providers::{
 use super::{CatalogueKind, Verb};
 #[cfg(feature = "cli")]
 use super::{CliDownloadClientEditArgs, CliImportListEditArgs, CliIndexerEditArgs};
-use crate::operation::{needs_change, needs_tag_pair, refused};
+use crate::operation::{needs_change, needs_ids, needs_tag_pair, refused};
 
 /// The verbs only bulk-capable kinds have.
 #[derive(Clone, Copy, Debug)]
@@ -24,15 +27,15 @@ pub struct BulkVerbs {
 pub trait BulkCatalogueKind: CatalogueKind + BulkProviderKind {
     /// Names and help of the kind's bulk operations.
     const BULK_VERBS: BulkVerbs;
+    /// The settings of [`ProviderEdit`] the kind has besides its tags, by field
+    /// name.
+    const SETTINGS: &'static [&'static str];
 
     /// Builds the kind's bulk-edit body from the settings to change.
     ///
     /// # Errors
     ///
-    /// Returns [`radarr_core::Error::InvalidInput`] when a setting does not
-    /// apply to the kind, when only one of `tags` and `apply_tags` is given,
-    /// when `ids` is empty or holds an id that is not positive, or when no
-    /// setting would change.
+    /// Returns the error of [`ProviderEdit::typed_ids`].
     fn bulk_edit(edit: ProviderEdit) -> radarr_core::Result<Self::BulkEdit>;
 
     /// The CLI arguments of the kind's bulk edit.
@@ -107,59 +110,69 @@ pub(super) fn provider_id<K: ProviderKind>(
 }
 
 impl ProviderEdit {
-    /// Returns the typed ids, refusing a setting `K` does not have, `tags`
-    /// without `apply_tags` or the reverse, and an empty or non-positive id.
-    fn checked<K: BulkCatalogueKind>(
-        &self,
-        foreign: &[(&'static str, bool)],
-    ) -> radarr_core::Result<Vec<ProviderId<K>>> {
-        let noun = K::VERBS
-            .list
-            .name
-            .trim_start_matches("list_")
-            .replace('_', " ");
-        if let Some((field, _)) = foreign.iter().find(|(_, given)| *given) {
-            return Err(radarr_core::Error::InvalidInput {
-                field,
-                message: format!("{field} does not apply to {noun}"),
-            });
+    /// Returns the ids of the providers of kind `K` to edit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`radarr_core::Error::InvalidInput`] when a setting does not
+    /// apply to the kind, when only one of `tags` and `apply_tags` is given,
+    /// when `ids` is empty or holds an id that is not positive, or when no
+    /// setting would change.
+    pub fn typed_ids<K: BulkCatalogueKind>(&self) -> radarr_core::Result<Vec<ProviderId<K>>> {
+        let settings = self.given_settings();
+        if let Some(foreign) = settings.iter().find(|name| !K::SETTINGS.contains(name)) {
+            return Err(refused(foreign, format!("does not apply to {}s", K::NOUN)));
         }
         needs_tag_pair(self.tags.is_some(), self.apply_tags.is_some())?;
-        if self.ids.is_empty() {
-            return Err(radarr_core::Error::InvalidInput {
-                field: "ids",
-                message: format!("name at least one of the {noun} to edit"),
-            });
-        }
-        self.ids
+        needs_ids("ids", &self.ids, &format!("{} to edit", K::NOUN))?;
+        let ids = self
+            .ids
             .iter()
             .map(|&id| provider_id::<K>("ids", id))
-            .collect()
+            .collect::<radarr_core::Result<_>>()?;
+        needs_change(self.tags.is_some() || !settings.is_empty())?;
+        Ok(ids)
     }
-}
 
-/// Whether each setting is given, by name.
-macro_rules! given {
-    ($edit:ident: $($field:ident),+) => {
-        [$((stringify!($field), $edit.$field.is_some())),+]
-    };
+    /// The names of the settings given, besides the tags.
+    fn given_settings(&self) -> Vec<&'static str> {
+        macro_rules! given {
+            ($($field:ident),+ $(,)?) => {
+                [$((stringify!($field), self.$field.is_some())),+]
+            };
+        }
+        given![
+            enable,
+            enable_rss,
+            enable_automatic_search,
+            enable_interactive_search,
+            priority,
+            remove_completed_downloads,
+            remove_failed_downloads,
+            enable_auto,
+            root_folder_path,
+            quality_profile_id,
+            minimum_availability,
+        ]
+        .into_iter()
+        .filter_map(|(name, given)| given.then_some(name))
+        .collect()
+    }
 }
 
 impl BulkCatalogueKind for Indexer {
     const BULK_VERBS: BulkVerbs = bulk_verbs!("indexers", "indexers");
+    const SETTINGS: &'static [&'static str] = &[
+        "enable_rss",
+        "enable_automatic_search",
+        "enable_interactive_search",
+        "priority",
+    ];
     #[cfg(feature = "cli")]
     type CliEditArgs = CliIndexerEditArgs;
 
     fn bulk_edit(edit: ProviderEdit) -> radarr_core::Result<IndexerBulkResource> {
-        let foreign = given!(edit: enable, remove_completed_downloads, remove_failed_downloads, enable_auto, root_folder_path, quality_profile_id, minimum_availability);
-        let ids = edit.checked::<Self>(&foreign)?;
-        needs_change(&[
-            edit.enable_rss.is_some(),
-            edit.enable_automatic_search.is_some(),
-            edit.enable_interactive_search.is_some(),
-            edit.priority.is_some(),
-            edit.tags.is_some(),
-        ])?;
+        let ids = edit.typed_ids::<Self>()?;
         Ok(IndexerBulkResource {
             ids: Some(ids),
             tags: edit.tags,
@@ -175,19 +188,17 @@ impl BulkCatalogueKind for Indexer {
 
 impl BulkCatalogueKind for DownloadClient {
     const BULK_VERBS: BulkVerbs = bulk_verbs!("download clients", "download_clients");
+    const SETTINGS: &'static [&'static str] = &[
+        "enable",
+        "priority",
+        "remove_completed_downloads",
+        "remove_failed_downloads",
+    ];
     #[cfg(feature = "cli")]
     type CliEditArgs = CliDownloadClientEditArgs;
 
     fn bulk_edit(edit: ProviderEdit) -> radarr_core::Result<DownloadClientBulkResource> {
-        let foreign = given!(edit: enable_rss, enable_automatic_search, enable_interactive_search, enable_auto, root_folder_path, quality_profile_id, minimum_availability);
-        let ids = edit.checked::<Self>(&foreign)?;
-        needs_change(&[
-            edit.enable.is_some(),
-            edit.priority.is_some(),
-            edit.remove_completed_downloads.is_some(),
-            edit.remove_failed_downloads.is_some(),
-            edit.tags.is_some(),
-        ])?;
+        let ids = edit.typed_ids::<Self>()?;
         Ok(DownloadClientBulkResource {
             ids: Some(ids),
             tags: edit.tags,
@@ -203,20 +214,18 @@ impl BulkCatalogueKind for DownloadClient {
 
 impl BulkCatalogueKind for ImportList {
     const BULK_VERBS: BulkVerbs = bulk_verbs!("import lists", "import_lists");
+    const SETTINGS: &'static [&'static str] = &[
+        "enable",
+        "enable_auto",
+        "root_folder_path",
+        "quality_profile_id",
+        "minimum_availability",
+    ];
     #[cfg(feature = "cli")]
     type CliEditArgs = CliImportListEditArgs;
 
     fn bulk_edit(edit: ProviderEdit) -> radarr_core::Result<ImportListBulkResource> {
-        let foreign = given!(edit: enable_rss, enable_automatic_search, enable_interactive_search, priority, remove_completed_downloads, remove_failed_downloads);
-        let ids = edit.checked::<Self>(&foreign)?;
-        needs_change(&[
-            edit.enable.is_some(),
-            edit.enable_auto.is_some(),
-            edit.root_folder_path.is_some(),
-            edit.quality_profile_id.is_some(),
-            edit.minimum_availability.is_some(),
-            edit.tags.is_some(),
-        ])?;
+        let ids = edit.typed_ids::<Self>()?;
         Ok(ImportListBulkResource {
             ids: Some(ids),
             tags: edit.tags,

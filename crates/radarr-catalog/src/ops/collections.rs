@@ -228,17 +228,18 @@ impl Operation for BulkEdit {
 
     fn check(update: &CollectionUpdateResource) -> radarr_core::Result<()> {
         needs_ids(
+            "ids",
             update.collection_ids.as_deref().unwrap_or_default(),
             "collection to edit",
         )?;
-        needs_change(&[
-            update.monitored.is_some(),
-            update.monitor_movies.is_some(),
-            update.search_on_add.is_some(),
-            update.quality_profile_id.is_some(),
-            update.root_folder_path.is_some(),
-            update.minimum_availability.is_some(),
-        ])
+        needs_change(
+            update.monitored.is_some()
+                || update.monitor_movies.is_some()
+                || update.search_on_add.is_some()
+                || update.quality_profile_id.is_some()
+                || update.root_folder_path.is_some()
+                || update.minimum_availability.is_some(),
+        )
     }
 
     async fn call(

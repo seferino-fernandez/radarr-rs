@@ -12,6 +12,10 @@ Each Radarr operation is described once, as a type implementing [`Operation`]:
   description) and its default table [`View`];
 - its typed `Params`, built from `radarr-core`'s validated ids and query
   types;
+- `target`, for a destructive operation: what a call is about to do with its
+  parameters, which [`question`] asks a person to confirm;
+- `check`, which refuses parameters `call` would refuse without sending a
+  request, so that nobody is asked to confirm a call that cannot run;
 - `call`, which runs the parameters through a `RadarrClient` resource
   handle, and `handle`, which returns the result as JSON.
 
@@ -91,12 +95,19 @@ Without either feature the crate depends on neither clap nor schemars.
 ## Adding an operation
 
 1. Add the operation type, its `Spec`, its `call` and its `cli!`/`mcp!` faces
-   to its group's module under `src/ops/`, and register it in `visit`.
+   to its group's module under `src/ops/`, and register it in `visit`. When it
+   is destructive, add its `target` too, and test the question in
+   `tests/it/question.rs`. When `call` can refuse parameters without sending a
+   request, add a `check` that refuses them, and its cases to
+   `tests/it/check.rs`.
 2. Add its row to the request table in `tests/it/request_table.rs`: run
    `handle` against an in-memory Radarr and list every request it sends
    (method, path, query pairs in order and JSON body). The table test fails
    for an operation without a row.
-3. Add the routes it sends to `ROUTES` in `tests/it/route_coverage.rs` (a
+3. When its parameters choose between routes, add the other choices to a
+   `send_all!` block in `tests/it/request_table.rs`: `any_provider` for a
+   provider operation, `any_section` for a settings one, else `any_source`.
+4. Add the routes it sends to `ROUTES` in `tests/it/route_coverage.rs` (a
    request-table row fails when it sends a route whose row does not name its
    operation), update the pinned route count, and bump `OPERATION_COUNT`.
 

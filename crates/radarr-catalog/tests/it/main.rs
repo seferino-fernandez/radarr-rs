@@ -16,6 +16,7 @@ mod fixtures;
 mod auto_tagging;
 mod backups;
 mod blocklist;
+mod check;
 mod commands;
 mod custom_formats;
 mod delay_profiles;

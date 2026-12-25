@@ -10,7 +10,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::operation::to_json;
+use crate::operation::{refused, to_json};
 use crate::{Failure, Operation};
 
 /// An operation the `radarr-mcp` server exposes as a tool.
@@ -279,14 +279,13 @@ pub fn decode_objects<T: DeserializeOwned>(
 }
 
 fn not_shaped(field: &'static str, expected: &str) -> Failure {
-    Failure::Core(radarr_core::Error::InvalidInput {
-        field,
-        message: format!("must be {expected}"),
-    })
+    refused(field, format!("must be {expected}")).into()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use radarr_core::models::TagResource;
     use serde_json::json;
 
@@ -399,20 +398,18 @@ mod tests {
         );
         let tag: TagResource = decode_object("resource", json!({ "label": "a" })).unwrap();
         assert_eq!(tag.label.as_deref(), Some("a"));
-        assert!(matches!(
+        assert_matches!(
             decode_object::<TagResource>("resource", json!({ "label": 1 })),
             Err(Failure::Serialize { .. })
-        ));
+        );
     }
 
     #[test]
     fn decode_objects_needs_a_non_empty_array_of_objects() {
         for value in [json!([]), json!({}), json!([1])] {
-            assert!(
-                matches!(
-                    decode_objects::<TagResource>("files", value.clone()),
-                    Err(Failure::Core(_))
-                ),
+            assert_matches!(
+                decode_objects::<TagResource>("files", value.clone()),
+                Err(Failure::Core(_)),
                 "{value}"
             );
         }

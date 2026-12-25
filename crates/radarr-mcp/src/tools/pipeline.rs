@@ -346,7 +346,7 @@ mod tests {
             (
                 "radarr_bulk_edit_movies",
                 json!({"ids": [1], "move_files": true}),
-                "ids: name at least one setting to change",
+                "settings: name at least one setting to change",
             ),
             (
                 "radarr_bulk_edit_movies",
@@ -361,7 +361,7 @@ mod tests {
             (
                 "radarr_bulk_edit_collections",
                 json!({"ids": [1]}),
-                "ids: name at least one setting to change",
+                "settings: name at least one setting to change",
             ),
             (
                 "radarr_bulk_edit_custom_formats",
@@ -371,12 +371,12 @@ mod tests {
             (
                 "radarr_bulk_edit_providers",
                 json!({"kind": "indexer", "ids": [], "priority": 1}),
-                "ids: name at least one of the indexers to edit",
+                "ids: name at least one indexer to edit",
             ),
             (
                 "radarr_bulk_edit_providers",
                 json!({"kind": "indexer", "ids": [1]}),
-                "ids: name at least one setting to change",
+                "settings: name at least one setting to change",
             ),
             (
                 "radarr_bulk_edit_providers",

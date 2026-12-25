@@ -20,8 +20,8 @@ use crate::cli::{NoArgs as CliNoArgs, read_json};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs, decode_objects};
-use crate::operation::refused;
-use crate::question::{named, quoted, quoted_fields};
+use crate::operation::{needs_ids, refused};
+use crate::question::{named, quoted, quoted_json};
 use crate::{Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "commands";
@@ -322,13 +322,7 @@ impl Operation for SearchMovies {
     );
 
     fn check(movie_ids: &Vec<MovieId>) -> radarr_core::Result<()> {
-        if movie_ids.is_empty() {
-            return Err(refused(
-                "movie_ids",
-                "name at least one movie to search for",
-            ));
-        }
-        Ok(())
+        needs_ids("movie_ids", movie_ids, "movie to search for")
     }
 
     async fn call(client: &RadarrClient, movie_ids: Vec<MovieId>) -> radarr_core::Result<Receipt> {
@@ -580,8 +574,8 @@ impl Operation for Run {
 
     fn target((name, body): &(String, Option<serde_json::Value>)) -> Option<String> {
         let fields = match body {
-            Some(serde_json::Value::Object(fields)) if !fields.is_empty() => {
-                format!(" with {}", quoted_fields(fields))
+            Some(body) if body.as_object().is_some_and(|fields| !fields.is_empty()) => {
+                format!(" with {}", quoted_json(body))
             }
             _ => String::new(),
         };

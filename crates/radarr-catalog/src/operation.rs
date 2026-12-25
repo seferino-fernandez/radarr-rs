@@ -1,4 +1,5 @@
-//! The operation trait every catalogue entry implements.
+//! The operation trait every catalogue entry implements, and the refusals and
+//! the JSON conversion operations share.
 
 use std::future::Future;
 
@@ -19,6 +20,9 @@ pub trait Operation: Sized + 'static {
 
     /// Refuses parameters [`Operation::call`] refuses without sending a
     /// request, so an adapter finds out before it asks for confirmation.
+    ///
+    /// A destructive operation refuses here all that its `call` would; one
+    /// nobody confirms may leave a refusal to its `call`.
     ///
     /// # Errors
     ///
@@ -63,20 +67,25 @@ pub trait Operation: Sized + 'static {
     }
 }
 
-/// Refuses an empty `ids` list with "name at least one `target`".
-pub(crate) fn needs_ids<I>(ids: &[I], target: &str) -> radarr_core::Result<()> {
+/// Refuses an empty list of `ids`, given in the argument `field`, with "name at
+/// least one `target`".
+pub(crate) fn needs_ids<I>(
+    field: &'static str,
+    ids: &[I],
+    target: &str,
+) -> radarr_core::Result<()> {
     if ids.is_empty() {
-        return Err(refused("ids", format!("name at least one {target}")));
+        return Err(refused(field, format!("name at least one {target}")));
     }
     Ok(())
 }
 
-/// Refuses a bulk edit in which none of its settings is `given`.
-pub(crate) fn needs_change(given: &[bool]) -> radarr_core::Result<()> {
-    if given.contains(&true) {
+/// Refuses a bulk edit unless it is `given` a setting to change.
+pub(crate) fn needs_change(given: bool) -> radarr_core::Result<()> {
+    if given {
         Ok(())
     } else {
-        Err(refused("ids", "name at least one setting to change"))
+        Err(refused("settings", "name at least one setting to change"))
     }
 }
 

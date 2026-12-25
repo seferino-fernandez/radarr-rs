@@ -84,7 +84,7 @@ fn declining_at_the_terminal_aborts_with_status_one_and_sends_nothing() {
 
         assert_eq!(
             run.failure(1),
-            "Delete movie 5? [y/N] radarr: aborted; nothing was sent\n",
+            "Delete movie 5 and leave its files on disk? [y/N] radarr: aborted; nothing was sent\n",
             "{answer:?}"
         );
         assert_eq!(sent(&radarr), [], "{answer:?}");
@@ -118,7 +118,7 @@ fn a_prompt_says_what_the_command_is_about_to_do() {
         (
             &["queue", "delete", "--ids", "5", "--blocklist"],
             "Remove queue item 5, delete its download from the download client and blocklist its \
-             release?",
+             release, letting Radarr search for a replacement?",
         ),
         (
             &[

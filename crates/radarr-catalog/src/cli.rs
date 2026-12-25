@@ -109,10 +109,8 @@ impl WholeListPageArgs {
 /// Returns [`Failure::Core`] naming the source when it cannot be read, and
 /// [`Failure::Serialize`] when it does not decode; neither quotes the body.
 pub fn read_json<T: DeserializeOwned>(source: &str, stdin: &mut dyn Read) -> Result<T, Failure> {
-    let unreadable = |error: std::io::Error| radarr_core::Error::InvalidInput {
-        field: "file",
-        message: format!("cannot read JSON from {source}: {error}"),
-    };
+    let unreadable =
+        |error: std::io::Error| refused("file", format!("cannot read JSON from {source}: {error}"));
     let raw = if source == "-" {
         let mut buffer = String::new();
         stdin.read_to_string(&mut buffer).map_err(unreadable)?;
@@ -145,6 +143,7 @@ pub fn read_json_array<T: DeserializeOwned>(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::io::{Cursor, Write as _};
 
     use clap::Parser;
@@ -249,7 +248,7 @@ mod tests {
         let Err(failure) = read_json::<TagResource>("-", &mut Cursor::new(body)) else {
             panic!("malformed JSON must fail");
         };
-        assert!(matches!(failure, Failure::Serialize { .. }), "{failure:?}");
+        assert_matches!(failure, Failure::Serialize { .. });
         assert!(!failure.to_string().contains(SENTINEL));
     }
 

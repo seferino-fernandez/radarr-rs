@@ -142,7 +142,9 @@ const RESOURCES: &[(&str, Decode)] = &[
     ("task", decode::<TaskResource>),
     ("ui_config", decode::<UiConfigResource>),
     ("update", decode::<UpdateResource>),
-    // Results of a provider test, which no model describes.
+    // The templates of any provider kind, and the results of a provider test,
+    // which no model describes.
+    ("provider_schema", decode::<Value>),
     ("provider_test_all", decode::<Value>),
     ("provider_test_all_list", decode::<Value>),
 ];

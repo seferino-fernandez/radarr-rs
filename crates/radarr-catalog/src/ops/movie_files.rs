@@ -336,7 +336,7 @@ impl Operation for BulkDelete {
     }
 
     fn check(ids: &Vec<MovieFileId>) -> radarr_core::Result<()> {
-        needs_ids(ids, "movie file to delete")
+        needs_ids("ids", ids, "movie file to delete")
     }
 
     async fn call(client: &RadarrClient, ids: Vec<MovieFileId>) -> radarr_core::Result<Receipt> {

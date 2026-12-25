@@ -36,7 +36,7 @@ macro_rules! kind_tests {
                     &server,
                     "GET",
                     &path,
-                    &json!([{ "implementation": "Alpha" }, { "implementation": "Beta" }]),
+                    &fixture("provider_schema/alpha_and_beta"),
                 );
 
                 let output = Schema::<$kind>::handle(&client, Some("beta".to_owned()))
@@ -51,7 +51,7 @@ macro_rules! kind_tests {
             async fn schema_refuses_a_name_without_exactly_one_template() {
                 for (templates, reason) in [
                     (
-                        json!([{ "implementation": "Alpha" }, { "implementation": "Beta" }]),
+                        fixture("provider_schema/alpha_and_beta"),
                         "implementation is named \"gamma\"; the known ones are Alpha, Beta",
                     ),
                     (

@@ -19,7 +19,7 @@ use crate::items::positions;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
-use crate::operation::{needs_change, needs_ids, needs_tag_pair, refused};
+use crate::operation::{needs_change, needs_ids, needs_tag_pair};
 use crate::question::{named, quoted};
 #[cfg(feature = "mcp")]
 use crate::views::MovieSummary;
@@ -646,7 +646,7 @@ mcp!(
     |output, _shape: ()| output,
 );
 
-/// Says that the movies `ids` are deleted and what goes with them.
+/// Says that the movies `ids` are deleted, and what happens to their files.
 fn deletion(
     ids: &[MovieId],
     delete_files: DeleteFiles,
@@ -660,7 +660,7 @@ fn deletion(
     let files = if delete_files.into() {
         format!(" and {its} files")
     } else {
-        String::new()
+        format!(" and leave {its} files on disk")
     };
     let exclusion = if add_import_exclusion.into() {
         format!(", and exclude {it} from import lists")
@@ -699,17 +699,12 @@ impl Operation for BulkEdit {
 
     fn check(editor: &MovieEditorResource) -> radarr_core::Result<()> {
         needs_ids(
+            "ids",
             editor.movie_ids.as_deref().unwrap_or_default(),
             "movie to edit",
         )?;
         needs_tag_pair(editor.tags.is_some(), editor.apply_tags.is_some())?;
-        needs_change(&[
-            editor.monitored.is_some(),
-            editor.quality_profile_id.is_some(),
-            editor.minimum_availability.is_some(),
-            editor.root_folder_path.is_some(),
-            editor.tags.is_some(),
-        ])
+        needs_change(!edits(editor, "their").is_empty())
     }
 
     async fn call(
@@ -813,7 +808,7 @@ impl Operation for BulkDelete {
     }
 
     fn check(delete: &DeleteMovies<Vec<MovieId>>) -> radarr_core::Result<()> {
-        needs_ids(&delete.ids, "movie to delete")
+        needs_ids("ids", &delete.ids, "movie to delete")
     }
 
     async fn call(
@@ -872,10 +867,7 @@ impl Operation for RenamePreview {
     );
 
     fn check(movie_ids: &Vec<MovieId>) -> radarr_core::Result<()> {
-        if movie_ids.is_empty() {
-            return Err(refused("movie_ids", "name at least one movie to preview"));
-        }
-        Ok(())
+        needs_ids("movie_ids", movie_ids, "movie to preview")
     }
 
     async fn call(
