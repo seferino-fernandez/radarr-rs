@@ -209,16 +209,16 @@ impl Operation for File {
 
     async fn call(client: &RadarrClient, read: ReadLogFile) -> radarr_core::Result<LogFileContent> {
         let logs = client.logs();
-        let filename = match read.filename {
-            Some(filename) => filename,
-            None => match read.source {
-                LogSource::App => logs.newest_file().await?,
-                LogSource::Update => logs.newest_update_file().await?,
-            }
-            .ok_or_else(|| radarr_core::Error::InvalidInput {
-                field: "filename",
-                message: "Radarr reports no log files to read".to_owned(),
-            })?,
+        let filename = if let Some(filename) = read.filename {
+            filename
+        } else {
+            let (newest, kind) = match read.source {
+                LogSource::App => (logs.newest_file().await?, "application"),
+                LogSource::Update => (logs.newest_update_file().await?, "update"),
+            };
+            newest.ok_or_else(|| radarr_core::Error::Unmatched {
+                message: format!("Radarr has no {kind} log files to read"),
+            })?
         };
         let text = match read.source {
             LogSource::App => logs.file(&filename).await?,
