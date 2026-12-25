@@ -141,6 +141,15 @@ async fn tag_details_parses_reference_lists() {
         details[0].movie_ids,
         Some(vec![common::id(10), common::id(20), common::id(30)])
     );
+    let import_lists: Option<Vec<models::ImportListId>> = Some(vec![common::id(2)]);
+    assert_eq!(details[0].import_list_ids, import_lists);
+}
+
+#[test]
+fn tag_details_write_back_every_id_radarr_sent() {
+    let fixture = common::fixture("tag_details/sci_fi");
+    let details: models::TagDetailsResource = serde_json::from_value(fixture.clone()).unwrap();
+    assert_eq!(serde_json::to_value(details).unwrap(), fixture);
 }
 
 #[tokio::test]
