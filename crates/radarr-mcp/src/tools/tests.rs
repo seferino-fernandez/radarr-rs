@@ -145,17 +145,19 @@ async fn out_of_range_paging_is_a_decode_error_and_sends_nothing() {
     let server = Radarr::new();
     let tools = tools_for(&server);
 
-    for (arguments, field) in [
-        (json!({"page_size": 101}), "page_size"),
-        (json!({"page": 0}), "page"),
+    for (arguments, expected) in [
+        (
+            json!({"page_size": 101}),
+            "invalid_arguments: page_size: page_size must be between 1 and 100",
+        ),
+        (
+            json!({"page": 0}),
+            "invalid_arguments: page: page starts at 1",
+        ),
     ] {
         let result = call(&tools, "radarr_list_history", arguments).await;
         assert_eq!(result.is_error, Some(true));
-        assert!(
-            text(&result).starts_with(&format!("invalid_arguments: {field}: ")),
-            "{}",
-            text(&result)
-        );
+        assert_eq!(text(&result), expected);
     }
     assert_eq!(received(&server), []);
 }

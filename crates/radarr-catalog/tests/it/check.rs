@@ -3,7 +3,6 @@
 
 use std::path::Path;
 
-use radarr_catalog::Operation;
 use radarr_catalog::ops::commands::{self, ManualImport};
 use radarr_catalog::ops::history::{self, ListHistory};
 use radarr_catalog::ops::movies::{self, DeleteMovies};
@@ -12,6 +11,7 @@ use radarr_catalog::ops::queue::{self, RemoveQueueItems};
 use radarr_catalog::ops::{
     backups, collections, custom_formats, exclusions, movie_files, settings,
 };
+use radarr_catalog::{Operation, Visitor, visit};
 use radarr_core::client::{
     AddImportExclusion, DeleteFiles, IncludeWhenRenaming, MovieFileQuery, QueueRemoval,
 };
@@ -23,6 +23,73 @@ use radarr_core::providers::{DownloadClient, ImportList, Indexer};
 use serde_json::json;
 
 use crate::common::{self, id};
+
+/// The operations a person confirms whose `call` can refuse parameters. The
+/// tests below run each of them; the merged `bulk_delete_providers` runs those
+/// of its kinds.
+const CAN_REFUSE: [&str; 14] = [
+    "bulk_delete_custom_formats",
+    "bulk_delete_download_clients",
+    "bulk_delete_exclusions",
+    "bulk_delete_import_lists",
+    "bulk_delete_indexers",
+    "bulk_delete_movie_files",
+    "bulk_delete_movies",
+    "bulk_delete_providers",
+    "bulk_edit_movies",
+    "commit_manual_import",
+    "remove_queue_items",
+    "restore_backup_archive",
+    "run_command",
+    "set_host_config",
+];
+
+/// The operations a person confirms that take nothing, or one typed id with
+/// options, so there is nothing for `call` to refuse.
+const NOTHING_TO_REFUSE: [&str; 23] = [
+    "clear_blocklist",
+    "delete_auto_tagging",
+    "delete_backup",
+    "delete_custom_format",
+    "delete_delay_profile",
+    "delete_download_client",
+    "delete_exclusion",
+    "delete_import_list",
+    "delete_indexer",
+    "delete_metadata_consumer",
+    "delete_movie",
+    "delete_movie_file",
+    "delete_notification",
+    "delete_provider",
+    "delete_quality_profile",
+    "delete_release_profile",
+    "delete_remote_path_mapping",
+    "delete_root_folder",
+    "delete_tag",
+    "remove_blocklist_item",
+    "restart_server",
+    "restore_backup",
+    "shutdown_server",
+];
+
+#[test]
+fn every_operation_a_person_confirms_is_accounted_for() {
+    struct Confirmed(Vec<&'static str>);
+    impl Visitor for Confirmed {
+        fn operation<O: Operation>(&mut self) {
+            if O::SPEC.policy.needs_confirmation() {
+                self.0.push(O::SPEC.name);
+            }
+        }
+    }
+    let mut confirmed = Confirmed(Vec::new());
+    visit(&mut confirmed);
+    confirmed.0.sort_unstable();
+
+    let mut listed = [&CAN_REFUSE[..], &NOTHING_TO_REFUSE[..]].concat();
+    listed.sort_unstable();
+    assert_eq!(confirmed.0, listed);
+}
 
 /// Asserts that `O::check` refuses each of `calls` if and only if `O::call`
 /// fails without sending a request. Returns the indexes of those it refuses.
@@ -210,6 +277,25 @@ async fn a_restore_refuses_a_path_that_is_not_a_readable_file() {
     ])
     .await;
     assert_eq!(refused, [0, 1, 2, 3]);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_restore_refuses_an_archive_it_may_not_open() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let directory = tempfile::tempdir().unwrap();
+    let archive = directory.path().join("backup.zip");
+    std::fs::write(&archive, "zip").unwrap();
+    std::fs::set_permissions(&archive, std::fs::Permissions::from_mode(0o000)).unwrap();
+    // Root may open any file.
+    if std::fs::File::open(&archive).is_ok() {
+        return;
+    }
+
+    let refused = refused_alike::<backups::RestoreArchive>([archive]).await;
+
+    assert_eq!(refused, [0]);
 }
 
 #[tokio::test]

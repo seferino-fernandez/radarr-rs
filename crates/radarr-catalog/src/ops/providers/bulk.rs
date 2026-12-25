@@ -35,7 +35,10 @@ pub trait BulkCatalogueKind: CatalogueKind + BulkProviderKind {
     ///
     /// # Errors
     ///
-    /// Returns the error of [`ProviderEdit::typed_ids`].
+    /// Returns [`radarr_core::Error::InvalidInput`] when a setting does not
+    /// apply to the kind, when only one of `tags` and `apply_tags` is given,
+    /// when `ids` is empty or holds an id that is not positive, or when no
+    /// setting would change.
     fn bulk_edit(edit: ProviderEdit) -> radarr_core::Result<Self::BulkEdit>;
 
     /// The CLI arguments of the kind's bulk edit.
@@ -110,15 +113,11 @@ pub(super) fn provider_id<K: ProviderKind>(
 }
 
 impl ProviderEdit {
-    /// Returns the ids of the providers of kind `K` to edit.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`radarr_core::Error::InvalidInput`] when a setting does not
-    /// apply to the kind, when only one of `tags` and `apply_tags` is given,
-    /// when `ids` is empty or holds an id that is not positive, or when no
-    /// setting would change.
-    pub fn typed_ids<K: BulkCatalogueKind>(&self) -> radarr_core::Result<Vec<ProviderId<K>>> {
+    /// Returns the ids of the providers of kind `K` to edit, or the error
+    /// [`BulkCatalogueKind::bulk_edit`] returns for this edit.
+    pub(super) fn typed_ids<K: BulkCatalogueKind>(
+        &self,
+    ) -> radarr_core::Result<Vec<ProviderId<K>>> {
         let settings = self.given_settings();
         if let Some(foreign) = settings.iter().find(|name| !K::SETTINGS.contains(name)) {
             return Err(refused(foreign, format!("does not apply to {}s", K::NOUN)));
