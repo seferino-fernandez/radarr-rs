@@ -136,6 +136,7 @@ async fn tag_details_parses_reference_lists() {
 fn tag_details_write_back_every_id_radarr_sent() {
     let fixture = common::fixture("tag_details/sci_fi");
     let details: models::TagDetailsResource = serde_json::from_value(fixture.clone()).unwrap();
+    common::assert_decoded(&details, &fixture);
     assert_eq!(serde_json::to_value(details).unwrap(), fixture);
 }
 

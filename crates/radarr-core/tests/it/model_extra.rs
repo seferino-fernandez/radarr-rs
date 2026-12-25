@@ -426,10 +426,12 @@ fn every_serde_model_declares_extra() {
             "{model}: missing the extra field under its serde attribute"
         );
     }
-    assert!(
-        !models.contains_key("LogLevel"),
+    assert_eq!(
+        serde_struct(include_str!("../../src/models/log_level.rs")),
+        None,
         "LogLevel is an enum, not a serde model"
     );
+    assert!(!models.contains_key("LogLevel"));
     assert_eq!(models.len(), 105, "serde models: {:?}", models.keys());
 }
 

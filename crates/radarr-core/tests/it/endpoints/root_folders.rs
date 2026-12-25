@@ -23,13 +23,14 @@ async fn root_folders_parses_list() {
 
 #[tokio::test]
 async fn root_folder_get_parses_single() {
+    let body = serde_json::json!(
+        {"id": 1, "path": "/movies", "accessible": true, "freeSpace": 1024}
+    );
     let server = radarr_core::testing::InMemory::new();
     server.respond(
         Method::GET,
         "/api/v3/rootfolder/1",
-        Canned::status(200).with_json(&serde_json::json!(
-            {"id": 1, "path": "/movies", "accessible": true, "freeSpace": 1024}
-        )),
+        Canned::status(200).with_json(&body),
     );
 
     let folder = common::client(&server)
@@ -38,6 +39,7 @@ async fn root_folder_get_parses_single() {
         .await
         .unwrap();
     assert_eq!(folder.id, Some(common::id(1)));
+    common::assert_decoded(&folder, &body);
     common::assert_query(&server, "GET", "/api/v3/rootfolder/1", &[]);
 }
 

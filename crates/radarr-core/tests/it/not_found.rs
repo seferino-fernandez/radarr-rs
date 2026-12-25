@@ -654,7 +654,10 @@ async fn by_id_500_stays_api() {
 }
 
 fn assert_decode(error: &Error, expected_endpoint: &str) {
-    assert_matches!(error, Error::Deserialization { endpoint, .. } if *endpoint == expected_endpoint);
+    assert_matches!(
+        error,
+        Error::Deserialization { endpoint, .. } if *endpoint == expected_endpoint
+    );
     assert!(
         std::error::Error::source(error)
             .and_then(|source| source.downcast_ref::<radarr_core::error::DeserializationError>())
