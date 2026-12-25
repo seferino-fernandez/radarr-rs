@@ -13,8 +13,15 @@ use crate::output::OutputFormat;
 /// Help heading of the options every command accepts.
 const GLOBAL: &str = "Global options";
 
+/// Help of `-v`. The flattened flags bring their own, which names no level.
+const VERBOSE: &str = "Raise the log level from the default, error: -v for warn, -vv for info, -vvv for debug, -vvvv for trace";
+
 #[derive(Parser)]
 #[command(name = "radarr", about = "Radarr from the terminal", version)]
+#[command(mut_arg("verbose", |arg| arg.help(VERBOSE).long_help(format!(
+    "{VERBOSE}\n\n-v and -q override RADARR_LOG_LEVEL and `[log] level`; RUST_LOG overrides them all."
+))))]
+#[command(mut_arg("quiet", |arg| arg.help("Log nothing").long_help("Log nothing")))]
 pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) command: Command,
@@ -62,10 +69,6 @@ pub(crate) struct Cli {
     #[arg(short, long, global = true, help_heading = GLOBAL)]
     pub(crate) yes: bool,
 
-    /// Logging verbosity: `-v` warn, `-vv` info, `-vvv` debug, `-vvvv`
-    /// trace; `-q` silences it. Without these flags, `RADARR_LOG_LEVEL` or
-    /// `[log] level` applies, and with none of them only errors are logged.
-    /// `RUST_LOG` overrides all of them.
     #[command(flatten, next_help_heading = GLOBAL)]
     pub(crate) verbosity: Verbosity,
 }
@@ -128,6 +131,20 @@ mod tests {
     use clap::{CommandFactory, FromArgMatches, Subcommand};
 
     use super::{Cli, Command};
+
+    #[test]
+    fn help_names_the_level_of_each_verbosity_flag() {
+        let levels = "-v for warn, -vv for info, -vvv for debug, -vvvv for trace";
+        let short = Cli::command().render_help().to_string();
+        let long = Cli::command().render_long_help().to_string();
+        for help in [&short, &long] {
+            assert!(help.contains(levels), "{help}");
+            assert!(help.contains("Log nothing"), "{help}");
+        }
+        for text in ["RADARR_LOG_LEVEL", "RUST_LOG"] {
+            assert!(long.contains(text), "{text}: {long}");
+        }
+    }
 
     #[test]
     fn groups_shortcuts_and_local_commands_are_subcommands() {
