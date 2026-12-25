@@ -539,7 +539,11 @@ impl Error {
     }
 
     /// Returns the unsuccessful response behind this error: its status and its
-    /// body, as Radarr sent it.
+    /// body as Radarr sent it, with bytes that are not UTF-8 replaced.
+    ///
+    /// The body of an [`Error::Authentication`], [`Error::Forbidden`],
+    /// [`Error::NotFound`], [`Error::RateLimited`] or [`Error::Redirected`]
+    /// that could not be read to its end is what arrived of it.
     ///
     /// `None` when no such response arrived. An [`Error::PartialBulkDelete`]
     /// returns the one that stopped it.

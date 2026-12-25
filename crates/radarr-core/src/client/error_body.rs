@@ -11,7 +11,7 @@ use crate::error::{ApiError, Error};
 /// with the whole body.
 ///
 /// A failure reading the body is [`Error::Http`] or [`Error::Timeout`],
-/// except on a 401 or 403, which are what they are without it.
+/// except on a 401 or 403, which are what they are without all of it.
 pub(crate) async fn reply_error(reply: Reply) -> Error {
     let status = reply.status();
     if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
@@ -29,11 +29,14 @@ pub(crate) fn body_error(status: StatusCode, body: &[u8]) -> Error {
 }
 
 /// `reply` as the [`ApiError`] of an error that says enough without its
-/// body: the body is empty when it cannot be read.
-pub(super) async fn answer(reply: Reply) -> ApiError {
-    let status = reply.status();
-    let body = reply.bytes().await.unwrap_or_default();
-    response(status, &body)
+/// body: of a body that breaks off, or stalls until the request times out, it
+/// keeps what arrived.
+pub(super) async fn answer(mut reply: Reply) -> ApiError {
+    let mut body = Vec::new();
+    while let Ok(Some(chunk)) = reply.chunk().await {
+        body.extend_from_slice(&chunk);
+    }
+    response(reply.status(), &body)
 }
 
 fn response(status: StatusCode, body: &[u8]) -> ApiError {

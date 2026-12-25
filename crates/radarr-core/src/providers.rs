@@ -542,9 +542,10 @@ impl<K: ProviderKind> Providers<'_, K> {
 
     /// `POST /api/v3/{kind}/testall`: Tests every configured provider.
     ///
-    /// The server's `testall` response omits provider names, so blank names
-    /// are backfilled from the provider list. When that list cannot be read,
-    /// the results are returned with their names blank.
+    /// The server's `testall` response omits provider names, so a blank
+    /// `name` is filled in from the provider list; [`Received::json`] keeps
+    /// what Radarr sent, without it. When that list cannot be read, the
+    /// results are returned with their names blank.
     pub async fn test_all(&self) -> Result<Vec<Received<ProviderTestAllResult<ProviderId<K>>>>> {
         let mut results = provider_test::test_all(self.client, K::TEST_ALL_ROUTE).await?;
         if results.iter().any(|r| r.name.is_empty())

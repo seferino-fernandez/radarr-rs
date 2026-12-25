@@ -40,7 +40,7 @@ comfy-table.workspace = true
 radarr-catalog = { workspace = true, features = ["cli"] }
 radarr-core = { workspace = true, features = ["clap"] }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { workspace = true, features = ["rt"] }
 tracing-subscriber.workspace = true
 

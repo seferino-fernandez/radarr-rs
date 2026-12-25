@@ -74,7 +74,7 @@ A caller that already has a `reqwest::Client` passes it with
 
 [`Error::response`] is the unsuccessful response behind any of these, an
 [`ApiError`]: `status()` and `message()` return its status and its body as
-Radarr sent them. A body can echo submitted secrets, and a redirect's its
+Radarr sent them, with bytes that are not UTF-8 replaced. A body can echo submitted secrets, and a redirect's its
 whole target.
 
 Method-specific errors, such as [`Error::PartialBulkDelete`], are documented

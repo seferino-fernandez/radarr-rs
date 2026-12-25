@@ -81,6 +81,10 @@ async fn only_a_movie_inside_the_range_has_to_decode() {
 
     let err = list_range(Canned::json(&library), 0..2).await.unwrap_err();
     assert_matches!(err, Error::Deserialization { .. });
+
+    let bad_byte = Canned::ok().body(&b"[{\"id\":1},{\"title\":\"\xff\"}]"[..]);
+    let beside_it = list_range(bad_byte, 0..1).await.unwrap();
+    assert_eq!((beside_it.records.len(), beside_it.total_records), (1, 2));
 }
 
 #[tokio::test]
