@@ -22,8 +22,9 @@ Run `just` to list the recipes.
 ## Before you open a pull request
 
 `just verify` runs the same checks as CI: hygiene checks (typos, TOML format and
-lint, ast-grep rules), `cargo fmt --check`, Clippy with warnings denied, every
-test and doctest with default and all features, rustdoc with warnings denied,
+lint, ast-grep rules), `cargo fmt --check`, Clippy with warnings denied
+(including `radarr-catalog` with none and each of its features), every test
+and doctest with default and all features, rustdoc with warnings denied,
 `cargo deny` and `cargo shear`. Run it locally and make it pass. `just fmt`
 fixes most formatting and Clippy findings.
 

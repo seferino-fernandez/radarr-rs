@@ -92,6 +92,13 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - name: Run cargo clippy with default features
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # The workspace runs build radarr-catalog with both of its features.
+      - name: Run cargo clippy on radarr-catalog with no features
+        run: cargo clippy --locked -p radarr-catalog --all-targets --no-default-features -- -D warnings
+      - name: Run cargo clippy on radarr-catalog with the cli feature
+        run: cargo clippy --locked -p radarr-catalog --all-targets --features cli -- -D warnings
+      - name: Run cargo clippy on radarr-catalog with the mcp feature
+        run: cargo clippy --locked -p radarr-catalog --all-targets --features mcp -- -D warnings
 
   test:
     runs-on: ubuntu-latest
