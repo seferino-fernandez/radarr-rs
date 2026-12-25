@@ -106,9 +106,10 @@ impl From<WireValidationFailure> for ProviderValidationFailure {
 /// `POST /api/v3/{kind}/test`: tests one provider's configuration.
 ///
 /// `route` is the provider kind's test route, such as `/api/v3/indexer/test`.
-/// A 200 (empty body) means valid; a 400 carries a JSON array of validation
-/// failures and is reported as `is_valid: false` (a successful test whose
-/// subject failed validation), not as an error.
+/// A 200 (empty body) means valid; a 400 whose body is a JSON array of
+/// validation failures is reported as `is_valid: false` (a successful test
+/// whose subject failed validation), not as an error. Any other 400 body is
+/// [`Error::Api`](crate::Error::Api).
 pub(crate) async fn test(
     client: &RadarrClient,
     route: &'static str,
@@ -123,15 +124,17 @@ pub(crate) async fn test(
             validation_failures: Vec::new(),
         });
     }
-    if status == reqwest::StatusCode::BAD_REQUEST {
-        let failures = response.bytes().await?;
-        let wire: Vec<WireValidationFailure> = super::transport::decode(&failures, route)?;
-        return Ok(ProviderTestResult {
-            is_valid: false,
-            validation_failures: wire.into_iter().map(Into::into).collect(),
-        });
+    if status != reqwest::StatusCode::BAD_REQUEST {
+        return Err(reply_error(response).await);
     }
-    Err(reply_error(response).await)
+    let body = response.bytes().await?;
+    let Ok(wire) = serde_json::from_slice::<Vec<WireValidationFailure>>(&body) else {
+        return Err(body_error(status, &body));
+    };
+    Ok(ProviderTestResult {
+        is_valid: false,
+        validation_failures: wire.into_iter().map(Into::into).collect(),
+    })
 }
 
 /// `POST /api/v3/{kind}/testall`: tests every configured provider of a kind.
