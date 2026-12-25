@@ -4,6 +4,7 @@ use radarr_core::client::{QueueQuery, QueueRemoval};
 use serde_json::json;
 
 use crate::common::{self, id, page, sent};
+use crate::fixtures::fixture;
 
 #[tokio::test]
 async fn list_queue_sends_the_page_and_filters() {
@@ -33,6 +34,34 @@ async fn list_queue_sends_the_page_and_filters() {
         )]
     );
     assert_eq!(output["total_records"], 1);
+}
+
+#[tokio::test]
+async fn a_queue_page_keeps_its_sort_and_the_fields_the_client_does_not_model() {
+    let (server, client) = common::start();
+    let mut body = fixture("queue_page/empty");
+    body["futureField"] = json!({ "nested": [1, null] });
+    common::ok(&server, "GET", "/api/v3/queue", &body);
+    let params = ListQueue {
+        query: QueueQuery::default(),
+        paging: page(1, 10),
+    };
+
+    let output = queue::List::handle(&client, params).await.unwrap();
+
+    assert_eq!(
+        serde_json::to_value(output).unwrap(),
+        json!({
+            "items": [],
+            "count": 0,
+            "page": 1,
+            "page_size": 10,
+            "total_records": 0,
+            "sort_key": "timeleft",
+            "sort_direction": "ascending",
+            "extra": { "futureField": { "nested": [1, null] } },
+        })
+    );
 }
 
 fn removal() -> QueueRemoval {
