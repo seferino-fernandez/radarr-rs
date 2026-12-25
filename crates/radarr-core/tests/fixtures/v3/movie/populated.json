@@ -41,7 +41,7 @@
     "imdb": { "votes": 700000, "value": 8.3, "type": "user" },
     "tmdb": { "votes": 7000, "value": 7.9, "type": "user" }
   },
-  "popularity": 42.5,
+  "popularity": 7.3,
   "statistics": {
     "movieFileCount": 1,
     "sizeOnDisk": 8589934592,

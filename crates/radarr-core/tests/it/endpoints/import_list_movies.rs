@@ -22,8 +22,12 @@ async fn import_list_movies_parses_hand_rolled_body() {
         .unwrap();
     assert_eq!(
         movies,
-        serde_json::from_value::<Vec<models::ImportListMoviesResource>>(body).unwrap()
+        serde_json::from_value::<Vec<models::ImportListMoviesResource>>(body.clone()).unwrap()
     );
+    let written = serde_json::to_value(&movies).unwrap();
+    for popularity in ["/0/popularity", "/0/collection/movies/0/popularity"] {
+        assert_eq!(written.pointer(popularity), body.pointer(popularity));
+    }
     assert_eq!(movies.len(), 1);
     let movie = &movies[0];
     assert_eq!(movie.title, Some("The Dark Knight".to_string()));

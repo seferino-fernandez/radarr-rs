@@ -19,6 +19,7 @@ expression: shown
           "collectionTmdbId": 263,
           "id": 0,
           "isRecentMovie": false,
+          "popularity": 7.3,
           "title": "Batman Begins",
           "tmdbId": 272,
           "translations": [
@@ -47,6 +48,7 @@ expression: shown
       1,
       3
     ],
+    "popularity": 7.3,
     "runtime": 152,
     "sortTitle": "dark knight",
     "status": "released",

@@ -95,6 +95,27 @@ async fn movie_update_sends_body_and_decodes_response() {
 }
 
 #[tokio::test]
+async fn a_movie_read_and_written_back_keeps_every_value() {
+    let (server, client) = common::server();
+    let fixture = common::fixture("movie/populated");
+    server.respond(Method::GET, "/api/v3/movie/7", Canned::json(&fixture));
+    server.respond(
+        Method::PUT,
+        "/api/v3/movie/7",
+        Canned::status(202).with_json(&fixture),
+    );
+
+    let movie = client.movies().get(common::id(7)).await.unwrap();
+    client
+        .movies()
+        .update(common::id(7), movie, MoveFiles::No)
+        .await
+        .unwrap();
+    let sent = common::sent_to(&server, &Method::PUT, "/api/v3/movie/7");
+    assert_eq!(sent[0].body(), Some(&fixture));
+}
+
+#[tokio::test]
 async fn movie_delete_sends_true() {
     let (server, client) = common::server();
     server.respond(Method::DELETE, "/api/v3/movie/7", Canned::status(204));
