@@ -1,6 +1,6 @@
 //! The text of a failed tool call: the core error's public message, what
 //! Radarr said or why the connection failed, and a next step, never a whole
-//! cause chain or serde text.
+//! cause chain or a submitted value.
 
 use std::error::Error as _;
 
@@ -98,42 +98,49 @@ fn api_message(api: &ApiError) -> String {
 /// The message in a JSON error body: each `propertyName: errorMessage` of a
 /// validation-failure array, each `field: message` under `errors`, or its
 /// `message`, `detail` or `error` (text, or an object's `message`), else its
-/// `title`.
+/// `title`. `None` when the body has none, or has a refusal this cannot read.
 fn upstream_message(body: &str) -> Option<String> {
     let parsed: Value = serde_json::from_str(body).ok()?;
     if let Value::Array(failures) = &parsed {
-        return joined(failures.iter().filter_map(|failure| {
-            let message = failure.get("errorMessage")?.as_str()?;
+        return joined(failures.iter().map(|failure| {
+            let message = text(failure.get("errorMessage")?)?;
             let property = failure.get("propertyName").and_then(Value::as_str);
             Some(refused_field(property.unwrap_or_default(), message))
         }));
     }
-    field_errors(&parsed).or_else(|| {
-        ["message", "detail", "error", "title"]
-            .into_iter()
-            .filter_map(|key| parsed.get(key))
-            .find_map(|value| {
-                value
-                    .as_str()
-                    .or_else(|| value.get("message").and_then(Value::as_str))
-            })
-            .map(str::to_owned)
-    })
+    if let Some(errors) = parsed.get("errors").filter(|errors| !is_empty(errors)) {
+        return field_errors(errors);
+    }
+    ["message", "detail", "error", "title"]
+        .into_iter()
+        .filter_map(|key| parsed.get(key))
+        .find_map(|value| text(value).or_else(|| text(value.get("message")?)))
+        .map(str::to_owned)
 }
 
-/// Each `field: message` under the `errors` of a problem body, where a field
-/// has one message or a list of them.
-fn field_errors(problem: &Value) -> Option<String> {
-    let errors = problem.get("errors")?.as_object()?;
-    joined(errors.iter().flat_map(|(field, messages)| {
+/// Each `field: message` in the `errors` of a problem body, where a field has
+/// one message or a list of them.
+fn field_errors(errors: &Value) -> Option<String> {
+    joined(errors.as_object()?.iter().flat_map(|(field, messages)| {
         let messages = messages
             .as_array()
             .map_or(std::slice::from_ref(messages), Vec::as_slice);
         messages
             .iter()
-            .filter_map(Value::as_str)
-            .map(|message| refused_field(field, message))
+            .map(|message| Some(refused_field(field, text(message)?)))
     }))
+}
+
+/// Whether `value` is null or a collection that holds nothing.
+fn is_empty(value: &Value) -> bool {
+    value.is_null()
+        || value.as_array().is_some_and(Vec::is_empty)
+        || value.as_object().is_some_and(serde_json::Map::is_empty)
+}
+
+/// The text of `value`, unless it is blank.
+fn text(value: &Value) -> Option<&str> {
+    value.as_str().filter(|text| !text.trim().is_empty())
 }
 
 /// `field: message`, or `message` alone when it names no field.
@@ -145,9 +152,10 @@ fn refused_field(field: &str, message: &str) -> String {
     }
 }
 
-/// The `messages` separated by semicolons, `None` when there are none.
-fn joined(messages: impl Iterator<Item = String>) -> Option<String> {
-    let messages: Vec<String> = messages.collect();
+/// The `messages` separated by semicolons; `None` when there are none or one
+/// could not be read, so that no part of a body is left out silently.
+fn joined(messages: impl Iterator<Item = Option<String>>) -> Option<String> {
+    let messages: Vec<String> = messages.collect::<Option<_>>()?;
     (!messages.is_empty()).then(|| messages.join("; "))
 }
 
@@ -257,6 +265,27 @@ mod tests {
         for empty in ["", " \n"] {
             assert_eq!(render(&api_error(502, empty).await), "API error (502)");
         }
+    }
+
+    #[tokio::test]
+    async fn a_body_with_an_entry_that_has_no_readable_message_is_shown_whole() {
+        for body in [
+            r#"[{"propertyName":"Label","errorMessage":"taken"},{"propertyName":"Path","message":"bad"}]"#,
+            r#"{"title":"Invalid","errors":{"label":["taken"],"count":[1]}}"#,
+            r#"{"title":"Invalid","errors":{"label":[]}}"#,
+            r#"{"title":"Invalid","errors":["taken"]}"#,
+            r#"{"message":""}"#,
+        ] {
+            assert_eq!(
+                render(&api_error(400, body).await),
+                format!("API error (400): {body}")
+            );
+        }
+        let blank = r#"{"message":"","detail":"disk full","errors":null}"#;
+        assert_eq!(
+            render(&api_error(400, blank).await),
+            "API error (400): disk full"
+        );
     }
 
     #[tokio::test]
