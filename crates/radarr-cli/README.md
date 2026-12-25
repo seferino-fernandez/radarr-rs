@@ -133,7 +133,8 @@ Writes that return no resource print a receipt:
 `Operation`, `<Noun> ID`, `Count`, `Queued` with one row per id in a table or
 CSV. `releases grab` keys its receipt by `releaseGuids` (`Release GUID`). A command-queuing write has `"queued": true` and exits 4; a provider
 `test`/`test-all` that fails, or `system health` with an error, exits 3 after
-printing its result.
+printing its result. `system ping` exits 1 after printing its result unless the
+status is `ok`.
 
 ## Exit codes
 

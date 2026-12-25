@@ -20,10 +20,11 @@ enum Body {
 }
 
 /// A command's complete result: its body, the notes written to stderr after
-/// it, and the failed check it reports, if any.
+/// it, and the runtime error or failed check it reports, if any.
 pub(crate) struct Outcome {
     body: Body,
     notes: Vec<String>,
+    runtime_error: Option<String>,
     failed_check: Option<String>,
 }
 
@@ -32,6 +33,7 @@ impl Outcome {
         Self {
             body,
             notes: Vec::new(),
+            runtime_error: None,
             failed_check: None,
         }
     }
@@ -59,6 +61,14 @@ impl Outcome {
         Self::new(Body::Written)
     }
 
+    /// Marks the result as a runtime error (a ping without an answer),
+    /// reported with `message` after the output and exit status 1.
+    #[must_use]
+    pub(crate) fn failed(mut self, message: String) -> Self {
+        self.runtime_error = Some(message);
+        self
+    }
+
     /// Marks the result as a failed check (a provider test, a health check),
     /// reported with `message` after the output and exit status 3.
     #[must_use]
@@ -67,9 +77,12 @@ impl Outcome {
         self
     }
 
-    /// How the run ends once the output is written: a failed check, work
-    /// Radarr only queued, or success.
+    /// How the run ends once the output is written: a runtime error, a failed
+    /// check, work Radarr only queued, or success.
     fn status(&self) -> CliResult<()> {
+        if let Some(message) = &self.runtime_error {
+            return Err(CliError::Failed(message.clone()));
+        }
         if let Some(message) = &self.failed_check {
             return Err(CliError::CheckFailed(message.clone()));
         }
@@ -87,9 +100,10 @@ impl Outcome {
 const STDOUT_BUFFER_BYTES: usize = 65_536;
 
 /// Writes `outcome` to `out` in `format` and flushes it, then writes its
-/// notes to `err`. A failed check or a queued receipt is returned as the
-/// error that sets the exit status, once everything is written; a failed
-/// write wins over both, and a failed stdout write skips the notes.
+/// notes to `err`. A runtime error, a failed check or a queued receipt is
+/// returned as the error that sets the exit status, once everything is
+/// written; a failed write wins over them, and a failed stdout write skips the
+/// notes.
 pub(crate) fn emit(
     outcome: &Outcome,
     format: OutputFormat,

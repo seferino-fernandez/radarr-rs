@@ -135,14 +135,18 @@ impl<O: CliOperation> Prepared for Ready<O> {
                 }
             })?;
             let failed_check = O::failed_check(&data);
+            let runtime_error = O::runtime_error(&data);
             let mut outcome = Outcome::view(data, O::SPEC.view);
             if let Some(note) = O::SPEC.cli.and_then(|face| face.note) {
                 outcome = outcome.note(note.to_owned());
             }
-            Ok(match failed_check {
-                Some(message) => outcome.check_failed(message),
-                None => outcome,
-            })
+            if let Some(message) = failed_check {
+                outcome = outcome.check_failed(message);
+            }
+            if let Some(message) = runtime_error {
+                outcome = outcome.failed(message);
+            }
+            Ok(outcome)
         })
     }
 }
