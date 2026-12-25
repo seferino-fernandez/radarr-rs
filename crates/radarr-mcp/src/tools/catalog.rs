@@ -16,15 +16,15 @@ use schemars::JsonSchema;
 use serde_json::Value;
 
 use super::arguments::decode;
-use super::error::ToolError;
+use super::error::{ToolError, refusal};
 use super::handler::AppTools;
 use super::schema::{close_object_map, output_schema};
 
 /// A tool call whose arguments are decoded, ready to run.
 pub(super) type ToolFuture<'a> = Pin<Box<dyn Future<Output = CallToolResult> + Send + 'a>>;
 
-/// Decodes a call's arguments into the call that runs it, or the
-/// `invalid_arguments` message of arguments that do not decode.
+/// Decodes and checks a call's arguments into the call that runs it, or the
+/// `invalid_arguments` message of arguments the operation refuses.
 pub(super) type Prepare = for<'a> fn(&'a AppTools, &JsonObject) -> Result<ToolFuture<'a>, String>;
 
 /// One tool: its advertised definition and the facts every call checks.
@@ -153,16 +153,19 @@ fn input_schema<A: JsonSchema + 'static>() -> Arc<JsonObject> {
     }
 }
 
-/// Decodes the arguments of operation `O` and builds the call that runs it.
+/// Decodes and checks the arguments of operation `O` and builds the call that
+/// runs it.
 fn prepare<'a, O: McpOperation>(
     tools: &'a AppTools,
     arguments: &JsonObject,
 ) -> Result<ToolFuture<'a>, String> {
     let args = decode::<O::Args>(arguments)?;
+    let (params, shape) = O::params(args).map_err(|failure| refusal(&failure))?;
+    O::check(&params).map_err(|error| refusal(&error.into()))?;
     Ok(Box::pin(async move {
-        match O::handle_tool(&tools.client, args).await {
+        match O::handle_tool(&tools.client, params, shape).await {
             Ok(result) => CallToolResult::structured(result),
-            Err(failure) => ToolError::from_failure(&failure).into_result(),
+            Err(error) => ToolError::new(&error).into_result(),
         }
     }))
 }

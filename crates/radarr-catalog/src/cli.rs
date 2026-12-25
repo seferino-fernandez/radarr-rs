@@ -128,7 +128,10 @@ pub fn read_json<T: DeserializeOwned>(source: &str, stdin: &mut dyn Read) -> Res
     } else {
         std::fs::read_to_string(source).map_err(unreadable)?
     };
-    Ok(serde_json::from_str(&raw)?)
+    serde_json::from_str(&raw).map_err(|error| Failure::Serialize {
+        field: "file",
+        source: error,
+    })
 }
 
 #[cfg(test)]
@@ -237,7 +240,7 @@ mod tests {
         let Err(failure) = read_json::<TagResource>("-", &mut Cursor::new(body)) else {
             panic!("malformed JSON must fail");
         };
-        assert!(matches!(failure, Failure::Serialize(_)), "{failure:?}");
+        assert!(matches!(failure, Failure::Serialize { .. }), "{failure:?}");
         assert!(!failure.to_string().contains(SENTINEL));
     }
 

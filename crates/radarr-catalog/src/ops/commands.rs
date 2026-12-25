@@ -20,6 +20,7 @@ use crate::cli::{NoArgs as CliNoArgs, read_json};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs, decode_objects};
+use crate::operation::refused;
 use crate::{Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "commands";
@@ -571,6 +572,22 @@ impl Operation for Run {
         "Queue any Radarr command by name, with its fields in body, such as Backup, CheckHealth, RefreshCollections, ImportListSync {definitionId}, DownloadedMoviesScan {path}, RenameFiles {movieId, files}, ClearBlocklist or DeleteLogFiles; Radarr rejects unknown names. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
 
+    fn check((name, body): &(String, Option<serde_json::Value>)) -> radarr_core::Result<()> {
+        let Some(body) = body else {
+            return Ok(());
+        };
+        let Some(fields) = body.as_object() else {
+            return Err(refused("body", "must be a JSON object"));
+        };
+        if fields
+            .get("name")
+            .is_some_and(|own| own.as_str() != Some(name))
+        {
+            return Err(refused("body", "its name differs from the command name"));
+        }
+        Ok(())
+    }
+
     async fn call(
         client: &RadarrClient,
         (name, body): (String, Option<serde_json::Value>),
@@ -580,18 +597,23 @@ impl Operation for Run {
     }
 }
 
-cli!(Run, CliRunCommandArgs, |args| Ok((
-    args.name,
-    args.body.as_deref().map(serde_json::from_str).transpose()?
-)));
+cli!(Run, CliRunCommandArgs, |args| {
+    let body = args
+        .body
+        .as_deref()
+        .map(serde_json::from_str)
+        .transpose()
+        .map_err(|source| crate::Failure::Serialize {
+            field: "body",
+            source,
+        })?;
+    Ok((args.name, body))
+});
 mcp!(
     Run, McpRunCommandArgs => Receipt,
     |args| {
         if args.name.trim().is_empty() {
-            return Err(crate::Failure::Core(radarr_core::Error::InvalidInput {
-                field: "name",
-                message: "the command name must not be blank".to_owned(),
-            }));
+            return Err(refused("name", "the command name must not be blank").into());
         }
         Ok(((args.name, args.body), ()))
     },
@@ -617,6 +639,23 @@ impl Operation for CommitManualImport {
         "radarr_commit_manual_import",
         "Queue the import of manual-import candidates into their movies, moving or copying each file as import_mode says. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
+
+    fn check(import: &ManualImport) -> radarr_core::Result<()> {
+        if import.files.is_empty() {
+            return Err(refused("files", "name at least one file to import"));
+        }
+        for (index, file) in import.files.iter().enumerate() {
+            let missing = if file.path.as_deref().is_none_or(str::is_empty) {
+                "path"
+            } else if file.movie_id.is_none() {
+                "movie id"
+            } else {
+                continue;
+            };
+            return Err(refused("files", format!("file {index} has no {missing}")));
+        }
+        Ok(())
+    }
 
     async fn call(client: &RadarrClient, import: ManualImport) -> radarr_core::Result<Receipt> {
         let command = client

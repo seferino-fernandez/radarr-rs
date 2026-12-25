@@ -11,6 +11,7 @@ use crate::cli::{NoArgs as CliNoArgs, read_json};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs, decode_object};
+use crate::operation::needs_ids;
 use crate::{Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "custom-formats";
@@ -357,6 +358,10 @@ impl Operation for BulkDelete {
         "radarr_bulk_delete_custom_formats",
         "Delete several custom formats by id; quality profiles lose their scores.",
     );
+
+    fn check(ids: &Vec<CustomFormatId>) -> radarr_core::Result<()> {
+        needs_ids(ids, "custom format to delete")
+    }
 
     async fn call(client: &RadarrClient, ids: Vec<CustomFormatId>) -> radarr_core::Result<Receipt> {
         client.custom_formats().bulk_delete(ids.clone()).await?;

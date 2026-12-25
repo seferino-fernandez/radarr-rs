@@ -96,9 +96,9 @@ mod tools {
             "/api/v3/config/downloadclient",
             &json!({ "id": 1 }),
         );
-        let args = serde_json::from_value(json!({ "section": "download_client" })).unwrap();
+        let arguments = json!({ "section": "download_client" });
 
-        GetConfig::handle_tool(&client, args).await.unwrap();
+        common::call_tool::<GetConfig>(&client, arguments).await;
 
         assert_eq!(
             common::received(&server),

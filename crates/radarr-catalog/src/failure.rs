@@ -11,7 +11,12 @@ pub enum Failure {
     /// The message never quotes the body: the serde error, which may, is only
     /// reachable through [`source`](std::error::Error::source).
     #[error("the JSON body does not have the expected shape")]
-    Serialize(#[from] serde_json::Error),
+    Serialize {
+        /// The argument or body that holds the JSON.
+        field: &'static str,
+        /// What serde could not decode; it may quote the body.
+        source: serde_json::Error,
+    },
 }
 
 #[cfg(test)]
@@ -41,7 +46,10 @@ mod tests {
         let Err(cause) = serde_json::from_str::<u32>("\"sentinel-secret\"") else {
             panic!("a string is not a u32");
         };
-        let failure = Failure::from(cause);
+        let failure = Failure::Serialize {
+            field: "body",
+            source: cause,
+        };
         assert!(!failure.to_string().contains("sentinel-secret"));
         assert!(failure.source().is_some());
     }

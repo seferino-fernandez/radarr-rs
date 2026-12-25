@@ -17,6 +17,16 @@ pub trait Operation: Sized + 'static {
     /// Names, help, policy and default view.
     const SPEC: Spec;
 
+    /// Refuses parameters [`Operation::call`] refuses without sending a
+    /// request, so an adapter finds out before it asks for confirmation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`radarr_core::Error::InvalidInput`] naming the field.
+    fn check(_params: &Self::Params) -> radarr_core::Result<()> {
+        Ok(())
+    }
+
     /// Runs the operation against Radarr.
     ///
     /// # Errors
@@ -42,6 +52,22 @@ pub trait Operation: Sized + 'static {
             let output = Self::call(client, params).await?;
             to_json(Self::SPEC.name, &output)
         }
+    }
+}
+
+/// Refuses an empty `ids` list with "name at least one `target`".
+pub(crate) fn needs_ids<I>(ids: &[I], target: &str) -> radarr_core::Result<()> {
+    if ids.is_empty() {
+        return Err(refused("ids", format!("name at least one {target}")));
+    }
+    Ok(())
+}
+
+/// The error for an input `field` that is refused because of `message`.
+pub(crate) fn refused(field: &'static str, message: impl Into<String>) -> radarr_core::Error {
+    radarr_core::Error::InvalidInput {
+        field,
+        message: message.into(),
     }
 }
 

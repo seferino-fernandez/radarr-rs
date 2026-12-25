@@ -59,8 +59,18 @@ macro_rules! each_bulk {
 }
 
 /// Runs the generic operation `$op` for the kind `$params` holds, keeping
-/// the kind on the output.
+/// the kind on the output; `dispatch!($op::$method, $params)` calls one of its
+/// other functions with the parameters.
 macro_rules! dispatch {
+    ($op:ident::$method:ident, $params:ident) => {
+        match $params {
+            ByKind::Indexer(p) => $op::<Indexer>::$method(p),
+            ByKind::DownloadClient(p) => $op::<DownloadClient>::$method(p),
+            ByKind::ImportList(p) => $op::<ImportList>::$method(p),
+            ByKind::Notification(p) => $op::<Notification>::$method(p),
+            ByKind::Metadata(p) => $op::<Metadata>::$method(p),
+        }
+    };
     ($op:ident, $client:ident, $params:ident) => {
         Ok(match $params {
             ByKind::Indexer(p) => ByKind::Indexer($op::<Indexer>::call($client, p).await?),
@@ -78,6 +88,13 @@ macro_rules! dispatch {
 
 /// [`dispatch!`] for a bulk operation.
 macro_rules! dispatch_bulk {
+    ($op:ident::$method:ident, $params:ident) => {
+        match $params {
+            ByBulkKind::Indexer(p) => $op::<Indexer>::$method(p),
+            ByBulkKind::DownloadClient(p) => $op::<DownloadClient>::$method(p),
+            ByBulkKind::ImportList(p) => $op::<ImportList>::$method(p),
+        }
+    };
     ($op:ident, $client:ident, $params:ident) => {
         Ok(match $params {
             ByBulkKind::Indexer(p) => ByBulkKind::Indexer($op::<Indexer>::call($client, p).await?),
@@ -106,6 +123,10 @@ macro_rules! merged {
             type Params = $each!($op::Params);
             type Output = $each!($op::Output);
             const SPEC: Spec = $spec;
+
+            fn check(params: &Self::Params) -> radarr_core::Result<()> {
+                $dispatch!($op::check, params)
+            }
 
             async fn call(
                 client: &RadarrClient,

@@ -38,17 +38,17 @@ pub trait McpOperation: Operation {
     ///
     /// # Errors
     ///
-    /// Returns the [`Failure`] [`McpOperation::params`] refuses the arguments
-    /// with, and [`Failure::Core`] when the call fails or the result cannot
-    /// be serialized.
+    /// Returns the error of [`Operation::call`], or
+    /// [`radarr_core::Error::Deserialization`] naming the operation when the
+    /// result cannot be represented as JSON.
     fn handle_tool(
         client: &RadarrClient,
-        args: Self::Args,
-    ) -> impl Future<Output = Result<serde_json::Value, Failure>> + Send {
+        params: Self::Params,
+        shape: Self::Shape,
+    ) -> impl Future<Output = radarr_core::Result<serde_json::Value>> + Send {
         async move {
-            let (params, shape) = Self::params(args)?;
             let output = Self::call(client, params).await?;
-            Ok(to_json(Self::SPEC.name, &Self::result(output, shape))?)
+            to_json(Self::SPEC.name, &Self::result(output, shape))
         }
     }
 }
@@ -256,7 +256,7 @@ pub fn decode_object<T: DeserializeOwned>(
     if !value.is_object() {
         return Err(not_shaped(field, "a JSON object"));
     }
-    Ok(serde_json::from_value(value)?)
+    serde_json::from_value(value).map_err(|source| Failure::Serialize { field, source })
 }
 
 /// Decodes a tool's JSON `field` that must be a non-empty array of objects.
@@ -275,13 +275,13 @@ pub fn decode_objects<T: DeserializeOwned>(
     if !shaped {
         return Err(not_shaped(field, "a non-empty JSON array of objects"));
     }
-    Ok(serde_json::from_value(value)?)
+    serde_json::from_value(value).map_err(|source| Failure::Serialize { field, source })
 }
 
 fn not_shaped(field: &'static str, expected: &str) -> Failure {
     Failure::Core(radarr_core::Error::InvalidInput {
         field,
-        message: format!("{field} must be {expected}"),
+        message: format!("must be {expected}"),
     })
 }
 
@@ -392,14 +392,16 @@ mod tests {
             panic!("an array is not an object");
         };
         assert!(
-            error.to_string().contains("resource must be a JSON object"),
+            error
+                .to_string()
+                .contains("resource: must be a JSON object"),
             "{error}"
         );
         let tag: TagResource = decode_object("resource", json!({ "label": "a" })).unwrap();
         assert_eq!(tag.label.as_deref(), Some("a"));
         assert!(matches!(
             decode_object::<TagResource>("resource", json!({ "label": 1 })),
-            Err(Failure::Serialize(_))
+            Err(Failure::Serialize { .. })
         ));
     }
 

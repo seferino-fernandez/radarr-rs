@@ -93,7 +93,12 @@ impl<O: CliOperation> Invocation for Parsed<O> {
     fn prepare(self: Box<Self>, stdin: &mut dyn Read) -> CliResult<Box<dyn Prepared>> {
         let target = O::target(&self.args)
             .or_else(|| (!self.targets.is_empty()).then(|| self.targets.join(", ")));
-        let params = O::params(self.args, stdin).map_err(|failure| unusable_input(&failure))?;
+        let params = O::params(self.args, stdin)
+            .and_then(|params| {
+                O::check(&params)?;
+                Ok(params)
+            })
+            .map_err(|failure| unusable_input(&failure))?;
         Ok(Box::new(Ready::<O> {
             params,
             path: path_of(&self.face),
@@ -107,10 +112,10 @@ impl<O: CliOperation> Invocation for Parsed<O> {
 fn unusable_input(failure: &Failure) -> CliError {
     let message = match failure {
         Failure::Core(error) => error.public_message().into_owned(),
-        Failure::Serialize(error) => format!(
+        Failure::Serialize { source, .. } => format!(
             "{failure} (line {}, column {})",
-            error.line(),
-            error.column()
+            source.line(),
+            source.column()
         ),
     };
     CliError::Usage(InvalidInput::message(message))

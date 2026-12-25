@@ -49,6 +49,18 @@ pub(crate) fn start() -> (InMemory, RadarrClient) {
     (server, client)
 }
 
+/// Runs the tool of operation `O` with the JSON `arguments` and returns its
+/// result.
+#[cfg(feature = "mcp")]
+#[expect(clippy::unwrap_used, reason = "a failed call fails the test")]
+pub(crate) async fn call_tool<O: radarr_catalog::mcp::McpOperation>(
+    client: &RadarrClient,
+    arguments: Value,
+) -> Value {
+    let (params, shape) = O::params(serde_json::from_value(arguments).unwrap()).unwrap();
+    O::handle_tool(client, params, shape).await.unwrap()
+}
+
 /// The HTTP method named `verb`.
 #[expect(clippy::expect_used, reason = "a test names its methods with literals")]
 pub(crate) fn method(verb: &str) -> Method {

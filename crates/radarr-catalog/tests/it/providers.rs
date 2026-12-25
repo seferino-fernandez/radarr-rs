@@ -285,9 +285,9 @@ mod tools {
             "/api/v3/indexer",
             &json!([{ "id": 1, "name": "a", "implementation": "Newznab", "priority": 25 }]),
         );
-        let args = serde_json::from_value(json!({ "kind": "indexer" })).unwrap();
+        let arguments = json!({ "kind": "indexer" });
 
-        let output = ListProviders::handle_tool(&client, args).await.unwrap();
+        let output = common::call_tool::<ListProviders>(&client, arguments).await;
 
         assert_eq!(
             output,
@@ -307,11 +307,9 @@ mod tools {
             "/api/v3/notification/schema",
             &json!([{ "implementation": "Discord", "fields": [] }, { "implementation": "Email" }]),
         );
-        let args =
-            serde_json::from_value(json!({ "kind": "notification", "implementation": "discord" }))
-                .unwrap();
+        let arguments = json!({ "kind": "notification", "implementation": "discord" });
 
-        let output = GetProviderSchema::handle_tool(&client, args).await.unwrap();
+        let output = common::call_tool::<GetProviderSchema>(&client, arguments).await;
 
         assert_eq!(
             output["items"],
@@ -323,12 +321,9 @@ mod tools {
     async fn a_bulk_edit_of_import_lists_sends_their_settings() {
         let (server, client) = common::start();
         common::ok(&server, "PUT", "/api/v3/importlist/bulk", &json!([]));
-        let args = serde_json::from_value(
-            json!({ "kind": "import_list", "ids": [2], "enable_auto": true }),
-        )
-        .unwrap();
+        let arguments = json!({ "kind": "import_list", "ids": [2], "enable_auto": true });
 
-        BulkEditProviders::handle_tool(&client, args).await.unwrap();
+        common::call_tool::<BulkEditProviders>(&client, arguments).await;
 
         assert_eq!(
             common::received(&server),

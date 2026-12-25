@@ -17,6 +17,7 @@ use radarr_core::client::config::{
 use radarr_core::models::{HostConfigResource, NamingExampleResource};
 
 use crate::macros::{args, cli, mcp, one_of};
+use crate::operation::refused;
 use crate::{Operation, Policy, Spec, views};
 
 const GROUP: &str = "settings";
@@ -171,6 +172,16 @@ impl Operation for SetHost {
         "radarr_set_host_config",
         "Replace the host settings (bind address, authentication, API key, SSL, proxy) with the whole object from radarr_get_config, edited.",
     );
+
+    fn check(host: &HostConfigResource) -> radarr_core::Result<()> {
+        if host.id.is_none() {
+            return Err(refused(
+                "id",
+                "the settings have no id; edit the ones Radarr returns",
+            ));
+        }
+        Ok(())
+    }
 
     async fn call(
         client: &RadarrClient,

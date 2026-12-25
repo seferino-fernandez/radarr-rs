@@ -4,6 +4,7 @@ use radarr_core::RadarrClient;
 use radarr_core::providers::{ForceSave, ProviderId, ProviderResource};
 
 use super::{BulkCatalogueKind, CatalogueKind, ProviderEdit};
+use crate::operation::needs_ids;
 use crate::views::{ProviderTest, ProviderTestOutcome};
 use crate::{Operation, Policy, Receipt, Spec, views};
 
@@ -191,13 +192,12 @@ impl<K: BulkCatalogueKind> Operation for BulkDelete<K> {
             .bulk_delete
             .spec(K::GROUP, "bulk-delete", Policy::DELETE, views::RECEIPT);
 
+    fn check(ids: &Vec<ProviderId<K>>) -> radarr_core::Result<()> {
+        needs_ids(ids, "provider to delete")
+    }
+
     async fn call(client: &RadarrClient, ids: Vec<ProviderId<K>>) -> radarr_core::Result<Receipt> {
-        if ids.is_empty() {
-            return Err(radarr_core::Error::InvalidInput {
-                field: "ids",
-                message: "name at least one provider to delete".to_owned(),
-            });
-        }
+        Self::check(&ids)?;
         client.providers::<K>().bulk_delete(ids.clone()).await?;
         Ok(Receipt::ids("bulk-delete", K::IDS_KEY, ids))
     }

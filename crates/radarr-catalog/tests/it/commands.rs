@@ -276,19 +276,14 @@ async fn commit_manual_import_queues_the_files_with_their_import_mode() {
 #[cfg(feature = "mcp")]
 #[tokio::test]
 async fn commit_manual_import_as_a_tool_imports_candidates_by_their_movie() {
-    use radarr_catalog::mcp::McpOperation;
-
     let (server, client) = common::start();
     queues(&server);
-    let args = serde_json::from_value(json!({
+    let arguments = json!({
         "files": [{ "path": "/downloads/heat.mkv", "movie": { "id": 12 }, "rejections": [] }],
         "import_mode": "move"
-    }))
-    .unwrap();
+    });
 
-    commands::CommitManualImport::handle_tool(&client, args)
-        .await
-        .unwrap();
+    common::call_tool::<commands::CommitManualImport>(&client, arguments).await;
 
     assert_eq!(
         common::body(&server, 0),
