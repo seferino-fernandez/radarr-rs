@@ -4,11 +4,12 @@
 
 use std::time::Duration;
 
+use radarr_core::RadarrClient;
 use rmcp::ServiceExt;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, ReadHalf, WriteHalf};
 
-use super::handler::Settings;
+use super::handler::{AppTools, Settings};
 use super::test_support::Radarr;
 use crate::config::McpConfig;
 
@@ -30,6 +31,13 @@ pub(crate) fn default_settings() -> Settings {
 }
 
 impl McpConnection {
+    /// Serves tools with the default settings on `client` and initializes a
+    /// client that cannot answer confirmation forms.
+    pub(crate) async fn over(client: RadarrClient) -> Self {
+        let tools = AppTools::with_settings(client, default_settings());
+        Self::serve(tools, PROTOCOL, false).await
+    }
+
     /// Serves tools with the default settings on `server` and initializes a
     /// client that cannot answer confirmation forms.
     pub(crate) async fn open(server: &Radarr) -> Self {
@@ -50,8 +58,13 @@ impl McpConnection {
         protocol: &'static str,
         eliciting: bool,
     ) -> Self {
+        Self::serve(server.tools_with(settings), protocol, eliciting).await
+    }
+
+    /// Serves `tools` and initializes a client speaking `protocol`,
+    /// advertising form elicitation when `eliciting`.
+    async fn serve(tools: AppTools, protocol: &'static str, eliciting: bool) -> Self {
         let (client_end, server_end) = tokio::io::duplex(1 << 20);
-        let tools = server.tools_with(settings);
         tokio::spawn(async move {
             let service = tools
                 .serve(tokio::io::split(server_end))
@@ -103,10 +116,21 @@ impl McpConnection {
         }
     }
 
+    /// Sends one message.
     async fn send(&mut self, message: &Value) {
-        let line = format!("{message}\n");
+        self.send_all(std::slice::from_ref(message)).await;
+    }
+
+    /// Sends `messages` in one write, so the server reads them together.
+    async fn send_all(&mut self, messages: &[Value]) {
+        let mut lines = messages
+            .iter()
+            .map(Value::to_string)
+            .collect::<Vec<_>>()
+            .join("\n");
+        lines.push('\n');
         self.writer
-            .write_all(line.as_bytes())
+            .write_all(lines.as_bytes())
             .await
             .expect("the pipe accepts the message");
         self.writer.flush().await.expect("the pipe flushes");
@@ -116,22 +140,14 @@ impl McpConnection {
     /// response.
     pub(crate) async fn request(&mut self, method: &str, mut params: Value) -> Value {
         if method != "initialize" && self.protocol == PROTOCOL {
-            params["_meta"] = json!({
-                "io.modelcontextprotocol/protocolVersion": self.protocol,
-                "io.modelcontextprotocol/clientCapabilities": self.capabilities()
-            });
+            params["_meta"] = self.metadata();
         }
         let id = self.next_id;
         self.next_id = id.wrapping_add(1);
         self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
             .await;
         loop {
-            let line = tokio::time::timeout(Duration::from_secs(15), self.lines.next_line())
-                .await
-                .expect("a response before the timeout")
-                .expect("the pipe reads")
-                .expect("the server answers");
-            let response: Value = serde_json::from_str(&line).expect("a JSON-RPC message");
+            let response = self.next_message().await;
             if response.get("id") == Some(&json!(id)) {
                 return response;
             }
@@ -153,25 +169,11 @@ impl McpConnection {
         arguments: &Value,
         mut reply: impl FnMut(&Value) -> Value,
     ) -> (Value, Vec<Value>) {
-        let mut params = json!({"name": name, "arguments": arguments});
-        if self.protocol == PROTOCOL {
-            params["_meta"] = json!({
-                "io.modelcontextprotocol/protocolVersion": self.protocol,
-                "io.modelcontextprotocol/clientCapabilities": self.capabilities()
-            });
-        }
-        let id = self.next_id;
-        self.next_id = id.wrapping_add(1);
-        self.send(&json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": params}))
-            .await;
+        let (id, call) = self.tool_call(name, arguments);
+        self.send(&call).await;
         let mut elicitations = Vec::new();
         loop {
-            let line = tokio::time::timeout(Duration::from_secs(15), self.lines.next_line())
-                .await
-                .expect("a response before the timeout")
-                .expect("the pipe reads")
-                .expect("the server answers");
-            let message: Value = serde_json::from_str(&line).expect("a JSON-RPC message");
+            let message = self.next_message().await;
             if message.get("id") == Some(&json!(id)) {
                 return (message, elicitations);
             }
@@ -190,6 +192,80 @@ impl McpConnection {
                 "unexpected server request: {message}"
             );
         }
+    }
+
+    /// Calls tool `name` with `arguments` and cancels the call before the
+    /// server starts it, by sending both messages at once.
+    ///
+    /// The server drops the response of a cancelled call, so this returns once
+    /// the server has answered another request.
+    pub(crate) async fn call_and_cancel(&mut self, name: &str, arguments: &Value) {
+        let (id, call) = self.tool_call(name, arguments);
+        self.send_all(&[call, cancelled(id)]).await;
+        self.list().await;
+    }
+
+    /// Calls tool `name` with `arguments` and returns the call's id without
+    /// waiting for its response.
+    pub(crate) async fn begin(&mut self, name: &str, arguments: &Value) -> u64 {
+        let (id, call) = self.tool_call(name, arguments);
+        self.send(&call).await;
+        id
+    }
+
+    /// Cancels call `id` and returns once the server has answered another
+    /// request, so it has read the cancellation.
+    pub(crate) async fn cancel(&mut self, id: u64) {
+        self.send(&cancelled(id)).await;
+        self.list().await;
+    }
+
+    /// Calls tool `name` with `arguments` on a legacy client, cancels the call
+    /// while its confirmation form is open, then accepts the form.
+    ///
+    /// The server drops the response of a cancelled call, so this returns once
+    /// the server has answered another request.
+    pub(crate) async fn call_and_cancel_the_form(&mut self, name: &str, arguments: &Value) {
+        let (id, call) = self.tool_call(name, arguments);
+        self.send_all(&[call]).await;
+        let form = self.next_message().await;
+        assert_eq!(form["method"], "elicitation/create", "{form}");
+        let accepted = json!({
+            "jsonrpc": "2.0", "id": form["id"],
+            "result": {"action": "accept", "content": {"confirm": true}}
+        });
+        self.send_all(&[cancelled(id), accepted]).await;
+        self.list().await;
+    }
+
+    /// The id and the message of a new `tools/call` request.
+    fn tool_call(&mut self, name: &str, arguments: &Value) -> (u64, Value) {
+        let mut params = json!({"name": name, "arguments": arguments});
+        if self.protocol == PROTOCOL {
+            params["_meta"] = self.metadata();
+        }
+        let id = self.next_id;
+        self.next_id = id.wrapping_add(1);
+        let call = json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": params});
+        (id, call)
+    }
+
+    /// The metadata of each request of a `2026-07-28` client.
+    fn metadata(&self) -> Value {
+        json!({
+            "io.modelcontextprotocol/protocolVersion": self.protocol,
+            "io.modelcontextprotocol/clientCapabilities": self.capabilities()
+        })
+    }
+
+    /// The next message the server sends.
+    async fn next_message(&mut self) -> Value {
+        let line = tokio::time::timeout(Duration::from_secs(15), self.lines.next_line())
+            .await
+            .expect("a message before the timeout")
+            .expect("the pipe reads")
+            .expect("the server answers");
+        serde_json::from_str(&line).expect("a JSON-RPC message")
     }
 
     /// The tools `tools/list` advertises.
@@ -231,6 +307,14 @@ impl McpConnection {
         )
         .await
     }
+}
+
+/// The notification cancelling request `id`.
+fn cancelled(id: u64) -> Value {
+    json!({
+        "jsonrpc": "2.0", "method": "notifications/cancelled",
+        "params": {"requestId": id, "reason": "the user changed their mind"}
+    })
 }
 
 /// The text of the first content block of a `tools/call` response.
