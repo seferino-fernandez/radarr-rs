@@ -11,6 +11,7 @@ use jiff::{SignedDuration, Timestamp};
 use radarr_core::client::MovieListQuery;
 use radarr_core::error::TimeoutKind;
 use radarr_core::providers::Indexer;
+use radarr_core::testing::Canned;
 use radarr_core::{ApiError, Error, Method, RadarrClient, SecretString};
 use reqwest::multipart::{Form, Part};
 use wiremock::matchers::{header, method, path, query_param};
@@ -284,7 +285,7 @@ async fn the_last_body_decides_the_timeout() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_stalled_download_is_a_transfer_timeout() {
+async fn a_slow_answer_to_a_download_is_a_transfer_timeout() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .respond_with(ResponseTemplate::new(200).set_delay(Duration::from_secs(30)))
@@ -299,7 +300,7 @@ async fn a_stalled_download_is_a_transfer_timeout() {
     .request(Method::GET, ["api", "v3", "system", "backup", "file"])
     .write_to(&mut sink)
     .await
-    .expect_err("the server stalls past the transfer timeout");
+    .expect_err("the server answers after the timeout");
     assert!(
         matches!(
             err,
@@ -349,6 +350,56 @@ async fn an_error_body_that_stalls_reports_the_timeout_of_its_request() {
         Some(TimeoutKind::Transfer),
         "{download:?}"
     );
+}
+
+#[tokio::test]
+async fn a_download_cut_short_is_an_error_not_a_short_body() {
+    let url = common::raw_server(|mut stream| {
+        stream
+            .write_all(unfinished("200 OK").as_bytes())
+            .expect("send the start of the answer");
+    });
+    let client = client_at(&url);
+    let download = || client.request(Method::GET, ["api", "v3", "system", "backup", "file"]);
+
+    let whole = download()
+        .send_bytes()
+        .await
+        .expect_err("99 of 100 bytes are missing");
+    let mut sink = Vec::new();
+    let streamed = download()
+        .write_to(&mut sink)
+        .await
+        .expect_err("99 of 100 bytes are missing");
+    for err in [whole, streamed] {
+        assert_eq!(
+            err.public_message(),
+            "HTTP transport error: connection closed early",
+            "{err:?}"
+        );
+    }
+    assert_eq!(sink, b"[");
+}
+
+#[tokio::test]
+async fn a_download_that_stalls_midway_is_a_transfer_timeout() {
+    let url = common::raw_server(|stream| common::stall_after(stream, &unfinished("200 OK")));
+    let client = client_with(&url, Duration::from_secs(300), Duration::from_millis(200));
+    let download = || client.request(Method::GET, ["api", "v3", "system", "backup", "file"]);
+
+    let whole = download()
+        .send_bytes()
+        .await
+        .expect_err("the body never ends");
+    let mut sink = Vec::new();
+    let streamed = download()
+        .write_to(&mut sink)
+        .await
+        .expect_err("the body never ends");
+    for err in [whole, streamed] {
+        assert_eq!(timeout_kind(&err), Some(TimeoutKind::Transfer), "{err:?}");
+    }
+    assert_eq!(sink, b"[");
 }
 
 #[tokio::test]
@@ -652,6 +703,28 @@ async fn a_dot_segment_is_invalid_input_and_sends_nothing() {
     }
     let sent = server.received_requests().await.unwrap_or_default();
     assert!(sent.is_empty(), "{sent:?}");
+}
+
+#[tokio::test]
+async fn a_body_that_cannot_be_serialized_is_invalid_input_and_sends_nothing() {
+    let (server, client) = common::server();
+    // JSON object keys are strings, so a map with list keys has no JSON form.
+    let unserializable = std::collections::BTreeMap::from([(vec![1], "value")]);
+    let err = client
+        .request(Method::POST, ["api", "v3", "command"])
+        .json(&serde_json::json!({"name": "Backup"}))
+        .json(&unserializable)
+        .send_empty()
+        .await
+        .expect_err("the last body has no JSON form");
+    let Error::InvalidInput { field, message } = &err else {
+        panic!("expected Error::InvalidInput, got {err:?}");
+    };
+    assert_eq!(
+        (*field, message.as_str()),
+        ("body", "cannot be serialized as JSON: key must be a string")
+    );
+    assert_eq!(server.requests(), []);
 }
 
 /// The path segments `segment` was sent as below `/api/v3/tag`, decoded, or
@@ -1001,6 +1074,35 @@ async fn write_to_reports_an_unsuccessful_status_and_writes_nothing() {
         "{err:?}"
     );
     assert_eq!(sink, [] as [u8; 0]);
+}
+
+#[tokio::test]
+async fn write_to_reports_a_failing_writer_as_an_io_error() {
+    let (server, client) = common::server();
+    server.respond(
+        Method::GET,
+        "/api/v3/system/backup/file",
+        Canned::ok().body("archive"),
+    );
+    let download = || client.request(Method::GET, ["api", "v3", "system", "backup", "file"]);
+    // The other end is dropped at once, so every write fails.
+    let closed_pipe = || tokio::io::duplex(64).0;
+
+    let on_write = download()
+        .write_to(&mut closed_pipe())
+        .await
+        .expect_err("the pipe is closed");
+    // The buffer takes the whole body, so only the final flush fails.
+    let on_flush = download()
+        .write_to(&mut tokio::io::BufWriter::new(closed_pipe()))
+        .await
+        .expect_err("the pipe is closed");
+    for err in [on_write, on_flush] {
+        let Error::Io(cause) = &err else {
+            panic!("expected Error::Io, got {err:?}");
+        };
+        assert_eq!(cause.kind(), std::io::ErrorKind::BrokenPipe);
+    }
 }
 
 #[derive(Clone, Default)]
