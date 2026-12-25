@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 
@@ -35,14 +36,11 @@ async fn a_result_json_cannot_hold_is_not_an_input_error() {
 
     let error = Unserializable::handle(&client, ()).await.unwrap_err();
 
-    assert!(
-        matches!(
-            error,
-            Error::Deserialization {
-                endpoint: "create_unserializable",
-                ..
-            }
-        ),
-        "{error:?}"
+    assert_matches!(
+        error,
+        Error::Deserialization {
+            endpoint: "create_unserializable",
+            ..
+        }
     );
 }

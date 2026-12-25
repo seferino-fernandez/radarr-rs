@@ -329,7 +329,7 @@ impl Operation for BulkEdit {
     fn check(
         (ids, _include): &(Vec<CustomFormatId>, IncludeWhenRenaming),
     ) -> radarr_core::Result<()> {
-        needs_ids(ids, "custom format to edit")
+        needs_ids("ids", ids, "custom format to edit")
     }
 
     async fn call(
@@ -375,7 +375,7 @@ impl Operation for BulkDelete {
     }
 
     fn check(ids: &Vec<CustomFormatId>) -> radarr_core::Result<()> {
-        needs_ids(ids, "custom format to delete")
+        needs_ids("ids", ids, "custom format to delete")
     }
 
     async fn call(client: &RadarrClient, ids: Vec<CustomFormatId>) -> radarr_core::Result<Receipt> {

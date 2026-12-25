@@ -398,7 +398,7 @@ impl Operation for BulkDelete {
     }
 
     fn check(ids: &Vec<ImportListExclusionId>) -> radarr_core::Result<()> {
-        needs_ids(ids, "exclusion to delete")
+        needs_ids("ids", ids, "exclusion to delete")
     }
 
     async fn call(

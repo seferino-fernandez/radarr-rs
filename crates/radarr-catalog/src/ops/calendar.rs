@@ -12,6 +12,7 @@ use crate::Items;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::Shown;
+use crate::operation::refused;
 #[cfg(feature = "mcp")]
 use crate::views::MovieSummary;
 use crate::{Operation, Policy, Spec, views};
@@ -91,10 +92,7 @@ pub fn bound(field: &'static str, text: &str) -> radarr_core::Result<Timestamp> 
         .ok()
         .and_then(|day| day.to_zoned_datetime(TimeZone::UTC).ok())
         .map(|midnight| midnight.timestamp())
-        .ok_or_else(|| radarr_core::Error::InvalidInput {
-            field,
-            message: format!("{field} must be YYYY-MM-DD or an RFC 3339 time"),
-        })
+        .ok_or_else(|| refused(field, "must be YYYY-MM-DD or an RFC 3339 time"))
 }
 
 /// Lists movies released between two days.
@@ -168,6 +166,9 @@ mod tests {
     #[test]
     fn anything_else_names_the_field() {
         let error = bound("end", "next week").unwrap_err();
-        assert!(error.to_string().contains("end must be"), "{error}");
+        assert!(
+            error.to_string().contains("end: must be YYYY-MM-DD"),
+            "{error}"
+        );
     }
 }

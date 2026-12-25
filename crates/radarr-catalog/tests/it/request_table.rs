@@ -847,7 +847,7 @@ mod providers {
         sends [get("/api/v3/indexer/3", &[])];
 
         get_indexer_schema: Schema<Indexer> = Some("beta".to_owned());
-        replies [GET "/api/v3/indexer/schema" => reply(&json!([{ "implementation": "Alpha" }, { "implementation": "Beta" }]))];
+        replies [GET "/api/v3/indexer/schema" => shared("provider_schema/alpha_and_beta")];
         sends [get("/api/v3/indexer/schema", &[])];
 
         create_indexer: Create<Indexer> =
@@ -900,7 +900,7 @@ mod providers {
         sends [get("/api/v3/downloadclient/3", &[])];
 
         get_download_client_schema: Schema<DownloadClient> = Some("beta".to_owned());
-        replies [GET "/api/v3/downloadclient/schema" => reply(&json!([{ "implementation": "Alpha" }, { "implementation": "Beta" }]))];
+        replies [GET "/api/v3/downloadclient/schema" => shared("provider_schema/alpha_and_beta")];
         sends [get("/api/v3/downloadclient/schema", &[])];
 
         create_download_client: Create<DownloadClient> =
@@ -953,7 +953,7 @@ mod providers {
         sends [get("/api/v3/importlist/3", &[])];
 
         get_import_list_schema: Schema<ImportList> = Some("beta".to_owned());
-        replies [GET "/api/v3/importlist/schema" => reply(&json!([{ "implementation": "Alpha" }, { "implementation": "Beta" }]))];
+        replies [GET "/api/v3/importlist/schema" => shared("provider_schema/alpha_and_beta")];
         sends [get("/api/v3/importlist/schema", &[])];
 
         create_import_list: Create<ImportList> =
@@ -1006,7 +1006,7 @@ mod providers {
         sends [get("/api/v3/notification/3", &[])];
 
         get_notification_schema: Schema<Notification> = Some("beta".to_owned());
-        replies [GET "/api/v3/notification/schema" => reply(&json!([{ "implementation": "Alpha" }, { "implementation": "Beta" }]))];
+        replies [GET "/api/v3/notification/schema" => shared("provider_schema/alpha_and_beta")];
         sends [get("/api/v3/notification/schema", &[])];
 
         create_notification: Create<Notification> =
@@ -1046,7 +1046,7 @@ mod providers {
         sends [get("/api/v3/metadata/3", &[])];
 
         get_metadata_consumer_schema: Schema<Metadata> = Some("beta".to_owned());
-        replies [GET "/api/v3/metadata/schema" => reply(&json!([{ "implementation": "Alpha" }, { "implementation": "Beta" }]))];
+        replies [GET "/api/v3/metadata/schema" => shared("provider_schema/alpha_and_beta")];
         sends [get("/api/v3/metadata/schema", &[])];
 
         create_metadata_consumer: Create<Metadata> =

@@ -112,6 +112,12 @@ impl Operation for List {
                 "not an event type Radarr can filter by",
             ));
         }
+        if list.movie_id.is_some() && list.download_id.is_some() {
+            return Err(refused(
+                "download_id",
+                "one movie's history cannot also be narrowed to a download",
+            ));
+        }
         Ok(())
     }
 
@@ -119,6 +125,7 @@ impl Operation for List {
         client: &RadarrClient,
         params: ListHistory,
     ) -> radarr_core::Result<Items<HistoryResource>> {
+        Self::check(&params)?;
         let ListHistory {
             movie_id,
             event_type,
@@ -126,12 +133,6 @@ impl Operation for List {
             paging,
         } = params;
         if let Some(movie_id) = movie_id {
-            if download_id.is_some() {
-                return Err(radarr_core::Error::InvalidInput {
-                    field: "download_id",
-                    message: "one movie's history cannot also be narrowed to a download".into(),
-                });
-            }
             let records = client
                 .history()
                 .for_movie(

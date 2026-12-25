@@ -247,7 +247,7 @@ impl Operation for Delete {
             let search = if removal.skip_redownload {
                 " without searching for a replacement"
             } else {
-                ""
+                ", letting Radarr search for a replacement"
             };
             effects.push(format!("blocklist {its} {release}{search}"));
         }
@@ -255,7 +255,7 @@ impl Operation for Delete {
     }
 
     fn check(remove: &RemoveQueueItems) -> radarr_core::Result<()> {
-        needs_ids(&remove.ids, "queue item to remove")
+        needs_ids("ids", &remove.ids, "queue item to remove")
     }
 
     async fn call(client: &RadarrClient, remove: RemoveQueueItems) -> radarr_core::Result<Receipt> {
@@ -316,7 +316,7 @@ impl Operation for Grab {
     );
 
     fn check(ids: &Vec<QueueItemId>) -> radarr_core::Result<()> {
-        needs_ids(ids, "queue item to grab")
+        needs_ids("ids", ids, "queue item to grab")
     }
 
     async fn call(client: &RadarrClient, ids: Vec<QueueItemId>) -> radarr_core::Result<Receipt> {

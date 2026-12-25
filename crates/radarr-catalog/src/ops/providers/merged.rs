@@ -1,3 +1,6 @@
+//! The merged provider operations: one per verb, which runs the operation of
+//! the kind its input names.
+
 use radarr_core::RadarrClient;
 use radarr_core::providers::{DownloadClient, ImportList, Indexer, Metadata, Notification};
 

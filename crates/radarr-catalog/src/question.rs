@@ -3,7 +3,7 @@
 
 use std::fmt::Display;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::Operation;
 
@@ -65,10 +65,10 @@ pub(crate) fn quoted(text: &str) -> String {
     format!("{text:?}")
 }
 
-/// Writes `fields` as compact JSON, with the control characters JSON leaves
-/// as they are escaped too.
-pub(crate) fn quoted_fields(fields: &Map<String, Value>) -> String {
-    let json = Value::Object(fields.clone()).to_string();
+/// Writes `value` as compact JSON, with the control characters JSON leaves as
+/// they are escaped too.
+pub(crate) fn quoted_json(value: &Value) -> String {
+    let json = value.to_string();
     let mut shown = String::with_capacity(json.len());
     for character in json.chars() {
         if matches!(character, '"' | '\'' | '\\') {
@@ -84,7 +84,7 @@ pub(crate) fn quoted_fields(fields: &Map<String, Value>) -> String {
 mod tests {
     use serde_json::json;
 
-    use super::{listed, named, quoted, quoted_fields};
+    use super::{listed, named, quoted, quoted_json};
 
     #[test]
     fn a_list_of_ids_reads_as_prose() {
@@ -96,10 +96,10 @@ mod tests {
     }
 
     #[test]
-    fn quoted_fields_are_json_on_one_line() {
+    fn quoted_json_stays_on_one_line() {
         let fields = json!({"path": "/a \"b\"\n\u{9b}2K", "titre": "été"});
         assert_eq!(
-            quoted_fields(fields.as_object().unwrap()),
+            quoted_json(&fields),
             r#"{"path":"/a \"b\"\n\u{9b}2K","titre":"été"}"#
         );
     }

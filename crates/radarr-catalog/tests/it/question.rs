@@ -129,7 +129,7 @@ fn deleting_movies_says_what_goes_with_them() {
     };
     assert_eq!(
         one(DeleteFiles::Keep, AddImportExclusion::No),
-        "Delete movie 7?"
+        "Delete movie 7 and leave its files on disk?"
     );
     assert_eq!(
         one(DeleteFiles::Delete, AddImportExclusion::No),
@@ -137,7 +137,7 @@ fn deleting_movies_says_what_goes_with_them() {
     );
     assert_eq!(
         one(DeleteFiles::Keep, AddImportExclusion::Yes),
-        "Delete movie 7, and exclude it from import lists?"
+        "Delete movie 7 and leave its files on disk, and exclude it from import lists?"
     );
     assert_eq!(
         question::<movies::BulkDelete>(&DeleteMovies {
@@ -253,7 +253,7 @@ fn removing_from_the_queue_names_the_blocklist_and_a_skipped_search() {
     assert_eq!(
         remove(&[5], blocklisting),
         "Remove queue item 5, delete its download from the download client and \
-         blocklist its release?"
+         blocklist its release, letting Radarr search for a replacement?"
     );
     assert_eq!(
         remove(

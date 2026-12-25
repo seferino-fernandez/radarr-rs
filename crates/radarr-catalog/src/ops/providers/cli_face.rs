@@ -1,3 +1,5 @@
+//! The CLI arguments of the provider operations, one command group per kind.
+
 use std::io::Read;
 
 use serde_json::Value;

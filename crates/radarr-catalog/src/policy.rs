@@ -3,7 +3,7 @@
 /// An operation's safety policy.
 ///
 /// It is the only source of an MCP tool's annotations (`readOnlyHint`,
-/// `destructiveHint`, `idempotentHint`, `openWorldHint`) and of the CLI's
+/// `destructiveHint`, `idempotentHint`, `openWorldHint`) and of the
 /// destructive confirmation. Operations use one of the associated presets,
 /// never a hand-built value.
 #[expect(

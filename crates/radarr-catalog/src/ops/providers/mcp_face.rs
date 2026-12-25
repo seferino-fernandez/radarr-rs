@@ -1,3 +1,5 @@
+//! The MCP arguments of the merged provider operations, keyed by `kind`.
+
 use radarr_core::models::{ApplyTags, MovieStatusType, QualityProfileId, TagId};
 use radarr_core::providers::{
     DownloadClient, ImportList, Indexer, Metadata, Notification, ProviderId, ProviderKind,

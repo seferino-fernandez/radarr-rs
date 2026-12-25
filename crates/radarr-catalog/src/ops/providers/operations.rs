@@ -1,3 +1,6 @@
+//! The operations every provider kind has, and those of the bulk-capable kinds,
+//! generic over the kind.
+
 use std::marker::PhantomData;
 
 use radarr_core::RadarrClient;
@@ -81,29 +84,25 @@ impl<K: CatalogueKind> Operation for Schema<K> {
         let Some(wanted) = implementation else {
             return Ok(Templates::All(templates));
         };
-        let (mut matching, others): (Vec<_>, Vec<_>) =
-            templates.into_iter().partition(|template| {
-                template
-                    .implementation()
-                    .is_some_and(|name| name.eq_ignore_ascii_case(&wanted))
-            });
-        let message = match (matching.pop(), matching.as_slice()) {
-            (Some(template), []) => return Ok(Templates::One(template)),
-            (Some(last), _) => {
-                matching.push(last);
-                format!(
-                    "{} {} templates match {}: {}",
-                    matching.len(),
-                    K::NOUN,
-                    quoted(&wanted),
-                    implementations(&matching)
-                )
-            }
-            (None, _) => format!(
+        let (matching, others): (Vec<_>, Vec<_>) = templates.into_iter().partition(|template| {
+            template
+                .implementation()
+                .is_some_and(|name| name.eq_ignore_ascii_case(&wanted))
+        });
+        let message = match <[K::Resource; 1]>::try_from(matching) {
+            Ok([template]) => return Ok(Templates::One(template)),
+            Err(none) if none.is_empty() => format!(
                 "no {} implementation is named {}; the known ones are {}",
                 K::NOUN,
                 quoted(&wanted),
                 implementations(&others)
+            ),
+            Err(several) => format!(
+                "{} {} templates match {}: {}",
+                several.len(),
+                K::NOUN,
+                quoted(&wanted),
+                implementations(&several)
             ),
         };
         Err(radarr_core::Error::Unmatched { message })
@@ -231,7 +230,7 @@ impl<K: BulkCatalogueKind> Operation for BulkEdit<K> {
     );
 
     fn check(edit: &ProviderEdit) -> radarr_core::Result<()> {
-        K::bulk_edit(edit.clone()).map(drop)
+        edit.typed_ids::<K>().map(drop)
     }
 
     async fn call(
@@ -256,7 +255,7 @@ impl<K: BulkCatalogueKind> Operation for BulkDelete<K> {
     }
 
     fn check(ids: &Vec<ProviderId<K>>) -> radarr_core::Result<()> {
-        needs_ids(ids, "provider to delete")
+        needs_ids("ids", ids, "provider to delete")
     }
 
     async fn call(client: &RadarrClient, ids: Vec<ProviderId<K>>) -> radarr_core::Result<Receipt> {
