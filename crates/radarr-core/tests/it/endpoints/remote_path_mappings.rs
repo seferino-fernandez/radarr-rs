@@ -114,12 +114,13 @@ async fn remote_path_mapping_update_sends_body() {
 #[tokio::test]
 async fn remote_path_mapping_update_replaces_a_different_body_id() {
     let server = radarr_core::testing::InMemory::new();
+    let body = serde_json::json!({
+        "id": 9, "host": "nas.example.test", "remotePath": "/downloads", "localPath": "/mnt/dl2"
+    });
     server.respond(
         Method::PUT,
         "/api/v3/remotepathmapping/5",
-        Canned::json(&serde_json::json!({
-            "id": 9, "host": "nas.example.test", "remotePath": "/downloads", "localPath": "/mnt/dl2"
-        })),
+        Canned::json(&body),
     );
     let res = models::RemotePathMappingResource {
         id: Some(common::id(9)),
@@ -133,12 +134,7 @@ async fn remote_path_mapping_update_replaces_a_different_body_id() {
         .update(common::id(5), res)
         .await
         .unwrap();
-    common::assert_decoded(
-        &updated,
-        &serde_json::json!({
-            "id": 9, "host": "nas.example.test", "remotePath": "/downloads", "localPath": "/mnt/dl2"
-        }),
-    );
+    common::assert_decoded(&updated, &body);
     assert_eq!(updated.local_path, Some("/mnt/dl2".to_string()));
     common::assert_query(&server, "PUT", "/api/v3/remotepathmapping/5", &[]);
     common::assert_body(

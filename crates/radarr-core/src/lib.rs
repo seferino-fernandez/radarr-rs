@@ -1,7 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![expect(
     clippy::missing_errors_doc,
-    reason = "the transport errors every endpoint method can return are documented once in the crate docs' \"Errors and cancellation\" section; a method documents only its own errors"
+    reason = "the transport errors every endpoint method can return are documented once in the crate docs' \"Errors and cancellation\" section; a method documents only its own errors, such as `NotFound`"
 )]
 
 pub mod client;

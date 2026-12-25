@@ -1,6 +1,6 @@
-//! Every upstream string enum in `radarr_core::models` reads and writes the
-//! wire values it knows as named variants, whichever way a value comes in:
-//! JSON, `FromStr` or `From<String>`.
+//! Every `open` and `request` string enum in `radarr_core::models` reads and
+//! writes the wire values it knows as named variants, whichever way a value
+//! comes in: JSON, `FromStr` or `From<String>`.
 //!
 //! It keeps a value it does not know verbatim in `Other`, so a newer Radarr
 //! never fails a whole response. Only `FromStr` on a `request` enum, whose
