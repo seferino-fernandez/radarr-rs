@@ -219,7 +219,7 @@ impl Operation for Delete {
         "remove_queue_items",
         "Remove queue items",
         "Remove downloads from the queue, optionally blocklisting them",
-        Policy::DELETE,
+        Policy::EXTERNAL_DELETE,
         views::RECEIPT,
     )
     .cli(GROUP, "delete")

@@ -19,6 +19,7 @@ const PRESETS: &[(&str, Policy)] = &[
         Policy::DESTRUCTIVE_EXTERNAL_ACTION,
     ),
     ("DELETE", Policy::DELETE),
+    ("EXTERNAL_DELETE", Policy::EXTERNAL_DELETE),
     ("PROCESS_ACTION", Policy::PROCESS_ACTION),
 ];
 

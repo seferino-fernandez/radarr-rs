@@ -45,7 +45,7 @@ radarr_list_exclusions | exclusions list | List exclusions | ro=true destructive
 radarr_list_filesystem_media_files | filesystem media-files | List filesystem media files | ro=true destructive=false idempotent=true open=false | path | path
 radarr_list_health_checks | system health | List health checks | ro=true destructive=false idempotent=true open=false | - | -
 radarr_list_history | history list | List history | ro=true destructive=false idempotent=true open=false | download_id,event_type,movie_id,page,page_size,verbose | -
-radarr_list_import_list_movies | import-list-movies list | List import list movies | ro=true destructive=false idempotent=true open=false | popular,recommendations,trending,verbose | -
+radarr_list_import_list_movies | import-list-movies list | List import list movies | ro=true destructive=false idempotent=true open=true | popular,recommendations,trending,verbose | -
 radarr_list_indexer_flags | indexer-flags list | List indexer flags | ro=true destructive=false idempotent=true open=false | - | -
 radarr_list_languages | languages list | List languages | ro=true destructive=false idempotent=true open=false | - | -
 radarr_list_log_files | logs files | List log files | ro=true destructive=false idempotent=true open=false | source | -
@@ -66,7 +66,7 @@ radarr_list_root_folders | root-folders list | List root folders | ro=true destr
 radarr_list_tag_details | tags list-details | List tag details | ro=true destructive=false idempotent=true open=false | - | -
 radarr_list_tags | tags list | List tags | ro=true destructive=false idempotent=true open=false | - | -
 radarr_list_tasks | system tasks | List tasks | ro=true destructive=false idempotent=true open=false | - | -
-radarr_list_updates | system updates | List updates | ro=true destructive=false idempotent=true open=false | - | -
+radarr_list_updates | system updates | List updates | ro=true destructive=false idempotent=true open=true | - | -
 radarr_list_wanted_cutoff | wanted cutoff | List wanted cutoff | ro=true destructive=false idempotent=true open=false | monitored,page,page_size,verbose | -
 radarr_list_wanted_missing | wanted missing | List wanted missing | ro=true destructive=false idempotent=true open=false | monitored,page,page_size,verbose | -
 radarr_lookup_movie | movies lookup | Look up movies | ro=true destructive=false idempotent=true open=true | term,verbose | term

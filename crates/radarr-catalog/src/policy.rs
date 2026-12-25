@@ -31,8 +31,8 @@ impl Policy {
         idempotent: true,
         open_world: false,
     };
-    /// Reads through a service outside Radarr, such as a TMDB lookup or a
-    /// live indexer search.
+    /// Reads through a service outside Radarr, such as a TMDB lookup, a live
+    /// indexer search or the list of Radarr updates.
     pub const SEARCH: Self = Self {
         open_world: true,
         ..Self::READ
@@ -60,8 +60,8 @@ impl Policy {
         idempotent: true,
         ..Self::EXTERNAL_CREATE
     };
-    /// Grabs, provider tests and queued commands that reach a service
-    /// outside Radarr.
+    /// Grabs, retries, provider tests and queued commands that reach a
+    /// service outside Radarr.
     pub const EXTERNAL_ACTION: Self = Self::EXTERNAL_CREATE;
     /// An external action or queued command that can lose data, such as
     /// moving files on import or running an arbitrary command.
@@ -80,6 +80,12 @@ impl Policy {
         destructive: true,
         idempotent: true,
         open_world: false,
+    };
+    /// Permanently deletes something, reaching a service outside Radarr,
+    /// such as a download in the download client.
+    pub const EXTERNAL_DELETE: Self = Self {
+        open_world: true,
+        ..Self::DELETE
     };
     /// Restarts or stops the Radarr process.
     pub const PROCESS_ACTION: Self = Self {
@@ -104,6 +110,7 @@ mod tests {
     #[test]
     fn only_destructive_presets_need_confirmation() {
         assert!(Policy::DELETE.needs_confirmation());
+        assert!(Policy::EXTERNAL_DELETE.needs_confirmation());
         assert!(Policy::DESTRUCTIVE_UPDATE.needs_confirmation());
         assert!(Policy::DESTRUCTIVE_EXTERNAL_ACTION.needs_confirmation());
         assert!(Policy::PROCESS_ACTION.needs_confirmation());
@@ -140,5 +147,6 @@ mod tests {
             (false, true, true, false)
         );
         assert_eq!(hints(Policy::DELETE), (false, true, true, false));
+        assert_eq!(hints(Policy::EXTERNAL_DELETE), (false, true, true, true));
     }
 }

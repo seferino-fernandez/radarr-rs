@@ -59,15 +59,16 @@ what a call will do from its parameters.
 | Preset                        | Read-only | Destructive | Idempotent | Open world | Used for                                        |
 | ----------------------------- | --------- | ----------- | ---------- | ---------- | ----------------------------------------------- |
 | `READ`                        | yes       | no          | yes        | no         | reads of Radarr's own state                     |
-| `SEARCH`                      | yes       | no          | yes        | yes        | TMDB lookups and live indexer searches          |
+| `SEARCH`                      | yes       | no          | yes        | yes        | TMDB lookups, indexer searches, update list     |
 | `CLOSED_CREATE`               | no        | no          | no         | no         | creates inside Radarr                           |
 | `CLOSED_UPDATE`               | no        | no          | yes        | no         | replacements inside Radarr                      |
 | `EXTERNAL_CREATE`             | no        | no          | no         | yes        | adds that reach TMDB, provider creates          |
 | `EXTERNAL_UPDATE`             | no        | no          | yes        | yes        | provider replacements Radarr validates          |
-| `EXTERNAL_ACTION`             | no        | no          | no         | yes        | grabs, provider tests and queued commands       |
+| `EXTERNAL_ACTION`             | no        | no          | no         | yes        | grabs, retries, provider tests, queued commands |
 | `DESTRUCTIVE_UPDATE`          | no        | yes         | yes        | no         | replacements that can lose data, restores       |
 | `DESTRUCTIVE_EXTERNAL_ACTION` | no        | yes         | no         | yes        | queued commands that can lose data              |
 | `DELETE`                      | no        | yes         | yes        | no         | deletes                                         |
+| `EXTERNAL_DELETE`             | no        | yes         | yes        | yes        | queue removals that reach the download client   |
 | `PROCESS_ACTION`              | no        | yes         | no         | no         | restarting or shutting down Radarr              |
 
 ## Features
