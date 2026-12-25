@@ -9,7 +9,6 @@ mod custom_format_bulk;
 mod debug_redaction;
 mod endpoints;
 mod enum_canonical;
-mod enum_fallback;
 mod filesystem;
 mod fixture_schemas;
 mod model_extra;

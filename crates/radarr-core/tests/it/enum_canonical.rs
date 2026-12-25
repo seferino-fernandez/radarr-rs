@@ -1,32 +1,41 @@
-//! Building an upstream string enum from a string gives the same variant as
-//! deserializing it: `FromStr` and `From<String>` map every known wire value
-//! to its named variant, so a known value never ends up in `Other`,
-//! and `as_str` returns the wire value back.
+//! Every upstream string enum in `radarr_core::models` reads and writes the
+//! wire values it knows as named variants, whichever way a value comes in:
+//! JSON, `FromStr` or `From<String>`.
 //!
-//! An unknown string goes to `Other` through `From<String>` for every enum.
-//! Through `FromStr` it goes to `Other` for an `open` enum and is rejected
-//! for a `request` enum, whose values the caller sends.
+//! It keeps a value it does not know verbatim in `Other`, so a newer Radarr
+//! never fails a whole response. Only `FromStr` on a `request` enum, whose
+//! values the caller sends, rejects an unknown value.
+//!
+//! The wire values are written out here instead of read from the definitions,
+//! so a changed spelling in a definition fails its test.
 
 use radarr_core::models::*;
+use serde_json::json;
 
 /// A wire value no known Radarr release sends.
 const UNKNOWN: &str = "someFutureValue";
 
-/// One test per enum: every known wire value parses (through `FromStr` and
-/// `From<String>`) to its variant and `as_str`s back, and [`UNKNOWN`] lands
-/// in `Other` verbatim, except that `FromStr` rejects it for a `request` enum.
+/// One test per enum: every known wire value reads as its variant and writes
+/// back the same, and [`UNKNOWN`] lands in `Other` verbatim, except that
+/// `FromStr` rejects it for a `request` enum.
 macro_rules! canonical {
     ($($test:ident: $form:ident $enum:ident { $($wire:literal => $variant:ident,)+ })+) => {
         $(
             #[test]
             fn $test() {
                 for (wire, expected) in [$(($wire, $enum::$variant)),+] {
+                    let decoded: $enum = serde_json::from_value(json!(wire)).unwrap();
+                    assert_eq!(decoded, expected, "JSON of {wire:?}");
                     assert_eq!(wire.parse::<$enum>().unwrap(), expected, "FromStr of {wire:?}");
                     assert_eq!($enum::from(wire.to_string()), expected, "From of {wire:?}");
+                    assert_eq!(json!(expected), json!(wire));
+                    assert_eq!(expected.to_string(), wire);
                     assert_eq!(expected.as_str(), wire);
                 }
 
                 let unknown = $enum::Other(UNKNOWN.to_string());
+                let decoded: $enum = serde_json::from_value(json!(UNKNOWN)).unwrap();
+                assert_eq!(decoded, unknown);
                 let parsed = UNKNOWN.parse::<$enum>().ok();
                 if stringify!($form) == "open" {
                     assert_eq!(parsed, Some(unknown.clone()));
@@ -34,6 +43,8 @@ macro_rules! canonical {
                     assert_eq!(parsed, None);
                 }
                 assert_eq!($enum::from(UNKNOWN.to_string()), unknown);
+                assert_eq!(json!(unknown), json!(UNKNOWN));
+                assert_eq!(unknown.to_string(), UNKNOWN);
                 assert_eq!(unknown.as_str(), UNKNOWN);
             }
         )+
