@@ -10,16 +10,11 @@ use tracing_subscriber::fmt::MakeWriter;
 /// log lines carry ANSI colour.
 pub(crate) struct Logging {
     filter: EnvFilter,
-    ignored: Ignored,
-    ansi: bool,
-}
-
-/// The log settings that cannot be used, to warn about once logging works.
-pub(crate) struct Ignored {
     /// Why `RUST_LOG` does not parse.
-    rust_log: Option<String>,
+    unparsable: Option<String>,
     /// The configured level, when it is not one.
-    level: Option<String>,
+    invalid_level: Option<String>,
+    ansi: bool,
 }
 
 impl Logging {
@@ -51,12 +46,16 @@ impl Logging {
         });
         Self {
             filter,
-            ignored: Ignored {
-                rust_log: unparsable,
-                level: invalid.map(str::to_owned),
-            },
+            unparsable,
+            invalid_level: invalid.map(str::to_owned),
             ansi: false,
         }
+    }
+
+    /// Why `RUST_LOG` was ignored, when it does not parse. The level in use
+    /// may hide a log line, so the caller reports it itself.
+    pub(crate) fn unparsable(&self) -> Option<&str> {
+        self.unparsable.as_deref()
     }
 
     /// Colours the log lines when they go to a terminal and `no_color` (the
@@ -69,8 +68,8 @@ impl Logging {
     }
 
     /// A subscriber writing every event the filter passes to `writer`, and
-    /// the ignored settings to report once it is installed.
-    pub(crate) fn subscriber<W>(self, writer: W) -> (impl Subscriber + Send + Sync, Ignored)
+    /// the invalid configured level to report once it is installed.
+    pub(crate) fn subscriber<W>(self, writer: W) -> (impl Subscriber + Send + Sync, Option<String>)
     where
         W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,
     {
@@ -79,16 +78,13 @@ impl Logging {
             .with_ansi(self.ansi)
             .with_env_filter(self.filter)
             .finish();
-        (subscriber, self.ignored)
+        (subscriber, self.invalid_level)
     }
 }
 
-/// Logs the start of a server, after warning about each `ignored` setting.
-pub(crate) fn announce(ignored: &Ignored, read_only: bool) {
-    if let Some(error) = &ignored.rust_log {
-        tracing::warn!(%error, "RUST_LOG does not parse; ignoring it");
-    }
-    if let Some(level) = &ignored.level {
+/// Logs the start of a server, after warning about an `invalid_level`.
+pub(crate) fn announce(invalid_level: Option<&str>, read_only: bool) {
+    if let Some(level) = invalid_level {
         tracing::warn!(level, "invalid log.level in the configuration; using info");
     }
     tracing::info!(read_only, "radarr-mcp starting");
@@ -157,7 +153,7 @@ mod tests {
     fn only_rust_log_lets_rmcp_trace_whole_messages() {
         let traced = |rust_log| {
             let logging = Logging::new(rust_log, Some(LevelFilter::TRACE), None);
-            let (subscriber, _ignored) = logging.subscriber(std::io::sink);
+            let (subscriber, _invalid_level) = logging.subscriber(std::io::sink);
             tracing::subscriber::with_default(subscriber, || {
                 (
                     enabled!(target: "radarr_mcp", Level::TRACE),
@@ -173,7 +169,7 @@ mod tests {
     #[test]
     fn a_level_below_debug_applies_to_rmcp_too() {
         let logging = Logging::new(None, Some(LevelFilter::WARN), None);
-        let (subscriber, _ignored) = logging.subscriber(std::io::sink);
+        let (subscriber, _invalid_level) = logging.subscriber(std::io::sink);
         tracing::subscriber::with_default(subscriber, || {
             assert!(enabled!(target: "rmcp::service", Level::WARN));
             assert!(!enabled!(target: "rmcp::service", Level::INFO));
@@ -181,12 +177,12 @@ mod tests {
     }
 
     #[test]
-    fn an_unparsable_rust_log_warns_and_falls_back_to_the_levels() {
-        let log = startup_log(Logging::new(Some("=[bad"), None, Some("info")), false);
-        assert!(log.contains("WARN") && log.contains("RUST_LOG"), "{log}");
+    fn an_unparsable_rust_log_is_reported_and_falls_back_to_the_levels() {
+        let unparsable = Logging::new(Some("=[bad"), None, Some("info"));
+        assert_eq!(unparsable.unparsable(), Some("invalid filter directive"));
+        let log = startup_log(unparsable, false);
         assert!(log.contains("radarr-mcp starting"), "{log}");
-        let valid = startup_log(Logging::new(Some("info"), None, None), false);
-        assert!(!valid.contains("RUST_LOG"), "{valid}");
+        assert_eq!(Logging::new(Some("info"), None, None).unparsable(), None);
     }
 
     #[test]
