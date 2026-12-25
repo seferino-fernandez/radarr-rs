@@ -372,7 +372,7 @@ impl Operation for Updates {
         "list_updates",
         "List updates",
         "List the available application updates",
-        Policy::READ,
+        Policy::SEARCH,
         views::UPDATES,
     )
     .cli(GROUP, "updates")

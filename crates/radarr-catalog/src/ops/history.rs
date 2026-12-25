@@ -190,7 +190,7 @@ impl Operation for Retry {
         "retry_history_item",
         "Retry history item",
         "Mark a grab failed so Radarr searches for another release",
-        Policy::CLOSED_CREATE,
+        Policy::EXTERNAL_ACTION,
         views::RECEIPT,
     )
     .cli(GROUP, "retry")

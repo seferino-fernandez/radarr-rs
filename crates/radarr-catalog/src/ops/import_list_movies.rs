@@ -82,7 +82,7 @@ impl Operation for List {
         "list_import_list_movies",
         "List import list movies",
         "Preview the movies the configured import lists discover",
-        Policy::READ,
+        Policy::SEARCH,
         views::IMPORT_LIST_MOVIES,
     )
     .cli(GROUP, "list")
@@ -120,7 +120,7 @@ impl Operation for Create {
         "create_import_list_movies",
         "Create import list movies",
         "Add movies discovered from import lists to the library, from a JSON array",
-        Policy::CLOSED_CREATE,
+        Policy::EXTERNAL_CREATE,
         views::MOVIES,
     )
     .cli(GROUP, "create")

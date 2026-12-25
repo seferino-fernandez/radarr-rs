@@ -1008,7 +1008,7 @@ impl Operation for Import {
         "import_movies",
         "Import movies",
         "Add movies whose files are already on disk",
-        Policy::CLOSED_CREATE,
+        Policy::EXTERNAL_CREATE,
         views::MOVIES,
     )
     .cli(GROUP, "import")

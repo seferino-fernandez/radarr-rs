@@ -216,7 +216,7 @@ impl Operation for BulkEdit {
         "bulk_edit_collections",
         "Bulk edit collections",
         "Change monitoring and how movies are added for many collections",
-        Policy::CLOSED_CREATE,
+        Policy::CLOSED_UPDATE,
         views::COLLECTIONS,
     )
     .cli(GROUP, "bulk-edit")
