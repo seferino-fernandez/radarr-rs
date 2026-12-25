@@ -238,8 +238,39 @@ impl Kind {
         ]
     }
 
-    /// An unmatched `schema --implementation` is an empty result, not an
-    /// error.
+    /// `create --file -` accepts what `schema --implementation <X>` printed.
+    fn schema_feeds_create(&self) {
+        let server = Radarr::new();
+        server.respond(
+            Method::GET,
+            &format!("{}/schema", self.endpoint),
+            Canned::json(&json!([self.template()])),
+        );
+        server.respond(
+            Method::POST,
+            self.endpoint,
+            Canned::status(201).with_json(&self.saved()),
+        );
+        let implementation = text(&self.fixture, "implementation");
+        let schema = [
+            "-o",
+            "json",
+            self.command,
+            "schema",
+            "--implementation",
+            implementation,
+        ];
+        let schema = server.run(schema);
+        let created =
+            server.run_with_stdin([self.command, "create", "--file", "-"], schema.success());
+        created.success();
+        let requests = server.requests();
+        let sent = requests.last().and_then(|request| request.body());
+        assert_eq!(sent, Some(&self.template()), "{}", self.command);
+    }
+
+    /// An unmatched `schema --implementation` names the implementations Radarr
+    /// has.
     fn schema_no_match(&self) {
         let server = Radarr::new();
         server.respond(
@@ -255,8 +286,15 @@ impl Kind {
             "--implementation",
             "nope",
         ]);
-        assert_eq!(run.success(), "No results.\n");
-        assert_eq!(run.err, "");
+        let err = run.failure(1);
+        let known = text(&self.fixture, "implementation");
+        assert!(
+            err.ends_with(&format!(
+                " implementation is named \"nope\"; the known ones are {known}\n"
+            )),
+            "{err}"
+        );
+        assert_eq!(run.out, "");
     }
 
     /// The exact stderr and usage status of malformed `create` JSON, before
@@ -411,27 +449,40 @@ fn metadata_consumers() {
 }
 
 #[test]
-fn indexers_schema_without_a_match_is_empty() {
+fn a_schema_template_feeds_create() {
+    for kind in [
+        indexer(),
+        download_client(),
+        import_list(),
+        notification(),
+        metadata(),
+    ] {
+        kind.schema_feeds_create();
+    }
+}
+
+#[test]
+fn indexers_schema_without_a_match_is_an_error() {
     indexer().schema_no_match();
 }
 
 #[test]
-fn download_clients_schema_without_a_match_is_empty() {
+fn download_clients_schema_without_a_match_is_an_error() {
     download_client().schema_no_match();
 }
 
 #[test]
-fn import_lists_schema_without_a_match_is_empty() {
+fn import_lists_schema_without_a_match_is_an_error() {
     import_list().schema_no_match();
 }
 
 #[test]
-fn notifications_schema_without_a_match_is_empty() {
+fn notifications_schema_without_a_match_is_an_error() {
     notification().schema_no_match();
 }
 
 #[test]
-fn metadata_schema_without_a_match_is_empty() {
+fn metadata_schema_without_a_match_is_an_error() {
     metadata().schema_no_match();
 }
 

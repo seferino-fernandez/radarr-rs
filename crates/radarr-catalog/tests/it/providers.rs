@@ -29,7 +29,7 @@ macro_rules! kind_tests {
             }
 
             #[tokio::test]
-            async fn schema_keeps_only_the_named_implementation() {
+            async fn schema_shows_the_one_template_of_a_named_implementation() {
                 let (server, client) = common::start();
                 let path = format!("{ROUTE}/schema");
                 common::ok(
@@ -44,7 +44,33 @@ macro_rules! kind_tests {
                     .unwrap();
 
                 assert_eq!(common::received(&server), [sent("GET", &path, &[])]);
-                assert_eq!(output, json!([{ "implementation": "Beta" }]));
+                assert_eq!(output, json!({ "implementation": "Beta" }));
+            }
+
+            #[tokio::test]
+            async fn schema_refuses_a_name_without_exactly_one_template() {
+                for (templates, reason) in [
+                    (
+                        json!([{ "implementation": "Alpha" }, { "implementation": "Beta" }]),
+                        "implementation is named \"gamma\"; the known ones are Alpha, Beta",
+                    ),
+                    (
+                        json!([{ "implementation": "Gamma" }, { "implementation": "GAMMA" }]),
+                        "templates match \"gamma\": Gamma, GAMMA",
+                    ),
+                ] {
+                    let (server, client) = common::start();
+                    common::ok(&server, "GET", &format!("{ROUTE}/schema"), &templates);
+
+                    let error = Schema::<$kind>::handle(&client, Some("gamma".to_owned()))
+                        .await
+                        .unwrap_err();
+
+                    let radarr_core::Error::Unmatched { message } = error else {
+                        panic!("{error:?}");
+                    };
+                    assert!(message.ends_with(reason), "{message}");
+                }
             }
 
             #[tokio::test]

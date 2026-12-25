@@ -5,9 +5,9 @@ use radarr_core::providers::{ForceSave, ProviderId, ProviderResource};
 
 use super::{BulkCatalogueKind, CatalogueKind, ProviderEdit};
 use crate::operation::needs_ids;
-use crate::question::named;
+use crate::question::{named, quoted};
 use crate::views::{ProviderTest, ProviderTestOutcome};
-use crate::{Operation, Policy, Receipt, Spec, views};
+use crate::{Items, Operation, Policy, Receipt, Spec, views};
 
 macro_rules! operations {
     ($($(#[$doc:meta])* $name:ident;)+) => {$(
@@ -22,8 +22,8 @@ operations! {
     List;
     /// Shows one provider.
     Get;
-    /// Lists one kind's implementation templates, optionally only one
-    /// implementation's.
+    /// Lists one kind's implementation templates, or shows the one of a named
+    /// implementation.
     Schema;
     /// Creates a provider.
     Create;
@@ -67,7 +67,7 @@ impl<K: CatalogueKind> Operation for Get<K> {
 
 impl<K: CatalogueKind> Operation for Schema<K> {
     type Params = Option<String>;
-    type Output = Vec<K::Resource>;
+    type Output = Templates<K::Resource>;
     const SPEC: Spec =
         K::VERBS
             .schema
@@ -76,17 +76,67 @@ impl<K: CatalogueKind> Operation for Schema<K> {
     async fn call(
         client: &RadarrClient,
         implementation: Option<String>,
-    ) -> radarr_core::Result<Vec<K::Resource>> {
-        let mut templates = client.providers::<K>().schema().await?;
-        if let Some(wanted) = implementation {
-            templates.retain(|template| {
+    ) -> radarr_core::Result<Templates<K::Resource>> {
+        let templates = client.providers::<K>().schema().await?;
+        let Some(wanted) = implementation else {
+            return Ok(Templates::All(templates));
+        };
+        let (mut matching, others): (Vec<_>, Vec<_>) =
+            templates.into_iter().partition(|template| {
                 template
                     .implementation()
                     .is_some_and(|name| name.eq_ignore_ascii_case(&wanted))
             });
-        }
-        Ok(templates)
+        let message = match (matching.pop(), matching.as_slice()) {
+            (Some(template), []) => return Ok(Templates::One(template)),
+            (Some(last), _) => {
+                matching.push(last);
+                format!(
+                    "{} {} templates match {}: {}",
+                    matching.len(),
+                    K::NOUN,
+                    quoted(&wanted),
+                    implementations(&matching)
+                )
+            }
+            (None, _) => format!(
+                "no {} implementation is named {}; the known ones are {}",
+                K::NOUN,
+                quoted(&wanted),
+                implementations(&others)
+            ),
+        };
+        Err(radarr_core::Error::Unmatched { message })
     }
+}
+
+/// The templates [`Schema`] returns. Serializes as the list, or as the one
+/// object that [`Create`] takes.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(untagged)]
+pub enum Templates<R> {
+    /// Every template of the kind.
+    All(Vec<R>),
+    /// The template of the named implementation.
+    One(R),
+}
+
+impl<R> From<Templates<R>> for Items<R> {
+    fn from(templates: Templates<R>) -> Self {
+        match templates {
+            Templates::All(templates) => templates.into(),
+            Templates::One(template) => vec![template].into(),
+        }
+    }
+}
+
+/// The implementation names of `templates`, separated by commas.
+fn implementations<R: ProviderResource>(templates: &[R]) -> String {
+    let names: Vec<&str> = templates
+        .iter()
+        .filter_map(ProviderResource::implementation)
+        .collect();
+    names.join(", ")
 }
 
 impl<K: CatalogueKind> Operation for Create<K> {
