@@ -21,6 +21,21 @@ async fn release_search_sends_movie_id() {
 }
 
 #[tokio::test]
+async fn release_search_keeps_every_digit_of_a_decimal() {
+    let (server, client) = common::server();
+    let release = r#"{"ageHours":13576.425653205173,"futureScore":13576.425653205173}"#;
+    server.respond(
+        Method::GET,
+        "/api/v3/release",
+        Canned::status(200).text(format!("[{release}]")),
+    );
+
+    let releases = client.releases().search(common::id(5)).await.unwrap();
+
+    assert_eq!(serde_json::to_string(&releases[0]).unwrap(), release);
+}
+
+#[tokio::test]
 async fn release_search_types_history_grabbed_and_failed() {
     let (server, client) = common::server();
     server.respond(
