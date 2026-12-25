@@ -72,6 +72,7 @@ fn accepted(reader: &mut dyn BufRead) -> io::Result<bool> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::process::ExitCode;
 
     use super::*;
@@ -119,7 +120,7 @@ mod tests {
         for answer in ["n\n", "\n", "nope\n", ""] {
             let (result, _prompt) = ask(false, answer, true);
             let error = result.unwrap_err();
-            assert!(matches!(error, CliError::Aborted), "{answer:?}");
+            assert_matches!(error, CliError::Aborted, "{answer:?}");
             assert_eq!(error.exit_code(), ExitCode::FAILURE);
         }
     }

@@ -54,10 +54,12 @@ pub(super) fn render(error: &Error) -> String {
     if matches!(error, Error::Cancelled) {
         return CANCELLED.to_owned();
     }
-    let message = match error {
-        Error::Api(api) => api_message(api),
-        Error::Http(_) => transport_message(error),
-        _ => error.public_message().into_owned(),
+    let message = if let Error::Api(api) = error {
+        api_message(api)
+    } else if let Error::Http(_) = error {
+        transport_message(error)
+    } else {
+        error.public_message().into_owned()
     };
     if error.is_not_found() {
         format!("{NOT_FOUND}{message}")
@@ -349,7 +351,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_transport_error_without_a_known_name_shows_the_librarys_words() {
+    async fn a_transport_error_without_a_known_name_shows_what_the_http_library_says() {
         // The two ways to mix up a plain and a TLS port.
         for (scheme, reply, cause) in [
             (

@@ -127,7 +127,7 @@ impl<O: CliOperation> Prepared for Ready<O> {
     ) -> Pin<Box<dyn Future<Output = CliResult<Outcome>> + 'a>> {
         Box::pin(async move {
             let data = O::handle(client, self.params).await.map_err(|error| {
-                // The client refuses input before sending anything.
+                // The client refused the input.
                 if matches!(error, radarr_core::Error::InvalidInput { .. }) {
                     unusable_input(&Failure::Core(error))
                 } else {

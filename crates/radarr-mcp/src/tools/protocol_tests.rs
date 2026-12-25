@@ -511,17 +511,17 @@ async fn a_call_cancelled_while_it_reads_never_sends_its_change() {
 
     for (tool, arguments, read, found) in reads_before_writes() {
         let call = client.begin(tool, &arguments).await;
-        let (socket, first) = accept(&listener).await;
+        let (reading, first) = accept(&listener).await;
         assert!(first.starts_with(read), "{tool}: {first}");
         client.cancel(call).await;
-        answer(socket, &found.to_string()).await;
+        answer(reading, &found.to_string()).await;
 
         // The next requests belong to the next calls, not to the cancelled one.
         for _ in 0..2 {
             let list = client.begin("radarr_list_tags", &json!({})).await;
-            let (socket, next) = accept(&listener).await;
+            let (listing, next) = accept(&listener).await;
             assert_eq!(next, "GET /api/v3/tag", "after a cancelled {tool}");
-            answer(socket, "[]").await;
+            answer(listing, "[]").await;
             client.response(list).await;
         }
     }

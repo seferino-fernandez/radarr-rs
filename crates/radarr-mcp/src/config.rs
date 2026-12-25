@@ -121,6 +121,8 @@ fn apply_mcp_env(mcp: &mut McpConfig, env: &impl Env) -> Result<(), ConfigError>
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use radarr_core::Error;
     use radarr_core::env::MapEnv;
@@ -162,12 +164,9 @@ mod tests {
         assert_eq!(config.mcp.confirm_destructive, ConfirmDestructive::Require);
 
         let err = load("[mcp]\nconfirm_destructive = true\n", &MapEnv::new()).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                Error::Config(ConfigError::InvalidExtension { table: "mcp", .. })
-            ),
-            "{err:?}"
+        assert_matches!(
+            err,
+            Error::Config(ConfigError::InvalidExtension { table: "mcp", .. })
         );
     }
 
