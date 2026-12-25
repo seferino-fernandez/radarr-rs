@@ -147,10 +147,7 @@ async fn update_puts_to_the_body_id_and_parses_the_202() {
     assert_eq!(result.movie_id, Some(common::id(1)));
     assert_eq!(result.release_group, Some("FLUX".to_owned()));
     assert_eq!(result.edition, Some("Director's Cut".to_owned()));
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::MovieFileResource>(updated).unwrap()
-    );
+    common::assert_decoded(&result, &updated);
     common::assert_query(&server, "PUT", "/api/v3/moviefile/101", &[]);
     common::assert_body(
         &server,
@@ -218,10 +215,7 @@ async fn bulk_update_puts_the_array_and_returns_the_parsed_array() {
         .map(|file| file.movie_id.map(i32::from))
         .collect();
     assert_eq!(movies, [Some(1), Some(2)]);
-    assert_eq!(
-        updated,
-        serde_json::from_value::<Vec<models::MovieFileResource>>(response).unwrap()
-    );
+    common::assert_decoded(&updated, &response);
     common::assert_query(&server, "PUT", "/api/v3/moviefile/bulk", &[]);
     common::assert_body(
         &server,

@@ -1,0 +1,22 @@
+{
+  "parent": "/",
+  "directories": [
+    {
+      "type": "folder",
+      "name": "movies",
+      "path": "/movies/",
+      "size": 0,
+      "lastModified": "2024-03-01T10:20:30Z"
+    }
+  ],
+  "files": [
+    {
+      "type": "file",
+      "name": "heat.mkv",
+      "path": "/heat.mkv",
+      "extension": ".mkv",
+      "size": 8589934592,
+      "lastModified": "2024-05-01T12:30:00Z"
+    }
+  ]
+}

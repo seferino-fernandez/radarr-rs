@@ -1,0 +1,21 @@
+{
+  "id": 1,
+  "version": "5.3.6.8612",
+  "branch": "master",
+  "releaseDate": "2024-05-01T12:30:00Z",
+  "fileName": "Radarr.master.5.3.6.8612.linux-core-x64.tar.gz",
+  "url": "https://update.example/radarr.tar.gz",
+  "installed": false,
+  "installedOn": "2024-05-01T12:30:00Z",
+  "installable": true,
+  "latest": true,
+  "changes": {
+    "new": [
+      "Show the release source"
+    ],
+    "fixed": [
+      "Parse edition names"
+    ]
+  },
+  "hash": "9f86d081884c7d65"
+}

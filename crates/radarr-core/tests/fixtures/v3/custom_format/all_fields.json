@@ -1,0 +1,28 @@
+{
+  "id": 3,
+  "name": "HEVC",
+  "includeCustomFormatWhenRenaming": false,
+  "specifications": [
+    {
+      "id": 1,
+      "name": "HEVC",
+      "implementation": "ReleaseTitleSpecification",
+      "implementationName": "Release Title",
+      "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
+      "negate": false,
+      "required": true,
+      "fields": [
+        {
+          "name": "value",
+          "value": "[xh]265"
+        }
+      ],
+      "presets": [
+        {
+          "name": "x265",
+          "implementation": "ReleaseTitleSpecification"
+        }
+      ]
+    }
+  ]
+}

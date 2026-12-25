@@ -1,8 +1,8 @@
 use crate::common;
 
+use radarr_core::Method;
 use radarr_core::providers::Indexer;
 use radarr_core::testing::Canned;
-use radarr_core::{Method, models};
 
 #[tokio::test]
 async fn indexers_list_parses_collection() {
@@ -14,13 +14,12 @@ async fn indexers_list_parses_collection() {
     );
 
     let indexers = client.providers::<Indexer>().list().await.unwrap();
-    assert_eq!(
-        indexers,
-        serde_json::from_value::<Vec<models::IndexerResource>>(serde_json::json!([
+    common::assert_decoded(
+        &indexers,
+        &serde_json::json!([
             {"id": 1, "name": "Newznab", "implementation": "Newznab", "protocol": "usenet"},
             {"id": 2, "name": "Rarbg", "implementation": "Torznab", "protocol": "torrent"}
-        ]))
-        .unwrap()
+        ]),
     );
     assert_eq!(indexers.len(), 2);
     assert_eq!(indexers[0].name, Some("Newznab".to_string()));
@@ -41,14 +40,13 @@ async fn indexer_get_stays_faithful_to_raw_secret() {
         .get(common::id(1))
         .await
         .unwrap();
-    assert_eq!(
-        indexer,
-        serde_json::from_value::<models::IndexerResource>(serde_json::json!({
+    common::assert_decoded(
+        &indexer,
+        &serde_json::json!({
             "id": 1,
             "name": "Newznab",
             "fields": [{"name": "apiKey", "value": "secret", "privacy": "apiKey"}]
-        }))
-        .unwrap()
+        }),
     );
     let fields = indexer.fields.unwrap();
     assert_eq!(fields[0].value, Some(serde_json::json!("secret")));
@@ -65,10 +63,13 @@ async fn indexer_schema_parses_templates() {
     );
 
     let templates = client.providers::<Indexer>().schema().await.unwrap();
-    assert_eq!(templates, serde_json::from_value::<Vec<models::IndexerResource>>(serde_json::json!([
+    common::assert_decoded(
+        &templates,
+        &serde_json::json!([
             {"implementation": "Newznab", "configContract": "NewznabSettings", "protocol": "usenet"},
             {"implementation": "Torznab", "configContract": "TorznabSettings", "protocol": "torrent"}
-        ])).unwrap());
+        ]),
+    );
     assert_eq!(templates.len(), 2);
     assert_eq!(templates[0].implementation, Some("Newznab".to_string()));
     common::assert_query(&server, "GET", "/api/v3/indexer/schema", &[]);

@@ -530,8 +530,6 @@ async fn media_management_config_set_round_trips() {
     let server = radarr_core::testing::InMemory::new();
     let fixture = serde_json::json!({"id": 1, "copyUsingHardlinks": true});
     let response = serde_json::json!({"id": 1, "copyUsingHardlinks": false});
-    let expected: models::MediaManagementConfigResource =
-        serde_json::from_value(response.clone()).unwrap();
     server.respond(
         Method::PUT,
         "/api/v3/config/mediamanagement/1",
@@ -543,7 +541,7 @@ async fn media_management_config_set_round_trips() {
         .set::<config::MediaManagement>(serde_json::from_value(fixture).unwrap())
         .await
         .unwrap();
-    assert_eq!(result, expected);
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "PUT", "/api/v3/config/mediamanagement/1", &[]);
     common::assert_body(
         &server,
@@ -557,7 +555,6 @@ async fn media_management_config_set_round_trips() {
 async fn indexer_config_round_trips() {
     let server = radarr_core::testing::InMemory::new();
     let fixture = common::fixture("indexer_config/minimal");
-    let expected: models::IndexerConfigResource = serde_json::from_value(fixture.clone()).unwrap();
     server.respond(
         Method::GET,
         "/api/v3/config/indexer",
@@ -568,7 +565,7 @@ async fn indexer_config_round_trips() {
         .get::<config::Indexer>()
         .await
         .unwrap();
-    assert_eq!(result, expected);
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/config/indexer", &[]);
 }
 
@@ -578,7 +575,6 @@ async fn indexer_config_set_round_trips() {
     let fixture = common::fixture("indexer_config/minimal");
     let mut response = fixture.clone();
     response["maximumSize"] = 200.into();
-    let expected: models::IndexerConfigResource = serde_json::from_value(response.clone()).unwrap();
     server.respond(
         Method::PUT,
         "/api/v3/config/indexer/1",
@@ -590,7 +586,7 @@ async fn indexer_config_set_round_trips() {
         .set::<config::Indexer>(serde_json::from_value(fixture).unwrap())
         .await
         .unwrap();
-    assert_eq!(result, expected);
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "PUT", "/api/v3/config/indexer/1", &[]);
     common::assert_body(
         &server,
@@ -604,8 +600,6 @@ async fn indexer_config_set_round_trips() {
 async fn download_client_config_round_trips() {
     let server = radarr_core::testing::InMemory::new();
     let fixture = common::fixture("download_client_config/minimal");
-    let expected: models::DownloadClientConfigResource =
-        serde_json::from_value(fixture.clone()).unwrap();
     server.respond(
         Method::GET,
         "/api/v3/config/downloadclient",
@@ -616,7 +610,7 @@ async fn download_client_config_round_trips() {
         .get::<config::DownloadClient>()
         .await
         .unwrap();
-    assert_eq!(result, expected);
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/config/downloadclient", &[]);
 }
 
@@ -626,8 +620,6 @@ async fn download_client_config_set_round_trips() {
     let fixture = common::fixture("download_client_config/minimal");
     let mut response = fixture.clone();
     response["checkForFinishedDownloadInterval"] = 60.into();
-    let expected: models::DownloadClientConfigResource =
-        serde_json::from_value(response.clone()).unwrap();
     server.respond(
         Method::PUT,
         "/api/v3/config/downloadclient/1",
@@ -639,7 +631,7 @@ async fn download_client_config_set_round_trips() {
         .set::<config::DownloadClient>(serde_json::from_value(fixture).unwrap())
         .await
         .unwrap();
-    assert_eq!(result, expected);
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "PUT", "/api/v3/config/downloadclient/1", &[]);
     common::assert_body(
         &server,
@@ -653,8 +645,6 @@ async fn download_client_config_set_round_trips() {
 async fn import_list_config_round_trips() {
     let server = radarr_core::testing::InMemory::new();
     let fixture = common::fixture("import_list_config/minimal");
-    let expected: models::ImportListConfigResource =
-        serde_json::from_value(fixture.clone()).unwrap();
     server.respond(
         Method::GET,
         "/api/v3/config/importlist",
@@ -665,7 +655,7 @@ async fn import_list_config_round_trips() {
         .get::<config::ImportList>()
         .await
         .unwrap();
-    assert_eq!(result, expected);
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/config/importlist", &[]);
 }
 
@@ -675,8 +665,6 @@ async fn import_list_config_set_round_trips() {
     let fixture = common::fixture("import_list_config/minimal");
     let mut response = fixture.clone();
     response["listSyncLevel"] = "logOnly".into();
-    let expected: models::ImportListConfigResource =
-        serde_json::from_value(response.clone()).unwrap();
     server.respond(
         Method::PUT,
         "/api/v3/config/importlist/1",
@@ -688,7 +676,7 @@ async fn import_list_config_set_round_trips() {
         .set::<config::ImportList>(serde_json::from_value(fixture).unwrap())
         .await
         .unwrap();
-    assert_eq!(result, expected);
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "PUT", "/api/v3/config/importlist/1", &[]);
     common::assert_body(
         &server,

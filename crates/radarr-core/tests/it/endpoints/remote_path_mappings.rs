@@ -16,12 +16,9 @@ async fn remote_path_mappings_get_parses() {
         .list()
         .await
         .unwrap();
-    assert_eq!(
-        mappings,
-        serde_json::from_value::<Vec<models::RemotePathMappingResource>>(common::fixture(
-            "remote_path_mapping_list/two_hosts"
-        ))
-        .unwrap()
+    common::assert_decoded(
+        &mappings,
+        &common::fixture("remote_path_mapping_list/two_hosts"),
     );
     assert_eq!(mappings.len(), 2);
     assert_eq!(mappings[1].id, Some(common::id(1)));
@@ -41,13 +38,7 @@ async fn remote_path_mapping_get_parses() {
         .get(common::id(5))
         .await
         .unwrap();
-    assert_eq!(
-        mapping,
-        serde_json::from_value::<models::RemotePathMappingResource>(common::fixture(
-            "remote_path_mapping/nas"
-        ))
-        .unwrap()
-    );
+    common::assert_decoded(&mapping, &common::fixture("remote_path_mapping/nas"));
     assert_eq!(mapping.id, Some(common::id(5)));
     common::assert_query(&server, "GET", "/api/v3/remotepathmapping/5", &[]);
 }
@@ -71,13 +62,7 @@ async fn remote_path_mapping_add_sends_body() {
         .create(res)
         .await
         .unwrap();
-    assert_eq!(
-        created,
-        serde_json::from_value::<models::RemotePathMappingResource>(common::fixture(
-            "remote_path_mapping/nas"
-        ))
-        .unwrap()
-    );
+    common::assert_decoded(&created, &common::fixture("remote_path_mapping/nas"));
     assert_eq!(created.id, Some(common::id(5)));
     common::assert_query(&server, "POST", "/api/v3/remotepathmapping", &[]);
     common::assert_body(
@@ -110,12 +95,9 @@ async fn remote_path_mapping_update_sends_body() {
         .update(common::id(5), res)
         .await
         .unwrap();
-    assert_eq!(
-        updated,
-        serde_json::from_value::<models::RemotePathMappingResource>(common::fixture(
-            "remote_path_mapping/renamed_host"
-        ))
-        .unwrap()
+    common::assert_decoded(
+        &updated,
+        &common::fixture("remote_path_mapping/renamed_host"),
     );
     assert_eq!(updated.local_path, Some("/mnt/dl2".to_string()));
     common::assert_query(&server, "PUT", "/api/v3/remotepathmapping/5", &[]);
@@ -151,12 +133,11 @@ async fn remote_path_mapping_update_replaces_a_different_body_id() {
         .update(common::id(5), res)
         .await
         .unwrap();
-    assert_eq!(
-        updated,
-        serde_json::from_value::<models::RemotePathMappingResource>(serde_json::json!({
+    common::assert_decoded(
+        &updated,
+        &serde_json::json!({
             "id": 9, "host": "nas.example.test", "remotePath": "/downloads", "localPath": "/mnt/dl2"
-        }))
-        .unwrap()
+        }),
     );
     assert_eq!(updated.local_path, Some("/mnt/dl2".to_string()));
     common::assert_query(&server, "PUT", "/api/v3/remotepathmapping/5", &[]);
@@ -190,12 +171,9 @@ async fn remote_path_mapping_update_fills_an_absent_body_id() {
         .update(common::id(5), res)
         .await
         .unwrap();
-    assert_eq!(
-        updated,
-        serde_json::from_value::<models::RemotePathMappingResource>(common::fixture(
-            "remote_path_mapping/renamed_host"
-        ))
-        .unwrap()
+    common::assert_decoded(
+        &updated,
+        &common::fixture("remote_path_mapping/renamed_host"),
     );
     assert_eq!(updated.local_path, Some("/mnt/dl2".to_string()));
     common::assert_query(&server, "PUT", "/api/v3/remotepathmapping/5", &[]);

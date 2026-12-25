@@ -10,10 +10,7 @@ async fn collection_get_decodes_response() {
     server.respond(Method::GET, "/api/v3/collection/5", Canned::json(&response));
 
     let result = client.collections().get(common::id(5)).await.unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::CollectionResource>(response).unwrap()
-    );
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "GET", "/api/v3/collection/5", &[]);
     assert_eq!(
         common::sent_to(&server, &Method::GET, "/api/v3/collection/5").len(),
@@ -29,10 +26,7 @@ async fn collections_without_tmdb_id_sends_no_query() {
     server.respond(Method::GET, "/api/v3/collection", Canned::json(&response));
 
     let result = client.collections().list(None).await.unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::CollectionResource>>(response).unwrap()
-    );
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "GET", "/api/v3/collection", &[]);
     assert_eq!(
         common::sent_to(&server, &Method::GET, "/api/v3/collection").len(),
@@ -56,10 +50,7 @@ async fn collections_get_parses_collection() {
         .unwrap();
     assert_eq!(collections.len(), 1);
     assert_eq!(collections[0].tmdb_id, Some(common::id(949)));
-    assert_eq!(
-        collections,
-        serde_json::from_value::<Vec<models::CollectionResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&collections, &fixture);
     common::assert_query(&server, "GET", "/api/v3/collection", &[("tmdbId", "949")]);
 }
 
@@ -80,10 +71,7 @@ async fn collection_update_round_trips() {
         .await
         .unwrap();
     assert_eq!(updated.monitored, Some(false));
-    assert_eq!(
-        updated,
-        serde_json::from_value::<models::CollectionResource>(fixture).unwrap()
-    );
+    common::assert_decoded(&updated, &fixture);
     common::assert_query(&server, "PUT", "/api/v3/collection/5", &[]);
     common::assert_body(
         &server,
@@ -131,10 +119,7 @@ async fn collection_bulk_update_succeeds() {
         serde_json::from_value(serde_json::json!({ "collectionIds": [1, 2], "monitored": true }))
             .unwrap();
     let result = client.collections().bulk_edit(update).await.unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::CollectionResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "PUT", "/api/v3/collection", &[]);
     common::assert_body(
         &server,

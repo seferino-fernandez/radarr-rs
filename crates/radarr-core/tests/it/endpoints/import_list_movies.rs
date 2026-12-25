@@ -19,10 +19,7 @@ async fn import_list_movies_parses_hand_rolled_body() {
         .list(query)
         .await
         .unwrap();
-    assert_eq!(
-        movies,
-        serde_json::from_value::<Vec<models::ImportListMoviesResource>>(body.clone()).unwrap()
-    );
+    common::assert_decoded(&movies, &body);
     let written = serde_json::to_value(&movies).unwrap();
     for popularity in ["/0/popularity", "/0/collection/movies/0/popularity"] {
         assert_eq!(written.pointer(popularity), body.pointer(popularity));
@@ -122,10 +119,7 @@ async fn import_list_movies_add_sends_array() {
         ])
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "POST", "/api/v3/importlist/movie", &[]);
     common::assert_body(
         &server,
@@ -154,10 +148,7 @@ async fn import_list_movies_sends_opposite_flags() {
         })
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::ImportListMoviesResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(
         &server,
         "GET",

@@ -1,0 +1,38 @@
+{
+  "id": 5,
+  "name": "SABnzbd",
+  "fields": [
+    {
+      "order": 0,
+      "name": "url",
+      "label": "URL",
+      "value": "https://example.test",
+      "type": "textbox",
+      "advanced": false,
+      "privacy": "normal"
+    }
+  ],
+  "implementationName": "Sabnzbd",
+  "implementation": "Sabnzbd",
+  "configContract": "SabnzbdSettings",
+  "infoLink": "https://wiki.servarr.com/radarr/supported#sabnzbd",
+  "message": {
+    "message": "Needs an account",
+    "type": "warning"
+  },
+  "tags": [
+    2
+  ],
+  "presets": [
+    {
+      "name": "Preset",
+      "implementation": "Sabnzbd",
+      "configContract": "SabnzbdSettings"
+    }
+  ],
+  "enable": true,
+  "protocol": "usenet",
+  "priority": 1,
+  "removeCompletedDownloads": true,
+  "removeFailedDownloads": true
+}

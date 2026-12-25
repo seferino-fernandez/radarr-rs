@@ -15,10 +15,7 @@ async fn blocklist_movie_parses_records() {
     );
 
     let result = client.blocklist().for_movie(common::id(5)).await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<Vec<models::BlocklistResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -50,10 +47,7 @@ async fn blocklist_parses_records() {
             BlocklistQuery::default(),
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::BlocklistResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -218,10 +212,7 @@ async fn blocklist_omits_optional_queries() {
             BlocklistQuery::default(),
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::BlocklistResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(&server, "GET", "/api/v3/blocklist", &[]);
     assert_eq!(
         common::sent_to(&server, &Method::GET, "/api/v3/blocklist").len(),

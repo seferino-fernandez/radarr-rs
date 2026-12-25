@@ -1,0 +1,36 @@
+{
+  "id": 9,
+  "name": "Exclusion",
+  "fields": [
+    {
+      "order": 0,
+      "name": "url",
+      "label": "URL",
+      "value": "https://example.test",
+      "type": "textbox",
+      "advanced": false,
+      "privacy": "normal"
+    }
+  ],
+  "implementationName": "Exclusion",
+  "implementation": "Exclusion",
+  "configContract": "ExclusionSettings",
+  "infoLink": "https://wiki.servarr.com/radarr/supported#exclusion",
+  "message": {
+    "message": "Needs an account",
+    "type": "warning"
+  },
+  "tags": [
+    2
+  ],
+  "presets": [
+    {
+      "name": "Preset",
+      "implementation": "Exclusion",
+      "configContract": "ExclusionSettings"
+    }
+  ],
+  "tmdbId": 155,
+  "movieTitle": "The Dark Knight",
+  "movieYear": 2008
+}

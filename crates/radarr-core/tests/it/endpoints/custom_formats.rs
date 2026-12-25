@@ -12,10 +12,7 @@ async fn custom_formats_get_parses_collection() {
     server.respond(Method::GET, "/api/v3/customformat", Canned::json(&fixture));
 
     let formats = client.custom_formats().list().await.unwrap();
-    assert_eq!(
-        formats,
-        serde_json::from_value::<Vec<models::CustomFormatResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&formats, &fixture);
     common::assert_query(&server, "GET", "/api/v3/customformat", &[]);
 }
 

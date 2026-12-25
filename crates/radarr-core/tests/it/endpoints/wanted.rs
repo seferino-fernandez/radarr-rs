@@ -27,10 +27,7 @@ async fn wanted_missing_parses_records() {
             },
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -70,10 +67,7 @@ async fn wanted_cutoff_parses_records() {
             },
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -110,10 +104,7 @@ async fn wanted_missing_omits_optional_queries() {
             radarr_core::client::WantedQuery::default(),
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(&server, "GET", "/api/v3/wanted/missing", &[]);
     assert_eq!(
         common::sent_to(&server, &Method::GET, "/api/v3/wanted/missing").len(),
@@ -135,10 +126,7 @@ async fn wanted_cutoff_omits_optional_queries() {
             radarr_core::client::WantedQuery::default(),
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(&server, "GET", "/api/v3/wanted/cutoff", &[]);
     assert_eq!(
         common::sent_to(&server, &Method::GET, "/api/v3/wanted/cutoff").len(),

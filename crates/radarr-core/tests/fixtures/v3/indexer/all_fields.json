@@ -1,0 +1,61 @@
+{
+  "id": 7,
+  "name": "NZBgeek",
+  "fields": [
+    {
+      "order": 0,
+      "name": "categories",
+      "label": "Categories",
+      "unit": "seconds",
+      "helpText": "Categories to search",
+      "helpTextWarning": "At least one is needed",
+      "helpLink": "https://wiki.servarr.com/radarr/settings",
+      "value": [
+        2000
+      ],
+      "type": "select",
+      "advanced": true,
+      "selectOptions": [
+        {
+          "value": 2000,
+          "name": "Movies",
+          "order": 1,
+          "hint": "(2000)",
+          "dividerAfter": true
+        }
+      ],
+      "selectOptionsProviderAction": "newznabCategories",
+      "section": "search",
+      "hidden": "hiddenIfNotSet",
+      "privacy": "normal",
+      "placeholder": "2000",
+      "isFloat": false
+    }
+  ],
+  "implementationName": "Newznab",
+  "implementation": "Newznab",
+  "configContract": "NewznabSettings",
+  "infoLink": "https://wiki.servarr.com/radarr/supported#newznab",
+  "message": {
+    "message": "Needs an account",
+    "type": "warning"
+  },
+  "tags": [
+    2
+  ],
+  "presets": [
+    {
+      "name": "Preset",
+      "implementation": "Newznab",
+      "configContract": "NewznabSettings"
+    }
+  ],
+  "enableRss": true,
+  "enableAutomaticSearch": true,
+  "enableInteractiveSearch": true,
+  "supportsRss": true,
+  "supportsSearch": true,
+  "protocol": "usenet",
+  "priority": 25,
+  "downloadClientId": 5
+}

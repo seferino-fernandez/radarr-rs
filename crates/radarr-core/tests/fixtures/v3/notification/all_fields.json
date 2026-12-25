@@ -1,0 +1,60 @@
+{
+  "id": 4,
+  "name": "Discord",
+  "fields": [
+    {
+      "order": 0,
+      "name": "url",
+      "label": "URL",
+      "value": "https://example.test",
+      "type": "textbox",
+      "advanced": false,
+      "privacy": "normal"
+    }
+  ],
+  "implementationName": "Discord",
+  "implementation": "Discord",
+  "configContract": "DiscordSettings",
+  "infoLink": "https://wiki.servarr.com/radarr/supported#discord",
+  "message": {
+    "message": "Needs an account",
+    "type": "warning"
+  },
+  "tags": [
+    2
+  ],
+  "presets": [
+    {
+      "name": "Preset",
+      "implementation": "Discord",
+      "configContract": "DiscordSettings"
+    }
+  ],
+  "link": "https://discord.com",
+  "onGrab": true,
+  "onDownload": true,
+  "onUpgrade": true,
+  "onRename": false,
+  "onMovieAdded": true,
+  "onMovieDelete": false,
+  "onMovieFileDelete": false,
+  "onMovieFileDeleteForUpgrade": false,
+  "onHealthIssue": true,
+  "includeHealthWarnings": false,
+  "onHealthRestored": true,
+  "onApplicationUpdate": false,
+  "onManualInteractionRequired": true,
+  "supportsOnGrab": true,
+  "supportsOnDownload": true,
+  "supportsOnUpgrade": true,
+  "supportsOnRename": true,
+  "supportsOnMovieAdded": true,
+  "supportsOnMovieDelete": true,
+  "supportsOnMovieFileDelete": true,
+  "supportsOnMovieFileDeleteForUpgrade": true,
+  "supportsOnHealthIssue": true,
+  "supportsOnHealthRestored": true,
+  "supportsOnApplicationUpdate": true,
+  "supportsOnManualInteractionRequired": true,
+  "testCommand": "/scripts/test.sh"
+}

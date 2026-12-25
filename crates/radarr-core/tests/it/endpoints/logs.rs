@@ -146,10 +146,7 @@ async fn log_files_get_parses() {
     let files = common::client(&server).logs().files().await.unwrap();
     assert_eq!(files.len(), 2);
     assert_eq!(files[0].id, Some(1));
-    assert_eq!(
-        files,
-        serde_json::from_value::<Vec<models::LogFileResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&files, &fixture);
     common::assert_query(&server, "GET", "/api/v3/log/file", &[]);
 }
 
@@ -236,10 +233,7 @@ async fn update_log_files_get_parses() {
     let files = common::client(&server).logs().update_files().await.unwrap();
     assert_eq!(files.len(), 2);
     assert_eq!(files[0].id, Some(2));
-    assert_eq!(
-        files,
-        serde_json::from_value::<Vec<models::LogFileResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&files, &fixture);
     common::assert_query(&server, "GET", "/api/v3/log/file/update", &[]);
 }
 

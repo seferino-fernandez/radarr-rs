@@ -17,8 +17,7 @@ async fn root_folders_parses_list() {
     );
 
     let folders = common::client(&server).root_folders().list().await.unwrap();
-    let expected: Vec<models::RootFolderResource> = serde_json::from_value(fixture).unwrap();
-    assert_eq!(folders, expected);
+    common::assert_decoded(&folders, &fixture);
     common::assert_query(&server, "GET", "/api/v3/rootfolder", &[]);
 }
 

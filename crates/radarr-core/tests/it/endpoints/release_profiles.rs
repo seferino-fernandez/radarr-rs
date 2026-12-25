@@ -16,10 +16,7 @@ async fn release_profiles_get_parses_collection() {
     );
 
     let profiles = client.release_profiles().list().await.unwrap();
-    assert_eq!(
-        profiles,
-        serde_json::from_value::<Vec<models::ReleaseProfileResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&profiles, &fixture);
     common::assert_query(&server, "GET", "/api/v3/releaseprofile", &[]);
 }
 

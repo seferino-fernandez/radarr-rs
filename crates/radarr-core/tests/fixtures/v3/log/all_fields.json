@@ -1,0 +1,10 @@
+{
+  "id": 51,
+  "time": "2024-05-01T12:30:00Z",
+  "exception": "System.TimeoutException: The operation has timed out",
+  "exceptionType": "System.TimeoutException",
+  "level": "error",
+  "logger": "RssSyncService",
+  "message": "RSS sync failed",
+  "method": "Execute"
+}

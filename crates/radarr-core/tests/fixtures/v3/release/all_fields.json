@@ -1,0 +1,77 @@
+{
+  "id": 1,
+  "guid": "https://nzb.example/details/abc123",
+  "quality": {
+    "quality": {
+      "id": 7,
+      "name": "Bluray-1080p",
+      "source": "bluray",
+      "resolution": 1080,
+      "modifier": "none"
+    },
+    "revision": {
+      "version": 1,
+      "real": 0,
+      "isRepack": false
+    }
+  },
+  "customFormats": [
+    {
+      "id": 3,
+      "name": "HEVC"
+    }
+  ],
+  "customFormatScore": 50,
+  "history": {
+    "grabbed": "2024-03-01T10:20:30Z",
+    "failed": "2024-05-01T12:30:00Z"
+  },
+  "qualityWeight": 1501,
+  "age": 2,
+  "ageHours": 50.5,
+  "ageMinutes": 3030.25,
+  "size": 8589934592,
+  "indexerId": 7,
+  "indexer": "Cinema Tracker",
+  "releaseGroup": "GRP",
+  "subGroup": "SUBS",
+  "releaseHash": "1A2B3C4D",
+  "title": "Dune.Part.Two.2024.1080p",
+  "sceneSource": false,
+  "movieTitles": [
+    "Dune Part Two"
+  ],
+  "languages": [
+    {
+      "id": 1,
+      "name": "English"
+    }
+  ],
+  "mappedMovieId": 7,
+  "approved": false,
+  "temporarilyRejected": true,
+  "rejected": false,
+  "tmdbId": 693134,
+  "imdbId": 15239678,
+  "rejections": [
+    "Waiting for a better quality release"
+  ],
+  "publishDate": "2024-04-29T10:00:00Z",
+  "commentUrl": "https://tracker.example/details/1#comments",
+  "downloadUrl": "https://tracker.example/download/1",
+  "infoUrl": "https://tracker.example/details/1",
+  "movieRequested": true,
+  "downloadAllowed": true,
+  "releaseWeight": 12,
+  "edition": "Theatrical",
+  "magnetUrl": "magnet:?xt=urn:btih:abc",
+  "infoHash": "abc123def456",
+  "seeders": 120,
+  "leechers": 4,
+  "protocol": "torrent",
+  "indexerFlags": 1,
+  "movieId": 7,
+  "downloadClientId": 5,
+  "downloadClient": "qBittorrent",
+  "shouldOverride": false
+}

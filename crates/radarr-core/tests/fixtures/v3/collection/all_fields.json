@@ -1,0 +1,56 @@
+{
+  "id": 6,
+  "title": "Dune Collection",
+  "sortTitle": "dune collection",
+  "tmdbId": 726871,
+  "images": [
+    {
+      "coverType": "poster",
+      "url": "/MediaCover/7/poster.jpg",
+      "remoteUrl": "https://image.tmdb.org/t/p/original/dune2.jpg"
+    }
+  ],
+  "overview": "The films based on Frank Herbert's Dune.",
+  "monitored": true,
+  "rootFolderPath": "/movies",
+  "qualityProfileId": 4,
+  "searchOnAdd": false,
+  "minimumAvailability": "released",
+  "movies": [
+    {
+      "tmdbId": 693134,
+      "imdbId": "tt15239678",
+      "title": "Dune: Part Two",
+      "cleanTitle": "duneparttwo",
+      "sortTitle": "dune part two",
+      "status": "released",
+      "overview": "Paul Atreides joins the Fremen on Arrakis.",
+      "runtime": 167,
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "/MediaCover/7/poster.jpg",
+          "remoteUrl": "https://image.tmdb.org/t/p/original/dune2.jpg"
+        }
+      ],
+      "year": 2024,
+      "ratings": {
+        "tmdb": {
+          "votes": 7000,
+          "value": 8.2,
+          "type": "user"
+        }
+      },
+      "genres": [
+        "Science Fiction"
+      ],
+      "folder": "Dune Part Two (2024)",
+      "isExisting": true,
+      "isExcluded": false
+    }
+  ],
+  "missingMovies": 1,
+  "tags": [
+    2
+  ]
+}

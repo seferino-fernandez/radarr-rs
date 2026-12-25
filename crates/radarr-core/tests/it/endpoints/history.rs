@@ -49,10 +49,7 @@ async fn history_parses_null_and_non_string_data_values() {
             },
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::HistoryResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -89,10 +86,7 @@ async fn history_movie_parses_records() {
             },
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<Vec<models::HistoryResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -137,10 +131,7 @@ async fn history_omits_optional_queries() {
             },
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::HistoryResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",

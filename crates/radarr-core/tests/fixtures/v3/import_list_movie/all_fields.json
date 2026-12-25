@@ -1,0 +1,154 @@
+{
+  "id": 7,
+  "title": "Dune: Part Two",
+  "sortTitle": "dune part two",
+  "originalLanguage": {
+    "id": 1,
+    "name": "English"
+  },
+  "status": "released",
+  "overview": "Paul Atreides joins the Fremen on Arrakis.",
+  "inCinemas": "2024-02-27T00:00:00Z",
+  "physicalRelease": "2024-05-14T00:00:00Z",
+  "digitalRelease": "2024-04-16T00:00:00Z",
+  "images": [
+    {
+      "coverType": "poster",
+      "url": "/MediaCover/7/poster.jpg",
+      "remoteUrl": "https://image.tmdb.org/t/p/original/dune2.jpg"
+    }
+  ],
+  "website": "https://www.dunemovie.com",
+  "remotePoster": "https://image.tmdb.org/t/p/original/dune2.jpg",
+  "year": 2024,
+  "youTubeTrailerId": "Way9Dexny3w",
+  "studio": "Legendary Pictures",
+  "runtime": 167,
+  "imdbId": "tt15239678",
+  "tmdbId": 693134,
+  "folder": "Dune Part Two (2024)",
+  "certification": "PG-13",
+  "popularity": 120.5,
+  "genres": [
+    "Science Fiction",
+    "Adventure"
+  ],
+  "ratings": {
+    "tmdb": {
+      "votes": 7000,
+      "value": 8.2,
+      "type": "user"
+    }
+  },
+  "collection": {
+    "id": 6,
+    "title": "Dune Collection",
+    "cleanTitle": "dunecollection",
+    "sortTitle": "dune collection",
+    "tmdbId": 726871,
+    "overview": "The films based on Frank Herbert's Dune.",
+    "monitored": true,
+    "qualityProfileId": 4,
+    "rootFolderPath": "/movies",
+    "searchOnAdd": false,
+    "minimumAvailability": "released",
+    "lastInfoSync": "2024-03-01T10:20:30Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/7/poster.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/dune2.jpg"
+      }
+    ],
+    "added": "2024-03-01T10:20:30Z",
+    "movies": [
+      {
+        "id": 9,
+        "tmdbId": 438631,
+        "images": [
+          {
+            "coverType": "poster",
+            "url": "/MediaCover/7/poster.jpg",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/dune2.jpg"
+          }
+        ],
+        "genres": [
+          "Science Fiction"
+        ],
+        "keywords": [
+          "desert"
+        ],
+        "inCinemas": "2021-09-15T00:00:00Z",
+        "physicalRelease": "2022-01-11T00:00:00Z",
+        "digitalRelease": "2021-10-22T00:00:00Z",
+        "certification": "PG-13",
+        "year": 2021,
+        "ratings": {
+          "tmdb": {
+            "votes": 12000,
+            "value": 7.8,
+            "type": "user"
+          }
+        },
+        "collectionTmdbId": 726871,
+        "collectionTitle": "Dune Collection",
+        "lastInfoSync": "2024-03-01T10:20:30Z",
+        "runtime": 155,
+        "website": "https://www.dunemovie.com",
+        "imdbId": "tt1160419",
+        "title": "Dune",
+        "cleanTitle": "dune",
+        "sortTitle": "dune",
+        "status": "released",
+        "overview": "Paul Atreides travels to Arrakis.",
+        "alternativeTitles": [
+          {
+            "id": 21,
+            "sourceType": "tmdb",
+            "movieMetadataId": 9,
+            "title": "Dune: Part One",
+            "cleanTitle": "dunepartone"
+          }
+        ],
+        "translations": [
+          {
+            "id": 22,
+            "movieMetadataId": 9,
+            "title": "Dune : Première partie",
+            "cleanTitle": "dunepremierepartie",
+            "overview": "Paul Atréides part pour Arrakis.",
+            "language": {
+              "id": 2,
+              "name": "French"
+            }
+          }
+        ],
+        "secondaryYear": 2020,
+        "youTubeTrailerId": "8g18jFHCLXk",
+        "studio": "Legendary Pictures",
+        "originalTitle": "Dune",
+        "cleanOriginalTitle": "dune",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "recommendations": [
+          693134
+        ],
+        "popularity": 90.25,
+        "isRecentMovie": false
+      }
+    ],
+    "tags": [
+      2
+    ]
+  },
+  "isExcluded": false,
+  "isExisting": true,
+  "isTrending": true,
+  "isPopular": true,
+  "isRecommendation": false,
+  "lists": [
+    3
+  ]
+}

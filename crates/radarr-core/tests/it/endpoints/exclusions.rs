@@ -20,10 +20,7 @@ async fn exclusions_paged_parses_records() {
         sort_direction: Some(models::SortDirection::Descending),
     };
     let page = client.exclusions().page(paging).await.unwrap();
-    assert_eq!(
-        page,
-        serde_json::from_value::<models::Page<models::ImportListExclusionResource>>(reply).unwrap()
-    );
+    common::assert_decoded(&page, &reply);
     let records = page.records;
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].tmdb_id, Some(common::id(514_599)));
@@ -61,10 +58,7 @@ async fn exclusion_create_returns_assigned_id() {
         .create(exclusion)
         .await
         .unwrap();
-    assert_eq!(
-        created,
-        serde_json::from_value::<models::ImportListExclusionResource>(reply).unwrap()
-    );
+    common::assert_decoded(&created, &reply);
     assert_eq!(created.id, Some(common::id(8)));
     common::assert_query(&server, "POST", "/api/v3/exclusions", &[]);
     common::assert_body(
@@ -94,10 +88,7 @@ async fn exclusion_update_round_trips() {
         .update(common::id(8), exclusion)
         .await
         .unwrap();
-    assert_eq!(
-        updated,
-        serde_json::from_value::<models::ImportListExclusionResource>(reply).unwrap()
-    );
+    common::assert_decoded(&updated, &reply);
     assert_eq!(updated.movie_year, Some(2020));
     common::assert_query(&server, "PUT", "/api/v3/exclusions/8", &[]);
     common::assert_body(
@@ -162,10 +153,7 @@ async fn exclusion_bulk_add_succeeds() {
         .bulk_create(exclusions)
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::ImportListExclusionResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "POST", "/api/v3/exclusions/bulk", &[]);
     common::assert_body(
         &server,
@@ -226,10 +214,7 @@ async fn exclusion_get_parses_resource() {
         .get(common::id(13))
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::ImportListExclusionResource>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/exclusions/13", &[]);
 }
 
@@ -247,10 +232,6 @@ async fn exclusions_default_omits_paging() {
         .page(radarr_core::client::Paging::default())
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::Page<models::ImportListExclusionResource>>(fixture)
-            .unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/exclusions/paged", &[]);
 }

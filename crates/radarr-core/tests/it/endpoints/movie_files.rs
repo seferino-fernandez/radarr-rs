@@ -1,7 +1,7 @@
 use crate::common;
 
+use radarr_core::Method;
 use radarr_core::testing::Canned;
-use radarr_core::{Method, models};
 
 #[tokio::test]
 async fn movie_file_get_decodes_response() {
@@ -11,10 +11,7 @@ async fn movie_file_get_decodes_response() {
     server.respond(Method::GET, "/api/v3/moviefile/10", Canned::json(&response));
 
     let result = client.movie_files().get(common::id(10)).await.unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::MovieFileResource>(response).unwrap()
-    );
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "GET", "/api/v3/moviefile/10", &[]);
     assert_eq!(
         common::sent_to(&server, &Method::GET, "/api/v3/moviefile/10").len(),
@@ -56,9 +53,6 @@ async fn movie_file_list_queries_movie_id() {
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].movie_id, Some(common::id(5)));
     assert_eq!(files[0].size, Some(1_048_576));
-    assert_eq!(
-        files,
-        serde_json::from_value::<Vec<models::MovieFileResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&files, &fixture);
     common::assert_query(&server, "GET", "/api/v3/moviefile", &[("movieId", "5")]);
 }

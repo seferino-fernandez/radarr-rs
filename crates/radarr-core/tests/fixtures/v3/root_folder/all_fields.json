@@ -1,0 +1,13 @@
+{
+  "id": 3,
+  "path": "/movies",
+  "accessible": true,
+  "freeSpace": 1099511627776,
+  "unmappedFolders": [
+    {
+      "name": "Heat (1995)",
+      "path": "/movies/Heat (1995)",
+      "relativePath": "Heat (1995)"
+    }
+  ]
+}

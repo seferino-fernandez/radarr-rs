@@ -74,10 +74,7 @@ async fn updates_get_parses() {
     let updates = common::client(&server).system().updates().await.unwrap();
     assert_eq!(updates.len(), 2);
     assert_eq!(updates[0].version, Some("5.1".to_string()));
-    assert_eq!(
-        updates,
-        serde_json::from_value::<Vec<models::UpdateResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&updates, &fixture);
     common::assert_query(&server, "GET", "/api/v3/update", &[]);
 }
 
@@ -96,10 +93,7 @@ async fn tasks_get_parses() {
     let tasks = common::client(&server).system().tasks().await.unwrap();
     assert_eq!(tasks.len(), 2);
     assert_eq!(tasks[0].id, Some(common::id(1)));
-    assert_eq!(
-        tasks,
-        serde_json::from_value::<Vec<models::TaskResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&tasks, &fixture);
     common::assert_query(&server, "GET", "/api/v3/system/task", &[]);
 }
 
@@ -219,10 +213,7 @@ async fn health_parses_collection_in_server_order() {
         Canned::status(200).with_json(&fixture),
     );
     let result = common::client(&server).system().health().await.unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::HealthResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/health", &[]);
 }
 
@@ -239,9 +230,6 @@ async fn disk_space_parses_collection_in_server_order() {
         Canned::status(200).with_json(&fixture),
     );
     let result = common::client(&server).system().disk_space().await.unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::DiskSpaceResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/diskspace", &[]);
 }

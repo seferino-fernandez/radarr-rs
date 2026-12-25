@@ -1,7 +1,7 @@
 use crate::common;
 
+use radarr_core::Method;
 use radarr_core::testing::Canned;
-use radarr_core::{Method, models};
 
 #[tokio::test]
 async fn calendar_sends_bounds_and_parses_movies() {
@@ -18,10 +18,7 @@ async fn calendar_sends_bounds_and_parses_movies() {
             ..Default::default()
         })
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -52,10 +49,7 @@ async fn calendar_omits_optional_queries() {
             ..Default::default()
         })
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",

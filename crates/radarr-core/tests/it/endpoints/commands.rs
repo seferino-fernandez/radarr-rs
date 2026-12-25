@@ -12,10 +12,7 @@ async fn command_list_parses_resources() {
     let cmds = client.commands().list().await.unwrap();
     assert_eq!(cmds.len(), 2);
     assert_eq!(cmds[0].id, Some(common::id(1)));
-    assert_eq!(
-        cmds,
-        serde_json::from_value::<Vec<models::CommandResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&cmds, &fixture);
     common::assert_query(&server, "GET", "/api/v3/command", &[]);
 }
 

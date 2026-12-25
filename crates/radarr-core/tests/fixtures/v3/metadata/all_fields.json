@@ -1,0 +1,34 @@
+{
+  "id": 1,
+  "name": "Kodi (XBMC) / Emby",
+  "fields": [
+    {
+      "order": 0,
+      "name": "url",
+      "label": "URL",
+      "value": "https://example.test",
+      "type": "textbox",
+      "advanced": false,
+      "privacy": "normal"
+    }
+  ],
+  "implementationName": "XbmcMetadata",
+  "implementation": "XbmcMetadata",
+  "configContract": "XbmcMetadataSettings",
+  "infoLink": "https://wiki.servarr.com/radarr/supported#xbmcmetadata",
+  "message": {
+    "message": "Needs an account",
+    "type": "warning"
+  },
+  "tags": [
+    2
+  ],
+  "presets": [
+    {
+      "name": "Preset",
+      "implementation": "XbmcMetadata",
+      "configContract": "XbmcMetadataSettings"
+    }
+  ],
+  "enable": true
+}
