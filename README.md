@@ -271,9 +271,11 @@ manual imports.
 Every tool has a title, a closed input schema (`additionalProperties: false`)
 and an output schema. Paged lists take `page` (from 1) and `page_size` (1 to 100,
 default 25). Tools with a `verbose` argument return compact summaries unless it
-is true, and `radarr_bulk_edit_providers` always does; other lists return whole
-records. Tool results are capped to a configurable byte budget. The [`radarr-mcp` README](crates/radarr-mcp/README.md#tools)
-lists every tool.
+is true. `radarr_bulk_edit_providers` always does, and
+`radarr_get_provider_schema` with an `implementation` returns the whole template;
+other lists return whole records. Tool results are capped to a configurable byte
+budget. The [`radarr-mcp` README](crates/radarr-mcp/README.md#tools) lists every
+tool.
 
 Register it with your client as a stdio server. For Claude Desktop
 (`claude_desktop_config.json`) or a project's `.mcp.json`:
@@ -308,7 +310,7 @@ without that capability run them directly; `"require"` refuses them instead and
 
 ## Secrets in output
 
-The CLI and the MCP server return what Radarr returns, unchanged. That includes
+The CLI and the MCP server hide nothing Radarr returns. That includes
 secrets: `radarr settings host get` and the `radarr_get_config` tool show
 Radarr's API key, its proxy and certificate passwords and its login password
 hash. An MCP client sees them too, so connect only clients you would trust with
@@ -317,6 +319,10 @@ them.
 Radarr itself hides some stored secrets, such as a provider's password or API
 key, and returns `********` in their place. Send that back on an update to keep
 the stored value.
+
+JSON output is not a byte copy of what Radarr sent: a field that is `null` and an
+id of `0` are left out, some whole numbers gain a `.0`, and dates are written in
+UTC.
 
 Neither binary logs the API key it connects with. The MCP server also keeps
 request and result payloads out of its log unless `RUST_LOG` asks for them; see

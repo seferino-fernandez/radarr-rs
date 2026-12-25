@@ -63,7 +63,7 @@ what a call will do from its parameters.
 | Preset                        | Read-only | Destructive | Idempotent | Open world | Used for                                        |
 | ----------------------------- | --------- | ----------- | ---------- | ---------- | ----------------------------------------------- |
 | `READ`                        | yes       | no          | yes        | no         | reads of Radarr's own state                     |
-| `SEARCH`                      | yes       | no          | yes        | yes        | TMDB lookups, indexer searches, update list     |
+| `SEARCH`                      | yes       | no          | yes        | yes        | TMDB, indexers, import-list previews, updates   |
 | `CLOSED_CREATE`               | no        | no          | no         | no         | creates inside Radarr                           |
 | `CLOSED_UPDATE`               | no        | no          | yes        | no         | replacements inside Radarr                      |
 | `EXTERNAL_CREATE`             | no        | no          | no         | yes        | adds that reach TMDB, provider creates          |
@@ -85,10 +85,12 @@ what a call will do from its parameters.
 - `mcp`: each operation's `mcp::McpOperation` face: closed JSON parameters
   with validated ids, `page` and `page_size` (25 by default, at most 100) on
   paged lists, and a tool result with an output schema. Lists are
-  `Items { items, count, page, page_size, total_records }`. Operations with a
-  `verbose` argument return compact views (`views::MovieSummary` and the like)
-  unless it is true, and the bulk edit of providers always does; other lists hold
-  whole records.
+  `Items { items, count, page, page_size, total_records, sort_key,
+  sort_direction, extra }`, where `extra` holds the page fields this client does
+  not model. Operations with a `verbose` argument return compact views
+  (`views::MovieSummary` and the like) unless it is true. The bulk edit of
+  providers always does, and the schema of one `implementation` never does; other
+  lists hold whole records.
 
 Without either feature the crate depends on neither clap nor schemars.
 
@@ -97,9 +99,9 @@ Without either feature the crate depends on neither clap nor schemars.
 1. Add the operation type, its `Spec`, its `call` and its `cli!`/`mcp!` faces
    to its group's module under `src/ops/`, and register it in `visit`. When it
    is destructive, add its `target` too, and test the question in
-   `tests/it/question.rs`. When `call` can refuse parameters without sending a
-   request, add a `check` that refuses them, and its cases to
-   `tests/it/check.rs`.
+   `tests/it/question.rs`. When it needs a confirmation and `call` can refuse
+   parameters without sending a request, add a `check` that refuses them, and its
+   cases to `tests/it/check.rs`.
 2. Add its row to the request table in `tests/it/request_table.rs`: run
    `handle` against an in-memory Radarr and list every request it sends
    (method, path, query pairs in order and JSON body). The table test fails

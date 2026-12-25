@@ -98,8 +98,10 @@ the resource back before retrying.
 
 [`RadarrClient::with_cancellation`] stops without abandoning a request: once its
 token is cancelled, a request already sent runs to its end and no further one is
-sent. A method that reads before it writes, or that sends several writes, stops
-between them with [`Error::Cancelled`].
+sent. A method that reads before it writes stops between them with
+[`Error::Cancelled`]. A bulk delete of movie files that already deleted some
+returns [`Error::PartialBulkDelete`] instead, with `Error::Cancelled` as its
+source.
 
 ## Modules
 

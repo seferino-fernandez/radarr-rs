@@ -1,6 +1,6 @@
 //! Tool calls through the MCP protocol, served in-process over an in-memory
-//! pipe to an in-memory Radarr: read-only enforcement, and every tool running
-//! its body.
+//! pipe: read-only enforcement, confirmations, cancelled calls, and every tool
+//! running its body.
 
 use std::time::Duration;
 
