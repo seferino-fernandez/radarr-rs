@@ -305,6 +305,31 @@ fn a_bulk_edit_without_a_setting_or_with_half_a_tag_change_is_refused() {
 }
 
 #[test]
+fn a_command_over_many_ids_needs_at_least_one() {
+    let radarr = Radarr::new();
+    for (command, flag) in [
+        (&["movies", "bulk-delete"][..], "--ids"),
+        (&["movies", "bulk-edit", "--monitored", "true"], "--ids"),
+        (&["movies", "rename-preview"], "--movie-ids"),
+        (
+            &["collections", "bulk-edit", "--monitored", "true"],
+            "--ids",
+        ),
+        (&["custom-formats", "bulk-delete"], "--ids"),
+        (&["indexers", "bulk-edit", "--priority", "1"], "--ids"),
+        (&["commands", "search-movies"], "--movie-ids"),
+    ] {
+        for ids in [&[][..], &[flag, ""]] {
+            let run = radarr.run_at_terminal([command, ids].concat(), "");
+            let err = run.failure(2);
+            assert!(err.contains(flag), "{command:?} {ids:?}: {err}");
+            assert!(!err.contains("[y/N]"), "{command:?} {ids:?}: {err}");
+        }
+    }
+    assert_eq!(radarr.requests(), []);
+}
+
+#[test]
 fn an_empty_body_array_is_refused_before_any_request() {
     let radarr = Radarr::new();
     for command in [
