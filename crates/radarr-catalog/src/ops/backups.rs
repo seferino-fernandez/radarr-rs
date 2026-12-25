@@ -1,6 +1,6 @@
 //! Backups of Radarr's database and settings.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use radarr_core::RadarrClient;
 use radarr_core::models::{BackupId, BackupResource, BackupRestoreResource};
@@ -12,6 +12,7 @@ use crate::cli::NoArgs as CliNoArgs;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs};
+use crate::operation::refused;
 use crate::question::quoted;
 use crate::{Operation, Policy, Receipt, Spec, views};
 
@@ -170,24 +171,37 @@ impl Operation for RestoreArchive {
         ))
     }
 
+    // Only looks the file up: opening a pipe here would disturb its writer.
+    fn check(path: &PathBuf) -> radarr_core::Result<()> {
+        std::fs::metadata(path).map_err(|error| unreadable(path, &error))?;
+        Ok(())
+    }
+
     async fn call(
         client: &RadarrClient,
         path: PathBuf,
     ) -> radarr_core::Result<BackupRestoreResource> {
-        let unreadable = |error: std::io::Error| radarr_core::Error::InvalidInput {
-            field: "file",
-            message: format!("cannot read backup archive {}: {error}", path.display()),
-        };
-        let archive = tokio::fs::File::open(&path).await.map_err(unreadable)?;
+        let archive = tokio::fs::File::open(&path)
+            .await
+            .map_err(|error| unreadable(&path, &error))?;
         let file_name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
-            .ok_or_else(|| radarr_core::Error::InvalidInput {
-                field: "file",
-                message: format!("backup archive {} has no file name", path.display()),
+            .ok_or_else(|| {
+                refused(
+                    "file",
+                    format!("backup archive {} has no file name", path.display()),
+                )
             })?;
         client.backups().restore_upload(file_name, archive).await
     }
+}
+
+fn unreadable(path: &Path, error: &std::io::Error) -> radarr_core::Error {
+    refused(
+        "file",
+        format!("cannot read backup archive {}: {error}", path.display()),
+    )
 }
 
 cli!(RestoreArchive, CliRestoreBackupArchiveArgs, |args| Ok(

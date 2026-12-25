@@ -163,6 +163,22 @@ fn a_command_that_is_not_destructive_never_asks() {
 }
 
 #[test]
+fn a_missing_backup_archive_is_reported_before_the_prompt() {
+    let radarr = Radarr::new();
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("missing.zip");
+    let run = radarr.run_at_terminal(
+        ["backups", "upload-restore", &archive.to_string_lossy()],
+        "",
+    );
+
+    let err = run.failure(2);
+    assert!(err.contains("cannot read backup archive"), "{err}");
+    assert!(!err.contains("[y/N]"), "{err}");
+    assert_eq!(sent(&radarr), []);
+}
+
+#[test]
 fn bad_input_is_reported_before_the_prompt() {
     let radarr = Radarr::new();
     for (argv, body) in [
