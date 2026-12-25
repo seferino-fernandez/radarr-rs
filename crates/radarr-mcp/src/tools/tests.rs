@@ -23,7 +23,7 @@ async fn call(tools: &AppTools, name: &'static str, arguments: Value) -> CallToo
     let entry = &tools.catalog.entries[name];
     let admitted = tools.admit(entry, &request, ConfirmationChannel::None);
     if let Admission::Run(run) = admitted {
-        return tools.finish(name, run.await);
+        return tools.finish(entry, run.await);
     }
     let Admission::Respond(CallToolResponse::Complete(result)) = admitted else {
         panic!("{name} asked for a confirmation");

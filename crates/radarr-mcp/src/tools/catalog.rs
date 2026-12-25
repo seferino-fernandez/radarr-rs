@@ -48,8 +48,8 @@ pub(crate) struct Entry {
     pub(crate) read_only: bool,
     /// Decodes its arguments and builds the call.
     pub(crate) prepare: Prepare,
-    /// The tool that lists what this tool reads or changes by id, named in a
-    /// not-found error.
+    /// The tool that lists what this tool reads or changes, named in a
+    /// not-found error and in an oversized change.
     pub(crate) list_tool: Option<&'static str>,
 }
 
@@ -180,12 +180,16 @@ fn prepare<'a, O: McpOperation>(
     Ok(Prepared { call, question })
 }
 
-/// The list tool for the noun of tool `name` (`radarr_<verb>_<noun>`), when
-/// one is registered: `radarr_get_movie_file` lists with
+/// The list tool for the noun of tool `name` (`radarr_<verb>_<noun>` or
+/// `radarr_bulk_<verb>_<noun>`), when one is registered: `radarr_get_movie_file` lists with
 /// `radarr_list_movie_files`, `radarr_delete_delay_profile` with
 /// `radarr_list_delay_profiles`.
 fn list_tool(name: &str, names: &[&'static str]) -> Option<&'static str> {
-    let (_verb, noun) = name.strip_prefix("radarr_")?.split_once('_')?;
+    let action = name.strip_prefix("radarr_")?;
+    let (_verb, noun) = action
+        .strip_prefix("bulk_")
+        .unwrap_or(action)
+        .split_once('_')?;
     let candidates = [
         format!("radarr_list_{noun}s"),
         noun.strip_suffix('y')
@@ -272,6 +276,11 @@ mod tests {
                 Some("radarr_list_quality_definitions"),
             ),
             ("radarr_retry_history", Some("radarr_list_history")),
+            ("radarr_bulk_edit_movies", Some("radarr_list_movies")),
+            (
+                "radarr_bulk_delete_movie_files",
+                Some("radarr_list_movie_files"),
+            ),
             ("radarr_get_entry", Some("radarr_list_entries")),
             ("radarr_delete_tag", None),
             ("radarr_ping", None),

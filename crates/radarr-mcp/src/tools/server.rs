@@ -75,7 +75,7 @@ impl ServerHandler for AppTools {
         if context.ct.is_cancelled() {
             return Ok(error(CANCELLED.to_owned()).into());
         }
-        Ok(self.finish(&request.name, call.await).into())
+        Ok(self.finish(entry, call.await).into())
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
