@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 
 use radarr_catalog::names;
 
+use crate::request_table::{SentRoutes, sent_routes};
+
 /// Every `(method, route)` a catalogue operation sends, with
 /// the operations that reach it. A route template's `{id}` or `{filename}`
 /// is any value; each provider kind and configuration section has its own
@@ -719,6 +721,23 @@ pub(crate) fn assert_reaches(operation: &str, method: &str, route: &str) {
         row.is_some_and(|(_, _, operations)| operations.contains(&operation)),
         "{operation} sent {method} {route}, which has no route row naming it"
     );
+}
+
+#[tokio::test]
+async fn every_operation_in_a_route_row_sends_that_route() {
+    let listed: SentRoutes = ROUTES
+        .iter()
+        .flat_map(|(method, route, operations)| {
+            operations
+                .iter()
+                .map(|operation| ((*method).to_owned(), (*route).to_owned(), *operation))
+        })
+        .collect();
+    let sent = sent_routes().await;
+    let stale: Vec<_> = listed.difference(&sent).collect();
+    assert!(stale.is_empty(), "rows no operation sends: {stale:#?}");
+    let unlisted: Vec<_> = sent.difference(&listed).collect();
+    assert!(unlisted.is_empty(), "routes with no row: {unlisted:#?}");
 }
 
 #[test]

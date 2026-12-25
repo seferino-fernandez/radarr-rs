@@ -7,12 +7,16 @@
 use std::collections::BTreeSet;
 
 use radarr_catalog::{Operation, names};
-use radarr_core::testing::Canned;
+use radarr_core::testing::{Canned, InMemory};
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::common::{self, id, page};
 use crate::fixtures::fixture;
 use crate::route_coverage;
+
+/// The `(method, route template, operation)` of each request sent.
+pub(crate) type SentRoutes = BTreeSet<(String, String, &'static str)>;
 
 /// One request: method, encoded path, query pairs in order and JSON body.
 #[derive(Debug, PartialEq)]
@@ -80,8 +84,27 @@ fn done() -> Canned {
     Canned::ok()
 }
 
+/// The resource `body` decodes into.
+#[expect(clippy::unwrap_used, reason = "a body its model cannot read is broken")]
+fn resource<T: DeserializeOwned>(body: Value) -> T {
+    serde_json::from_value(body).unwrap()
+}
+
 /// Runs `O` with `params` against replies queued per method and route, and
-/// asserts it succeeds after sending exactly `expected`.
+/// returns the server and the operation's failure.
+async fn run<O: Operation>(
+    params: O::Params,
+    replies: Vec<(&str, &str, Canned)>,
+) -> (InMemory, Option<String>) {
+    let (server, client) = common::start();
+    for (verb, route, canned) in replies {
+        server.respond(common::method(verb), route, canned);
+    }
+    let failure = O::handle(&client, params).await.err();
+    (server, failure.map(|failure| failure.to_string()))
+}
+
+/// Runs `O` and asserts it succeeds after sending exactly `expected`.
 async fn check<O: Operation>(
     name: &str,
     params: O::Params,
@@ -94,11 +117,7 @@ async fn check<O: Operation>(
         O::SPEC.policy.needs_confirmation() && size_of::<O::Params>() > 0,
         "{name}: an operation has a target exactly when it is confirmed and takes parameters"
     );
-    let (server, client) = common::start();
-    for (verb, route, canned) in replies {
-        server.respond(common::method(verb), route, canned);
-    }
-    let result = O::handle(&client, params).await;
+    let (server, failure) = run::<O>(params, replies).await;
     for spec in server.requests() {
         route_coverage::assert_reaches(name, spec.method().as_str(), spec.route());
     }
@@ -113,12 +132,42 @@ async fn check<O: Operation>(
         })
         .collect();
     assert_eq!(sent, expected, "{name} sent other requests");
-    let failure = result.err().map(|failure| failure.to_string());
     assert_eq!(failure, None, "{name} failed");
 }
 
-/// Declares one test per row, named after its operation, and [`ROWS`], the
-/// names of every row.
+/// Runs `O`, asserts it succeeds and adds the route of each request to
+/// `sent`.
+async fn collect<O: Operation>(
+    sent: &mut SentRoutes,
+    params: O::Params,
+    replies: Vec<(&str, &str, Canned)>,
+) {
+    let (server, failure) = run::<O>(params, replies).await;
+    assert_eq!(failure, None, "{} failed", O::SPEC.name);
+    sent.extend(server.requests().iter().map(|spec| {
+        let (method, route) = (spec.method().to_string(), spec.route().to_owned());
+        (method, route, O::SPEC.name)
+    }));
+}
+
+/// Declares `send_all`, which runs every case and adds the routes it sends to
+/// `sent`.
+macro_rules! send_all {
+    ($(
+        $op:ty = $params:expr;
+        replies [$($verb:ident $route:expr => $reply:expr),* $(,)?];
+    )*) => {
+        pub(super) async fn send_all(sent: &mut SentRoutes) {
+            $(
+                let replies = vec![$((stringify!($verb), $route, $reply)),*];
+                Box::pin(collect::<$op>(sent, $params, replies)).await;
+            )*
+        }
+    };
+}
+
+/// Declares one test per row, named after its operation, [`ROWS`], the names
+/// of every row, and `send_all`.
 macro_rules! table {
     ($(
         $name:ident: $op:ty = $params:expr;
@@ -140,7 +189,29 @@ macro_rules! table {
                 .await;
             }
         )*
+
+        send_all! { $($op = $params; replies [$($verb $route => $reply),*];)* }
     };
+}
+
+/// Every route the operations send, over every row and every other choice an
+/// operation has.
+pub(crate) async fn sent_routes() -> SentRoutes {
+    let mut sent = SentRoutes::new();
+    library::send_all(&mut sent).await;
+    activity::send_all(&mut sent).await;
+    organizing::send_all(&mut sent).await;
+    profiles::send_all(&mut sent).await;
+    providers::send_all(&mut sent).await;
+    settings::send_all(&mut sent).await;
+    host_files::send_all(&mut sent).await;
+    system::send_all(&mut sent).await;
+    backup::send_all(&mut sent).await;
+    logs::send_all(&mut sent).await;
+    any_provider::send_all(&mut sent).await;
+    any_section::send_all(&mut sent).await;
+    any_source::send_all(&mut sent).await;
+    sent
 }
 
 /// The rows of every area.
@@ -373,6 +444,12 @@ mod activity {
 
     use super::*;
 
+    /// The start of `date`, as the `name` bound of a calendar read.
+    #[expect(clippy::unwrap_used, reason = "the rows give valid dates")]
+    fn day(name: &'static str, date: &str) -> jiff::Timestamp {
+        bound(name, date).unwrap()
+    }
+
     table! {
         list_queue: queue::List = ListQueue {
             query: QueueQuery { movie_ids: vec![id(7)], ..QueueQuery::default() },
@@ -459,8 +536,8 @@ mod activity {
         sends [get("/api/v3/wanted/cutoff", &[("page", "1"), ("pageSize", "25"), ("monitored", "true")])];
 
         list_calendar: calendar::List = CalendarQuery {
-            start: Some(bound("start", "2026-11-01").unwrap()),
-            end: Some(bound("end", "2026-11-08").unwrap()),
+            start: Some(day("start", "2026-11-01")),
+            end: Some(day("end", "2026-11-08")),
             unmonitored: Some(true),
             tags: vec!["4k".to_owned(), "kids".to_owned()],
         };
@@ -610,12 +687,12 @@ mod profiles {
         sends [get("/api/v3/qualityprofile/2", &[])];
 
         create_quality_profile: quality_profiles::Create =
-            serde_json::from_value(json!({ "name": "New" })).unwrap();
+            resource(json!({ "name": "New" }));
         replies [POST "/api/v3/qualityprofile" => object()];
         sends [post("/api/v3/qualityprofile", &[], json!({ "name": "New" }))];
 
         update_quality_profile: quality_profiles::Update =
-            (id(3), serde_json::from_value(json!({ "id": 9, "name": "Renamed" })).unwrap());
+            (id(3), resource(json!({ "id": 9, "name": "Renamed" })));
         replies [PUT "/api/v3/qualityprofile/{id}" => object()];
         sends [put("/api/v3/qualityprofile/3", &[], json!({ "id": 3, "name": "Renamed" }))];
 
@@ -636,12 +713,12 @@ mod profiles {
         sends [get("/api/v3/customformat/4", &[])];
 
         create_custom_format: custom_formats::Create =
-            serde_json::from_value(json!({ "name": "DV" })).unwrap();
+            resource(json!({ "name": "DV" }));
         replies [POST "/api/v3/customformat" => object()];
         sends [post("/api/v3/customformat", &[], json!({ "name": "DV" }))];
 
         update_custom_format: custom_formats::Update =
-            (id(5), serde_json::from_value(json!({ "name": "DV" })).unwrap());
+            (id(5), resource(json!({ "name": "DV" })));
         replies [PUT "/api/v3/customformat/{id}" => object()];
         sends [put("/api/v3/customformat/5", &[], json!({ "id": 5, "name": "DV" }))];
 
@@ -675,12 +752,12 @@ mod profiles {
         sends [get("/api/v3/delayprofile/2", &[])];
 
         create_delay_profile: delay_profiles::Create =
-            serde_json::from_value(json!({ "usenetDelay": 60 })).unwrap();
+            resource(json!({ "usenetDelay": 60 }));
         replies [POST "/api/v3/delayprofile" => object()];
         sends [post("/api/v3/delayprofile", &[], json!({ "usenetDelay": 60 }))];
 
         update_delay_profile: delay_profiles::Update =
-            (id(3), serde_json::from_value(json!({ "usenetDelay": 30 })).unwrap());
+            (id(3), resource(json!({ "usenetDelay": 30 })));
         replies [PUT "/api/v3/delayprofile/{id}" => object()];
         sends [put("/api/v3/delayprofile/3", &[], json!({ "id": 3, "usenetDelay": 30 }))];
 
@@ -701,12 +778,12 @@ mod profiles {
         sends [get("/api/v3/releaseprofile/2", &[])];
 
         create_release_profile: release_profiles::Create =
-            serde_json::from_value(json!({ "name": "x" })).unwrap();
+            resource(json!({ "name": "x" }));
         replies [POST "/api/v3/releaseprofile" => object()];
         sends [post("/api/v3/releaseprofile", &[], json!({ "name": "x" }))];
 
         update_release_profile: release_profiles::Update =
-            (id(3), serde_json::from_value(json!({ "name": "y" })).unwrap());
+            (id(3), resource(json!({ "name": "y" })));
         replies [PUT "/api/v3/releaseprofile/{id}" => object()];
         sends [put("/api/v3/releaseprofile/3", &[], json!({ "id": 3, "name": "y" }))];
 
@@ -727,12 +804,12 @@ mod profiles {
         sends [get("/api/v3/qualitydefinition/limits", &[])];
 
         update_quality_definition: quality_definitions::Update =
-            (id(7), serde_json::from_value(json!({ "maxSize": 100.0 })).unwrap());
+            (id(7), resource(json!({ "maxSize": 100.0 })));
         replies [PUT "/api/v3/qualitydefinition/{id}" => object()];
         sends [put("/api/v3/qualitydefinition/7", &[], json!({ "id": 7, "maxSize": 100.0 }))];
 
         bulk_update_quality_definitions: quality_definitions::BulkUpdate =
-            serde_json::from_value(json!([{ "id": 1, "minSize": 1.0 }, { "id": 2 }])).unwrap();
+            resource(json!([{ "id": 1, "minSize": 1.0 }, { "id": 2 }]));
         replies [PUT "/api/v3/qualitydefinition/update" => list()];
         sends [put(
             "/api/v3/qualitydefinition/update",
@@ -777,12 +854,12 @@ mod providers {
         sends [get("/api/v3/indexer/schema", &[])];
 
         create_indexer: Create<Indexer> =
-            (serde_json::from_value(json!({ "name": "new" })).unwrap(), ForceSave::Yes);
+            (resource(json!({ "name": "new" })), ForceSave::Yes);
         replies [POST "/api/v3/indexer" => object()];
         sends [post("/api/v3/indexer", &[("forceSave", "true")], json!({ "name": "new" }))];
 
         update_indexer: Update<Indexer> =
-            (id(4), serde_json::from_value(json!({ "id": 9, "name": "renamed" })).unwrap(), ForceSave::No);
+            (id(4), resource(json!({ "id": 9, "name": "renamed" })), ForceSave::No);
         replies [PUT "/api/v3/indexer/{id}" => object()];
         sends [put("/api/v3/indexer/4", &[], json!({ "id": 4, "name": "renamed" }))];
 
@@ -830,12 +907,12 @@ mod providers {
         sends [get("/api/v3/downloadclient/schema", &[])];
 
         create_download_client: Create<DownloadClient> =
-            (serde_json::from_value(json!({ "name": "new" })).unwrap(), ForceSave::Yes);
+            (resource(json!({ "name": "new" })), ForceSave::Yes);
         replies [POST "/api/v3/downloadclient" => object()];
         sends [post("/api/v3/downloadclient", &[("forceSave", "true")], json!({ "name": "new" }))];
 
         update_download_client: Update<DownloadClient> =
-            (id(4), serde_json::from_value(json!({ "id": 9, "name": "renamed" })).unwrap(), ForceSave::No);
+            (id(4), resource(json!({ "id": 9, "name": "renamed" })), ForceSave::No);
         replies [PUT "/api/v3/downloadclient/{id}" => object()];
         sends [put("/api/v3/downloadclient/4", &[], json!({ "id": 4, "name": "renamed" }))];
 
@@ -883,12 +960,12 @@ mod providers {
         sends [get("/api/v3/importlist/schema", &[])];
 
         create_import_list: Create<ImportList> =
-            (serde_json::from_value(json!({ "name": "new" })).unwrap(), ForceSave::Yes);
+            (resource(json!({ "name": "new" })), ForceSave::Yes);
         replies [POST "/api/v3/importlist" => object()];
         sends [post("/api/v3/importlist", &[("forceSave", "true")], json!({ "name": "new" }))];
 
         update_import_list: Update<ImportList> =
-            (id(4), serde_json::from_value(json!({ "id": 9, "name": "renamed" })).unwrap(), ForceSave::No);
+            (id(4), resource(json!({ "id": 9, "name": "renamed" })), ForceSave::No);
         replies [PUT "/api/v3/importlist/{id}" => object()];
         sends [put("/api/v3/importlist/4", &[], json!({ "id": 4, "name": "renamed" }))];
 
@@ -936,12 +1013,12 @@ mod providers {
         sends [get("/api/v3/notification/schema", &[])];
 
         create_notification: Create<Notification> =
-            (serde_json::from_value(json!({ "name": "new" })).unwrap(), ForceSave::Yes);
+            (resource(json!({ "name": "new" })), ForceSave::Yes);
         replies [POST "/api/v3/notification" => object()];
         sends [post("/api/v3/notification", &[("forceSave", "true")], json!({ "name": "new" }))];
 
         update_notification: Update<Notification> =
-            (id(4), serde_json::from_value(json!({ "id": 9, "name": "renamed" })).unwrap(), ForceSave::No);
+            (id(4), resource(json!({ "id": 9, "name": "renamed" })), ForceSave::No);
         replies [PUT "/api/v3/notification/{id}" => object()];
         sends [put("/api/v3/notification/4", &[], json!({ "id": 4, "name": "renamed" }))];
 
@@ -976,12 +1053,12 @@ mod providers {
         sends [get("/api/v3/metadata/schema", &[])];
 
         create_metadata_consumer: Create<Metadata> =
-            (serde_json::from_value(json!({ "name": "new" })).unwrap(), ForceSave::Yes);
+            (resource(json!({ "name": "new" })), ForceSave::Yes);
         replies [POST "/api/v3/metadata" => object()];
         sends [post("/api/v3/metadata", &[("forceSave", "true")], json!({ "name": "new" }))];
 
         update_metadata_consumer: Update<Metadata> =
-            (id(4), serde_json::from_value(json!({ "id": 9, "name": "renamed" })).unwrap(), ForceSave::No);
+            (id(4), resource(json!({ "id": 9, "name": "renamed" })), ForceSave::No);
         replies [PUT "/api/v3/metadata/{id}" => object()];
         sends [put("/api/v3/metadata/4", &[], json!({ "id": 4, "name": "renamed" }))];
 
@@ -1016,7 +1093,7 @@ mod providers {
         sends [get("/api/v3/importlist/schema", &[])];
 
         create_provider: CreateProvider = ByKind::DownloadClient((
-            serde_json::from_value(json!({ "name": "sab" })).unwrap(),
+            resource(json!({ "name": "sab" })),
             ForceSave::No,
         ));
         replies [POST "/api/v3/downloadclient" => object()];
@@ -1024,7 +1101,7 @@ mod providers {
 
         update_provider: UpdateProvider = ByKind::Indexer((
             id(7),
-            serde_json::from_value(json!({ "name": "nzb" })).unwrap(),
+            resource(json!({ "name": "nzb" })),
             ForceSave::Yes,
         ));
         replies [PUT "/api/v3/indexer/{id}" => object()];
@@ -1077,7 +1154,7 @@ mod settings {
         replies [GET "/api/v3/config/naming" => object()];
         sends [get("/api/v3/config/naming", &[])];
 
-        set_naming_config: Set<Naming> = serde_json::from_value(json!({ "id": 1 })).unwrap();
+        set_naming_config: Set<Naming> = resource(json!({ "id": 1 }));
         replies [PUT "/api/v3/config/naming/{id}" => object()];
         sends [put("/api/v3/config/naming/1", &[], json!({ "id": 1 }))];
 
@@ -1097,7 +1174,7 @@ mod settings {
         replies [GET "/api/v3/config/mediamanagement" => object()];
         sends [get("/api/v3/config/mediamanagement", &[])];
 
-        set_media_management_config: Set<MediaManagement> = serde_json::from_value(json!({ "id": 1 })).unwrap();
+        set_media_management_config: Set<MediaManagement> = resource(json!({ "id": 1 }));
         replies [PUT "/api/v3/config/mediamanagement/{id}" => object()];
         sends [put("/api/v3/config/mediamanagement/1", &[], json!({ "id": 1 }))];
 
@@ -1105,7 +1182,7 @@ mod settings {
         replies [GET "/api/v3/config/indexer" => object()];
         sends [get("/api/v3/config/indexer", &[])];
 
-        set_indexer_config: Set<Indexer> = serde_json::from_value(json!({ "id": 1 })).unwrap();
+        set_indexer_config: Set<Indexer> = resource(json!({ "id": 1 }));
         replies [PUT "/api/v3/config/indexer/{id}" => object()];
         sends [put("/api/v3/config/indexer/1", &[], json!({ "id": 1 }))];
 
@@ -1113,7 +1190,7 @@ mod settings {
         replies [GET "/api/v3/config/downloadclient" => object()];
         sends [get("/api/v3/config/downloadclient", &[])];
 
-        set_download_client_config: Set<DownloadClient> = serde_json::from_value(json!({ "id": 1 })).unwrap();
+        set_download_client_config: Set<DownloadClient> = resource(json!({ "id": 1 }));
         replies [PUT "/api/v3/config/downloadclient/{id}" => object()];
         sends [put("/api/v3/config/downloadclient/1", &[], json!({ "id": 1 }))];
 
@@ -1121,7 +1198,7 @@ mod settings {
         replies [GET "/api/v3/config/importlist" => object()];
         sends [get("/api/v3/config/importlist", &[])];
 
-        set_import_list_config: Set<ImportList> = serde_json::from_value(json!({ "id": 1 })).unwrap();
+        set_import_list_config: Set<ImportList> = resource(json!({ "id": 1 }));
         replies [PUT "/api/v3/config/importlist/{id}" => object()];
         sends [put("/api/v3/config/importlist/1", &[], json!({ "id": 1 }))];
 
@@ -1129,7 +1206,7 @@ mod settings {
         replies [GET "/api/v3/config/metadata" => object()];
         sends [get("/api/v3/config/metadata", &[])];
 
-        set_metadata_config: Set<Metadata> = serde_json::from_value(json!({ "id": 1 })).unwrap();
+        set_metadata_config: Set<Metadata> = resource(json!({ "id": 1 }));
         replies [PUT "/api/v3/config/metadata/{id}" => object()];
         sends [put("/api/v3/config/metadata/1", &[], json!({ "id": 1 }))];
 
@@ -1137,7 +1214,7 @@ mod settings {
         replies [GET "/api/v3/config/host" => object()];
         sends [get("/api/v3/config/host", &[])];
 
-        set_host_config: SetHost = serde_json::from_value(json!({ "id": 1, "port": 7878 })).unwrap();
+        set_host_config: SetHost = resource(json!({ "id": 1, "port": 7878 }));
         replies [PUT "/api/v3/config/host/{id}" => object()];
         sends [put("/api/v3/config/host/1", &[], json!({ "id": 1, "port": 7878 }))];
 
@@ -1145,7 +1222,7 @@ mod settings {
         replies [GET "/api/v3/config/ui" => object()];
         sends [get("/api/v3/config/ui", &[])];
 
-        set_ui_config: Set<Ui> = serde_json::from_value(json!({ "id": 1 })).unwrap();
+        set_ui_config: Set<Ui> = resource(json!({ "id": 1 }));
         replies [PUT "/api/v3/config/ui/{id}" => object()];
         sends [put("/api/v3/config/ui/1", &[], json!({ "id": 1 }))];
 
@@ -1154,7 +1231,7 @@ mod settings {
         sends [get("/api/v3/config/ui", &[])];
 
         set_config: SetConfig =
-            ByPlainSection::MediaManagement(serde_json::from_value(json!({ "id": 1 })).unwrap());
+            ByPlainSection::MediaManagement(resource(json!({ "id": 1 })));
         replies [PUT "/api/v3/config/mediamanagement/{id}" => object()];
         sends [put("/api/v3/config/mediamanagement/1", &[], json!({ "id": 1 }))];
     }
@@ -1416,18 +1493,24 @@ mod system {
 }
 
 mod backup {
-    use std::io::Write as _;
     use std::path::PathBuf;
 
     use radarr_catalog::ops::backups;
 
     use super::*;
 
+    /// A temporary directory.
+    #[expect(clippy::unwrap_used, reason = "the test machine has a temp directory")]
+    fn directory() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
+    }
+
     /// A backup archive written into `dir`.
-    fn archive(dir: &tempfile::TempDir) -> std::io::Result<PathBuf> {
+    #[expect(clippy::unwrap_used, reason = "a fresh temp directory is writable")]
+    fn archive(dir: &tempfile::TempDir) -> PathBuf {
         let path = dir.path().join("radarr_backup.zip");
-        std::fs::File::create(&path)?.write_all(b"archive")?;
-        Ok(path)
+        std::fs::write(&path, b"archive").unwrap();
+        path
     }
 
     table! {
@@ -1443,7 +1526,7 @@ mod backup {
         replies [POST "/api/v3/system/backup/restore/{id}" => object()];
         sends [request("POST", "/api/v3/system/backup/restore/1", &[], None)];
 
-        restore_backup_archive: backups::RestoreArchive = archive(&tempfile::tempdir().unwrap()).unwrap();
+        restore_backup_archive: backups::RestoreArchive = archive(&directory());
         replies [POST "/api/v3/system/backup/restore/upload" => object()];
         sends [request("POST", "/api/v3/system/backup/restore/upload", &[], None)];
     }
@@ -1475,5 +1558,179 @@ mod logs {
         };
         replies [GET "/api/v3/log/file/{filename}" => Canned::ok().text("one\ntwo\n")];
         sends [get("/api/v3/log/file/radarr.txt", &[])];
+    }
+}
+
+/// The `_provider` operations on every kind.
+mod any_provider {
+    use radarr_catalog::ops::providers::{
+        BulkDeleteProviders, BulkEditProviders, ByBulkKind, ByKind, CreateProvider, DeleteProvider,
+        GetProvider, GetProviderSchema, ListProviders, ProviderEdit, TestAllProviders,
+        TestProvider, UpdateProvider,
+    };
+    use radarr_core::models::ApplyTags;
+    use radarr_core::providers::ForceSave;
+
+    use super::*;
+
+    /// The cases of one kind, whose routes start with `$path`.
+    macro_rules! kind {
+        ($module:ident, $kind:ident, $path:literal) => {
+            mod $module {
+                use super::*;
+
+                send_all! {
+                    ListProviders = ByKind::$kind(());
+                    replies [GET $path => list()];
+                    GetProvider = ByKind::$kind(id(1));
+                    replies [GET concat!($path, "/{id}") => object()];
+                    GetProviderSchema = ByKind::$kind(None);
+                    replies [GET concat!($path, "/schema") => list()];
+                    CreateProvider = ByKind::$kind((resource(json!({})), ForceSave::No));
+                    replies [POST $path => object()];
+                    UpdateProvider = ByKind::$kind((id(1), resource(json!({})), ForceSave::No));
+                    replies [PUT concat!($path, "/{id}") => object()];
+                    DeleteProvider = ByKind::$kind(id(1));
+                    replies [DELETE concat!($path, "/{id}") => done()];
+                    TestProvider = ByKind::$kind(id(1));
+                    replies [
+                        GET concat!($path, "/{id}") => reply(&json!({ "id": 1 })),
+                        POST concat!($path, "/test") => done(),
+                    ];
+                    TestAllProviders = ByKind::$kind(());
+                    replies [
+                        POST concat!($path, "/testall") => shared("provider_test_all_list/one_valid"),
+                        GET $path => list(),
+                    ];
+                }
+            }
+        };
+    }
+
+    /// The bulk cases of one kind, whose route is `$path`.
+    macro_rules! bulk_kind {
+        ($module:ident, $kind:ident, $path:literal) => {
+            mod $module {
+                use super::*;
+
+                send_all! {
+                    BulkEditProviders = ByBulkKind::$kind(ProviderEdit {
+                        ids: vec![1],
+                        tags: Some(vec![id(2)]),
+                        apply_tags: Some(ApplyTags::Add),
+                        ..ProviderEdit::default()
+                    });
+                    replies [PUT $path => list()];
+                    BulkDeleteProviders = ByBulkKind::$kind(vec![id(1)]);
+                    replies [DELETE $path => done()];
+                }
+            }
+        };
+    }
+
+    kind!(indexer, Indexer, "/api/v3/indexer");
+    kind!(download_client, DownloadClient, "/api/v3/downloadclient");
+    kind!(import_list, ImportList, "/api/v3/importlist");
+    kind!(notification, Notification, "/api/v3/notification");
+    kind!(metadata, Metadata, "/api/v3/metadata");
+    bulk_kind!(indexer_bulk, Indexer, "/api/v3/indexer/bulk");
+    bulk_kind!(
+        download_client_bulk,
+        DownloadClient,
+        "/api/v3/downloadclient/bulk"
+    );
+    bulk_kind!(import_list_bulk, ImportList, "/api/v3/importlist/bulk");
+
+    pub(super) async fn send_all(sent: &mut SentRoutes) {
+        indexer::send_all(sent).await;
+        download_client::send_all(sent).await;
+        import_list::send_all(sent).await;
+        notification::send_all(sent).await;
+        metadata::send_all(sent).await;
+        indexer_bulk::send_all(sent).await;
+        download_client_bulk::send_all(sent).await;
+        import_list_bulk::send_all(sent).await;
+    }
+}
+
+/// `get_config` and `set_config` on every section.
+mod any_section {
+    use radarr_catalog::ops::settings::{ByPlainSection, BySection, GetConfig, SetConfig};
+
+    use super::*;
+
+    send_all! {
+        GetConfig = BySection::Naming(());
+        replies [GET "/api/v3/config/naming" => object()];
+        GetConfig = BySection::MediaManagement(());
+        replies [GET "/api/v3/config/mediamanagement" => object()];
+        GetConfig = BySection::Indexer(());
+        replies [GET "/api/v3/config/indexer" => object()];
+        GetConfig = BySection::DownloadClient(());
+        replies [GET "/api/v3/config/downloadclient" => object()];
+        GetConfig = BySection::ImportList(());
+        replies [GET "/api/v3/config/importlist" => object()];
+        GetConfig = BySection::Metadata(());
+        replies [GET "/api/v3/config/metadata" => object()];
+        GetConfig = BySection::Host(());
+        replies [GET "/api/v3/config/host" => object()];
+        GetConfig = BySection::Ui(());
+        replies [GET "/api/v3/config/ui" => object()];
+        SetConfig = ByPlainSection::Naming(resource(json!({ "id": 1 })));
+        replies [PUT "/api/v3/config/naming/{id}" => object()];
+        SetConfig = ByPlainSection::MediaManagement(resource(json!({ "id": 1 })));
+        replies [PUT "/api/v3/config/mediamanagement/{id}" => object()];
+        SetConfig = ByPlainSection::Indexer(resource(json!({ "id": 1 })));
+        replies [PUT "/api/v3/config/indexer/{id}" => object()];
+        SetConfig = ByPlainSection::DownloadClient(resource(json!({ "id": 1 })));
+        replies [PUT "/api/v3/config/downloadclient/{id}" => object()];
+        SetConfig = ByPlainSection::ImportList(resource(json!({ "id": 1 })));
+        replies [PUT "/api/v3/config/importlist/{id}" => object()];
+        SetConfig = ByPlainSection::Metadata(resource(json!({ "id": 1 })));
+        replies [PUT "/api/v3/config/metadata/{id}" => object()];
+        SetConfig = ByPlainSection::Ui(resource(json!({ "id": 1 })));
+        replies [PUT "/api/v3/config/ui/{id}" => object()];
+    }
+}
+
+/// The reads that take one of several routes, and the queue calls on one item.
+mod any_source {
+    use radarr_catalog::ops::blocklist::{self, ListBlocklist};
+    use radarr_catalog::ops::exclusions::{self, ListExclusions};
+    use radarr_catalog::ops::history::{self, ListHistory};
+    use radarr_catalog::ops::logs::{self, LogSource, ReadLogFile};
+    use radarr_catalog::ops::queue::{self, RemoveQueueItems};
+    use radarr_core::client::QueueRemoval;
+
+    use super::*;
+
+    /// A listing of one log file.
+    fn one_file() -> Canned {
+        reply(&json!([{ "filename": "radarr.txt" }]))
+    }
+
+    send_all! {
+        history::List = ListHistory { movie_id: Some(id(7)), ..ListHistory::default() };
+        replies [GET "/api/v3/history/movie" => list()];
+        blocklist::List = ListBlocklist { movie_id: Some(id(7)), ..ListBlocklist::default() };
+        replies [GET "/api/v3/blocklist/movie" => list()];
+        exclusions::List = ListExclusions { all: true, ..ListExclusions::default() };
+        replies [GET "/api/v3/exclusions" => list()];
+        queue::Delete = RemoveQueueItems { ids: vec![id(4)], removal: QueueRemoval::default() };
+        replies [DELETE "/api/v3/queue/{id}" => done()];
+        queue::Grab = vec![id(4)];
+        replies [POST "/api/v3/queue/grab/{id}" => done()];
+        logs::Files = LogSource::App;
+        replies [GET "/api/v3/log/file" => list()];
+        logs::File = ReadLogFile { source: LogSource::App, ..ReadLogFile::default() };
+        replies [
+            GET "/api/v3/log/file" => one_file(),
+            GET "/api/v3/log/file/{filename}" => Canned::ok().text("one\n"),
+        ];
+        logs::File = ReadLogFile { source: LogSource::Update, ..ReadLogFile::default() };
+        replies [
+            GET "/api/v3/log/file/update" => one_file(),
+            GET "/api/v3/log/file/update/{filename}" => Canned::ok().text("one\n"),
+        ];
     }
 }
