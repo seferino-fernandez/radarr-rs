@@ -76,7 +76,10 @@ fn build_table(headers: &[&str], rows: &[Vec<String>], width: TableWidth) -> Tab
     }
     table.set_header(headers);
     for row in rows {
-        let mut built = Row::from(row.iter().map(|cell| one_line(cell)));
+        let mut built = Row::from(row.iter().map(|cell| match width {
+            TableWidth::Full => one_line(cell),
+            TableWidth::Terminal(_) => inert(&one_line(cell)),
+        }));
         built.max_height(1);
         table.add_row(built);
     }
@@ -86,6 +89,20 @@ fn build_table(headers: &[&str], rows: &[Vec<String>], width: TableWidth) -> Tab
 /// A cell on one line: line breaks become spaces.
 fn one_line(cell: &str) -> String {
     cell.replace("\r\n", " ").replace(['\r', '\n'], " ")
+}
+
+/// A cell a terminal only displays: a control character, which could move the
+/// cursor or change the colours, is written as its escape, such as `\u{1b}`.
+fn inert(cell: &str) -> String {
+    let mut shown = String::with_capacity(cell.len());
+    for character in cell.chars() {
+        if character.is_control() {
+            shown.extend(character.escape_default());
+        } else {
+            shown.push(character);
+        }
+    }
+    shown
 }
 
 /// Writes a table of one-line rows.
@@ -233,6 +250,18 @@ mod tests {
         )
         .to_string();
         assert!(rendered.contains("first second third fourth"), "{rendered}");
+    }
+
+    #[test]
+    fn only_a_terminal_gets_control_characters_as_escapes() {
+        let sent = "red \u{1b}[31m, bell \u{7}, tab \t, c1 \u{9b}, é …";
+        let table = |width| build_table(&["Title"], &[vec![sent.to_owned()]], width).to_string();
+        let on_a_terminal = table(TableWidth::Terminal(120));
+        assert!(
+            on_a_terminal.contains(r"red \u{1b}[31m, bell \u{7}, tab \t, c1 \u{9b}, é …"),
+            "{on_a_terminal}"
+        );
+        assert!(table(TableWidth::Full).contains(sent));
     }
 
     #[test]
