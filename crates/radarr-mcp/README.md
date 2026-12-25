@@ -44,9 +44,10 @@ fails before any confirmation prompt. A decode error names the field and the
 expected type, never the value sent. A result larger than `max_response_bytes`
 (default 65536, measured over the whole result) becomes a `response_too_large`
 tool error that says how to narrow the call. A failed call is a tool error with
-the error's public message and, for an error response from Radarr, its own
-`message`, `detail` or `error` text, capped at 1 KiB; it never
-carries a cause chain or the raw response body. A configuration error at
+the error's public message and, for an error response from Radarr, what Radarr
+said: `field: reason` for each field it refused, else its `message`, `detail`,
+`error` or `title` text, else the whole response body. It never carries a cause
+chain. A configuration error at
 startup prints one `radarr-mcp: <message>` line to stderr and exits with
 status 1.
 

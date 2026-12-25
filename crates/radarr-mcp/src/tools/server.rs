@@ -14,8 +14,9 @@ use rmcp::{
 };
 
 use super::confirm::{CANCELLED, confirmation_channel, elicit_legacy};
+use super::error::tool_error;
 use super::handler::AppTools;
-use super::pipeline::{Admission, error};
+use super::pipeline::Admission;
 
 impl AppTools {
     /// The tools `tools/list` advertises in the configured mode.
@@ -68,12 +69,12 @@ impl ServerHandler for AppTools {
             Admission::ElicitThenRun(call, message) => match elicit_legacy(message, &context).await
             {
                 Ok(()) => call,
-                Err(refusal) => return Ok(error(refusal).into()),
+                Err(refusal) => return Ok(tool_error(refusal).into()),
             },
             Admission::Respond(response) => return Ok(response),
         };
         if context.ct.is_cancelled() {
-            return Ok(error(CANCELLED.to_owned()).into());
+            return Ok(tool_error(CANCELLED.to_owned()).into());
         }
         Ok(self.finish(entry, call.await).into())
     }
