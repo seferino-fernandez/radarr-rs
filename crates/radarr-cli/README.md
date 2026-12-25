@@ -120,6 +120,9 @@ with no tabular form (`auto-tagging schema`, `custom-formats schema`,
 asking it for `-o table` or `-o csv` explicitly exits 2 before any request.
 `logs file`
 prints the log text as is, or JSON with `-o json`; it has no CSV form.
+With `-o json`, a paged list is one object: `items`, `count`, `page`,
+`page_size`, `total_records`, the `sort_key` and `sort_direction` Radarr sends,
+and the page fields this client does not model in `extra`.
 `backups restore` and `backups upload-restore` write a reminder to restart
 Radarr to stderr after the result.
 

@@ -1,9 +1,9 @@
-//! Why an operation produced no output.
+//! Why arguments could not become an operation's parameters.
 
-/// Why an operation produced no output.
+/// Why arguments could not become an operation's parameters.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
-    /// The client refused the input or the call failed.
+    /// The client refused the input.
     #[error(transparent)]
     Core(#[from] radarr_core::Error),
     /// A JSON body did not decode into the typed value the operation sends.

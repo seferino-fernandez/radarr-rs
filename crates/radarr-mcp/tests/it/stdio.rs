@@ -16,9 +16,9 @@ struct Server {
     lines: Receiver<String>,
 }
 
-/// The binary with a cleared environment holding only an API key, and the
-/// coverage profile path when a coverage run set one, so the child's coverage
-/// is recorded too.
+/// The binary with a cleared environment holding only an API key and a base
+/// URL, and the coverage profile path when a coverage run set one, so the
+/// child's coverage is recorded too.
 fn binary() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_radarr-mcp"));
     command

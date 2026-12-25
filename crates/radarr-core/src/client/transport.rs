@@ -278,8 +278,9 @@ pub(super) fn transport_error(kind: TimeoutKind, error: reqwest::Error) -> Error
 ///
 /// A finishing call sends the request: [`send`](Self::send) decodes a JSON
 /// body, [`send_empty`](Self::send_empty) ignores it,
-/// [`send_text`](Self::send_text) and [`send_bytes`](Self::send_bytes) return
-/// it as is, and [`write_to`](Self::write_to) streams it into a writer. The
+/// [`send_text`](Self::send_text) returns it as text,
+/// [`send_bytes`](Self::send_bytes) as it is, and
+/// [`write_to`](Self::write_to) streams it into a writer. The
 /// request carries the client's API key and User-Agent. `send_text`,
 /// `send_bytes`, `write_to` and any request with a
 /// [`multipart`](Self::multipart) body are limited by the transfer timeout;
@@ -428,8 +429,9 @@ impl Request<'_> {
     /// be sent or its response body cannot be read, [`Error::Redirected`] for
     /// a 3xx, [`Error::Authentication`] for HTTP 401, [`Error::Forbidden`] for
     /// HTTP 403, [`Error::RateLimited`] for HTTP 429, [`Error::Api`] for
-    /// another unsuccessful response, and [`Error::Deserialization`] when the
-    /// body is empty or is not a `T`.
+    /// another unsuccessful response, [`Error::Cancelled`] when the client's
+    /// token was cancelled before the request was sent, and
+    /// [`Error::Deserialization`] when the body is empty or is not a `T`.
     pub async fn send<T: DeserializeOwned>(self) -> Result<T> {
         let endpoint = self.spec.route();
         let body = self.send_for_body().await?;
@@ -454,13 +456,15 @@ impl Request<'_> {
     /// invalid, [`Error::Http`] or [`Error::Timeout`] when the request cannot
     /// be sent, [`Error::Redirected`] for a 3xx, [`Error::Authentication`] for
     /// HTTP 401, [`Error::Forbidden`] for HTTP 403, [`Error::RateLimited`] for
-    /// HTTP 429, and [`Error::Api`] for another unsuccessful response.
+    /// HTTP 429, [`Error::Api`] for another unsuccessful response, and
+    /// [`Error::Cancelled`] when the client's token was cancelled before the
+    /// request was sent.
     pub async fn send_empty(self) -> Result<()> {
         self.send_checked().await.map(drop)
     }
 
     /// Sends the request under the transfer timeout and returns the response
-    /// body as text.
+    /// body as text, with `U+FFFD` in place of bytes that are not UTF-8.
     ///
     /// # Errors
     ///

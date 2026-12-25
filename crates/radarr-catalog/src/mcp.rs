@@ -238,7 +238,7 @@ impl<T> JsonSchema for Full<T> {
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "object",
-            "description": "The Radarr resource, as Radarr returns it."
+            "description": "The whole Radarr resource, without its null fields and 0 ids."
         })
     }
 }

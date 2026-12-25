@@ -99,8 +99,9 @@ impl<O: CliOperation> Invocation for Parsed<O> {
     }
 }
 
-/// A failure decoding parameters, which makes the input a usage error. A
-/// body that does not decode is named by its position, never quoted.
+/// The usage error for input that does not decode, or that the operation or the
+/// client refused. A body that does not decode is named by its position, never
+/// quoted.
 fn unusable_input(failure: &Failure) -> CliError {
     let message = match failure {
         Failure::Core(error) => error.public_message().into_owned(),
@@ -127,7 +128,6 @@ impl<O: CliOperation> Prepared for Ready<O> {
     ) -> Pin<Box<dyn Future<Output = CliResult<Outcome>> + 'a>> {
         Box::pin(async move {
             let data = O::handle(client, self.params).await.map_err(|error| {
-                // The client refused the input.
                 if matches!(error, radarr_core::Error::InvalidInput { .. }) {
                     unusable_input(&Failure::Core(error))
                 } else {
