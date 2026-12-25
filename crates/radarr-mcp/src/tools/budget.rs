@@ -91,7 +91,7 @@ fn too_large_read(entry: &Entry, size: usize, max_bytes: usize) -> Vec<String> {
 }
 
 /// The optional arguments of a read that leave records out of its result.
-const FILTERS: [&str; 19] = [
+const FILTERS: [&str; 18] = [
     "download_id",
     "end",
     "event_type",
@@ -99,7 +99,6 @@ const FILTERS: [&str; 19] = [
     "implementation",
     "level",
     "monitored",
-    "movie_file_ids",
     "movie_id",
     "movie_ids",
     "movie_metadata_id",
@@ -125,20 +124,22 @@ fn narrowing(entry: &Entry) -> Option<String> {
         .flatten()
         .filter_map(Value::as_str)
         .collect();
+    let declares = |name: &str| entry.declared_keys.iter().any(|key| **key == *name);
+    // A list of movie files takes one of the two id lists and refuses both.
+    let needs_movies = required.contains(&"movie_ids") || declares("movie_file_ids");
     let filters: Vec<&str> = entry
         .declared_keys
         .iter()
         .map(AsRef::as_ref)
         .filter(|key| FILTERS.contains(key) && !required.contains(key))
+        .filter(|key| !(needs_movies && *key == "movie_ids"))
         .collect();
-    let declares = |name: &str| entry.declared_keys.iter().any(|key| **key == *name);
     let ways: Vec<String> = [
         declares("page_size").then(|| "a smaller page_size".to_owned()),
         declares("tail").then(|| "a smaller tail".to_owned()),
         declares("verbose").then(|| "verbose: false".to_owned()),
-        required
-            .contains(&"movie_ids")
-            .then(|| "fewer movie_ids".to_owned()),
+        needs_movies.then(|| "fewer movie_ids".to_owned()),
+        declares("movie_file_ids").then(|| "fewer movie_file_ids".to_owned()),
         (!filters.is_empty()).then(|| format!("a filter ({})", filters.join(", "))),
     ]
     .into_iter()
@@ -304,7 +305,12 @@ mod tests {
             ),
             (
                 "radarr_list_movie_files",
-                "; narrow the call with verbose: false or a filter (movie_file_ids, movie_ids)",
+                "; narrow the call with verbose: false, fewer movie_ids or fewer movie_file_ids",
+            ),
+            (
+                "radarr_list_queue",
+                "; narrow the call with a smaller page_size, verbose: false or a filter \
+                 (movie_ids, protocol, status)",
             ),
             (
                 "radarr_get_log_file",
