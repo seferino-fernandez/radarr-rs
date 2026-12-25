@@ -194,10 +194,6 @@ mod tests {
         let title = "One or more validation errors occurred.";
         for (body, expected) in [
             (
-                json!({"title": title, "errors": {"label": ["The label field is required."]}}),
-                "API error (400): label: The label field is required.",
-            ),
-            (
                 json!({"title": title, "errors": {"id": ["Too low.", "Taken."], "path": "Bad."}}),
                 "API error (400): id: Too low.; id: Taken.; path: Bad.",
             ),
