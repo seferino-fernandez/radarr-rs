@@ -192,7 +192,7 @@ async fn ping_status_maps_429_to_rate_limited() {
         .unwrap_err();
     assert_matches!(
         err,
-        Error::RateLimited { retry_after } if retry_after == std::time::Duration::from_secs(17)
+        Error::RateLimited { retry_after, .. } if retry_after == std::time::Duration::from_secs(17)
     );
     common::assert_query(&server, "GET", "/ping", &[]);
 }

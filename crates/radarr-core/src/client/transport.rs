@@ -27,7 +27,7 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use super::base_url::BaseUrl;
-use super::error_body::reply_error;
+use super::error_body::{answer, reply_error};
 use super::received::{Received, receive, receive_list, receive_range};
 use super::reply::Reply;
 use super::request_spec::RequestSpec;
@@ -550,7 +550,8 @@ impl Request<'_> {
         if status == StatusCode::NOT_FOUND
             && let Some((kind, id)) = not_found
         {
-            return Err(Error::NotFound { kind, id });
+            let response = answer(reply).await;
+            return Err(Error::NotFound { kind, id, response });
         }
         Err(reply_error(reply).await)
     }
@@ -617,11 +618,12 @@ impl Request<'_> {
             }
         };
         if reply.status().is_redirection() {
-            return Err(redirect_error(&reply));
+            return Err(redirect_error(reply).await);
         }
         if reply.status() == StatusCode::TOO_MANY_REQUESTS {
             return Err(Error::RateLimited {
                 retry_after: retry_after(reply.headers(), Timestamp::now()),
+                response: answer(reply).await,
             });
         }
         Ok(reply)
@@ -659,7 +661,7 @@ fn deserialization(endpoint: &'static str, source: serde_json::Error) -> Error {
 /// The `Location` is resolved against the request URL and loses its userinfo,
 /// query string and fragment, which can carry credentials; one that does not
 /// parse as a URL is dropped.
-fn redirect_error(reply: &Reply) -> Error {
+async fn redirect_error(reply: Reply) -> Error {
     let location = reply
         .headers()
         .get(LOCATION)
@@ -678,8 +680,8 @@ fn redirect_error(reply: &Reply) -> Error {
             String::from(target)
         });
     Error::Redirected {
-        status: reply.status().as_u16(),
         location,
+        response: answer(reply).await,
     }
 }
 

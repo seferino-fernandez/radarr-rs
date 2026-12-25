@@ -133,7 +133,7 @@ async fn a_429_carries_the_retry_after_seconds() {
         .expect_err("a 429 is an error");
     assert_matches!(
         err,
-        Error::RateLimited { retry_after } if retry_after == Duration::from_secs(17)
+        Error::RateLimited { retry_after, .. } if retry_after == Duration::from_secs(17)
     );
 }
 
@@ -159,7 +159,7 @@ async fn a_429_without_a_readable_retry_after_falls_back_to_the_default() {
             .expect_err("a 429 is an error");
         assert_matches!(
             err,
-            Error::RateLimited { retry_after } if retry_after == Duration::from_secs(60),
+            Error::RateLimited { retry_after, .. } if retry_after == Duration::from_secs(60),
             "{route}"
         );
     }
@@ -180,7 +180,7 @@ async fn a_429_with_an_http_date_waits_until_that_date() {
         .send_empty()
         .await
         .expect_err("a 429 is an error");
-    let Error::RateLimited { retry_after } = err else {
+    let Error::RateLimited { retry_after, .. } = err else {
         panic!("expected Error::RateLimited, got {err:?}");
     };
     assert!(
@@ -201,12 +201,61 @@ async fn a_401_is_an_authentication_error_naming_the_key_sources() {
         .send::<serde_json::Value>()
         .await
         .expect_err("a 401 is an error");
-    assert_matches!(err, Error::Authentication);
+    assert_matches!(&err, Error::Authentication(_));
     assert_eq!(
         err.to_string(),
         "authentication failed; check RADARR_API_KEY, RADARR_API_KEY_FILE, \
          --api-key, or api_key in config.toml"
     );
+}
+
+#[tokio::test]
+async fn an_unsuccessful_response_keeps_its_status_and_its_body() {
+    for status in [301, 401, 403, 404, 409, 429, 500] {
+        let body = format!(r#"{{ "message": "no",  "status": {status} }}"#);
+        let (server, client) = common::server();
+        server.fallback(Canned::status(status).text(body.clone()));
+        for err in [
+            client.tags().get(5.try_into().unwrap()).await.unwrap_err(),
+            client.tags().list().await.unwrap_err(),
+        ] {
+            let response = err.response().expect("the response is kept");
+            assert_eq!((response.status(), response.message()), (status, &*body));
+            // It is shown once: as the message, or as the cause of one.
+            let shown =
+                std::iter::successors(Some(&err as &dyn std::error::Error), |error| error.source());
+            let api_error = format!("API error ({status}): no");
+            assert_eq!(
+                shown.filter(|error| error.to_string() == api_error).count(),
+                1,
+                "{err:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_status_with_its_own_error_needs_no_readable_body() {
+    for (status, expected) in [
+        ("302 Found", "Radarr redirected the request (HTTP 302)"),
+        ("401 Unauthorized", "authentication failed"),
+        ("403 Forbidden", "Radarr refused access"),
+        ("404 Not Found", "Tag 5 not found."),
+        ("429 Too Many Requests", "rate limited"),
+    ] {
+        let url = common::raw_server(move |mut stream| {
+            stream
+                .write_all(unfinished(status).as_bytes())
+                .expect("send the start of the answer");
+        });
+        let err = client_at(&url)
+            .tags()
+            .get(5.try_into().unwrap())
+            .await
+            .unwrap_err();
+        assert!(err.to_string().starts_with(expected), "{status}: {err:?}");
+        assert_eq!(err.response().expect("a response").message(), "");
+    }
 }
 
 #[tokio::test]
@@ -221,7 +270,7 @@ async fn a_403_is_forbidden() {
         .send_empty()
         .await
         .expect_err("a 403 is an error");
-    assert_matches!(err, Error::Forbidden);
+    assert_matches!(err, Error::Forbidden(_));
 }
 
 #[tokio::test(start_paused = true)]
@@ -936,7 +985,7 @@ async fn a_redirect_to_another_origin_is_not_followed() {
         .send::<serde_json::Value>()
         .await
         .expect_err("a redirect is an error");
-    assert_matches!(err, Error::Redirected { status: 302, .. });
+    assert_matches!(err, Error::Redirected { response, .. } if response.status() == 302);
     let forwarded = elsewhere.received_requests().await.unwrap_or_default();
     assert!(forwarded.is_empty(), "{forwarded:?}");
 }
@@ -954,13 +1003,13 @@ async fn a_301_is_redirected_for_send_empty_and_ping_status() {
         .send_empty()
         .await
         .expect_err("a redirect is an error");
-    assert_matches!(err, Error::Redirected { status: 301, .. });
+    assert_matches!(err, Error::Redirected { response, .. } if response.status() == 301);
     let ping_err = client
         .system()
         .ping_status()
         .await
         .expect_err("a redirect is an error");
-    assert_matches!(ping_err, Error::Redirected { status: 301, .. });
+    assert_matches!(&ping_err, Error::Redirected { response, .. } if response.status() == 301);
     assert_eq!(
         ping_err.to_string(),
         format!(

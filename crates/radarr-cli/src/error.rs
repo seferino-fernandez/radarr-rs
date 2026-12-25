@@ -99,7 +99,8 @@ fn core_causes(error: &radarr_core::Error) -> Vec<String> {
 }
 
 /// `first` and every source below it; a core error contributes its public
-/// message and the causes [`core_causes`] keeps.
+/// message and the causes [`core_causes`] keeps, and a response with no body
+/// nothing, since the message above it says the rest.
 fn chain(first: Option<&(dyn StdError + 'static)>) -> Vec<String> {
     let mut causes = Vec::new();
     let mut next = first;
@@ -109,7 +110,10 @@ fn chain(first: Option<&(dyn StdError + 'static)>) -> Vec<String> {
             causes.extend(core_causes(core));
             return causes;
         }
-        causes.push(cause.to_string());
+        let answer = cause.downcast_ref::<radarr_core::ApiError>();
+        if answer.is_none_or(|answer| !answer.message().trim().is_empty()) {
+            causes.push(cause.to_string());
+        }
         next = cause.source();
     }
     causes
@@ -245,13 +249,25 @@ mod tests {
     }
 
     #[test]
-    fn a_core_error_prints_its_public_message() {
+    fn a_core_error_prints_its_public_message_and_what_radarr_answered() {
+        let answered = |status, body| radarr_core::ApiError::new(status, body);
         assert_eq!(
             text(radarr_core::Error::NotFound {
                 kind: "Movie",
                 id: "7".to_owned(),
+                response: answered(404, r#"{"message":"Movie with ID 7 does not exist"}"#),
             }),
-            "radarr: Movie 7 not found.\n"
+            "radarr: Movie 7 not found.\n  \
+             caused by: API error (404): Movie with ID 7 does not exist\n"
+        );
+        assert_eq!(
+            text(radarr_core::Error::Forbidden(answered(403, ""))),
+            "radarr: Radarr refused access to this resource (HTTP 403)\n"
+        );
+        assert_eq!(
+            text(radarr_core::Error::Forbidden(answered(403, "blocked"))),
+            "radarr: Radarr refused access to this resource (HTTP 403)\n  \
+             caused by: API error (403): blocked\n"
         );
     }
 

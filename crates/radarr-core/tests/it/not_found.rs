@@ -31,7 +31,7 @@ macro_rules! by_id {
             server.respond(method.clone(), $route, Canned::status(404));
             let err = common::client(&server).$handle().$op($($arg),*).await.unwrap_err();
             assert!(err.is_not_found(), "{err:?}");
-            assert_matches!(&err, Error::NotFound { kind, id } if *kind == $kind && id == "5");
+            assert_matches!(&err, Error::NotFound { kind, id, .. } if *kind == $kind && id == "5");
             assert_eq!(err.to_string(), concat!($kind, " 5 not found."));
             common::assert_query(&server, $verb, $route, $query);
             common::assert_count(&server, &method, $route, 1);
@@ -45,7 +45,7 @@ macro_rules! by_id {
             server.respond(method.clone(), $route, Canned::status(404));
             let err = common::client(&server).providers::<$provider>().$op($($arg),*).await.unwrap_err();
             assert!(err.is_not_found(), "{err:?}");
-            assert_matches!(&err, Error::NotFound { kind, id } if *kind == $kind && id == "5");
+            assert_matches!(&err, Error::NotFound { kind, id, .. } if *kind == $kind && id == "5");
             assert_eq!(err.to_string(), concat!($kind, " 5 not found."));
             common::assert_query(&server, $verb, $route, $query);
             common::assert_count(&server, &method, $route, 1);
