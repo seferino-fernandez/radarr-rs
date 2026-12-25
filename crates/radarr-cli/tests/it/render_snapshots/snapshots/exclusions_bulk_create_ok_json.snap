@@ -1,14 +1,13 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
     "id": 9,
+    "tmdbId": 155,
     "movieTitle": "The Dark Knight",
-    "movieYear": 2008,
-    "tmdbId": 155
+    "movieYear": 2008
   }
 ]
 ␄

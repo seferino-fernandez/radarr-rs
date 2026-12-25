@@ -278,7 +278,7 @@ fn confirmations() -> [(&'static str, Value, &'static str); 3] {
             "radarr_delete_movie",
             json!({"id": 7, "delete_files": true}),
             "Delete movie 7 and its files?\n\n\
-             radarr_delete_movie {\"delete_files\":true,\"id\":7}",
+             radarr_delete_movie {\"id\":7,\"delete_files\":true}",
         ),
         (
             "radarr_remove_queue_items",

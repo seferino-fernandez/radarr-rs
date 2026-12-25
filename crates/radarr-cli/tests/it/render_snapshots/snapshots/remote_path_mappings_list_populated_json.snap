@@ -1,14 +1,13 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
-    "host": "sab.example",
     "id": 1,
-    "localPath": "/mnt/downloads/",
-    "remotePath": "/downloads/complete/"
+    "host": "sab.example",
+    "remotePath": "/downloads/complete/",
+    "localPath": "/mnt/downloads/"
   }
 ]
 ␄

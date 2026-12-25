@@ -1,13 +1,12 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
-  "content": "first line\nsecond line\n",
   "filename": "radarr.txt",
-  "returnedLines": 2,
   "totalLines": 2,
-  "truncated": false
+  "returnedLines": 2,
+  "truncated": false,
+  "content": "first line\nsecond line\n"
 }
 ␄

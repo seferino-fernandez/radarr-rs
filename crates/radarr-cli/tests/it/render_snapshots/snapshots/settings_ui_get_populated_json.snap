@@ -1,20 +1,19 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
-  "calendarWeekColumnHeader": "ddd M/D",
-  "enableColorImpairedMode": false,
-  "firstDayOfWeek": 1,
   "id": 1,
-  "longDateFormat": "dddd, MMMM D YYYY",
-  "movieInfoLanguage": 1,
+  "firstDayOfWeek": 1,
+  "calendarWeekColumnHeader": "ddd M/D",
   "movieRuntimeFormat": "hoursMinutes",
   "shortDateFormat": "MMM D YYYY",
-  "showRelativeDates": true,
-  "theme": "dark",
+  "longDateFormat": "dddd, MMMM D YYYY",
   "timeFormat": "HH:mm",
-  "uiLanguage": 1
+  "showRelativeDates": true,
+  "enableColorImpairedMode": false,
+  "movieInfoLanguage": 1,
+  "uiLanguage": 1,
+  "theme": "dark"
 }
 ␄

@@ -1,15 +1,14 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
-    "extension": ".srt",
     "id": 1,
-    "movieFileId": 11,
     "movieId": 7,
+    "movieFileId": 11,
     "relativePath": "Dune.en.srt",
+    "extension": ".srt",
     "type": "subtitle"
   }
 ]

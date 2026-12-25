@@ -4,35 +4,35 @@ expression: shown
 ---
 [
   {
-    "configContract": "PushoverSettings",
+    "id": 4,
+    "name": "Pushover",
     "fields": [
       {
-        "label": "API Key",
-        "name": "apiKey",
         "order": 0,
-        "privacy": "apiKey",
-        "value": "fixture-secret"
+        "name": "apiKey",
+        "label": "API Key",
+        "value": "fixture-secret",
+        "privacy": "apiKey"
       },
       {
-        "label": "User Key",
-        "name": "userKey",
         "order": 1,
-        "privacy": "userName",
-        "value": "visible-user-key"
+        "name": "userKey",
+        "label": "User Key",
+        "value": "visible-user-key",
+        "privacy": "userName"
       },
       {
-        "label": "Priority",
-        "name": "priority",
         "order": 2,
-        "privacy": "normal",
-        "value": 0
+        "name": "priority",
+        "label": "Priority",
+        "value": 0,
+        "privacy": "normal"
       }
     ],
-    "id": 4,
     "implementation": "Pushover",
-    "name": "Pushover",
-    "onDownload": true,
+    "configContract": "PushoverSettings",
     "onGrab": true,
+    "onDownload": true,
     "onUpgrade": false
   }
 ]

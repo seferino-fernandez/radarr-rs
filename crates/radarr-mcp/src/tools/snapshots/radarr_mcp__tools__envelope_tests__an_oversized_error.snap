@@ -3,12 +3,12 @@ source: crates/radarr-mcp/src/tools/envelope_tests.rs
 expression: result
 ---
 {
+  "resultType": "complete",
   "content": [
     {
-      "text": "API error (400): The label is \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé [cut]",
-      "type": "text"
+      "type": "text",
+      "text": "API error (400): The label is \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé [cut]"
     }
   ],
-  "isError": true,
-  "resultType": "complete"
+  "isError": true
 }

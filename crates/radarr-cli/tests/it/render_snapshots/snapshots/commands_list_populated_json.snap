@@ -1,38 +1,37 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
-    "body": {
-      "completionMessage": "Completed",
-      "isExclusive": false,
-      "isLongRunning": false,
-      "isTypeExclusive": false,
-      "name": "RefreshMovie",
-      "requiresDiskAccess": false,
-      "sendUpdatesToClient": true,
-      "suppressMessages": false,
-      "trigger": "manual",
-      "updateScheduledTask": true
-    },
-    "commandName": "Refresh Movie",
-    "duration": "00:00:07.0412345",
-    "ended": "2026-01-14T04:30:00Z",
     "id": 7,
-    "lastExecutionTime": "2026-01-14T04:30:00Z",
-    "message": "Completed",
     "name": "RefreshMovie",
+    "commandName": "Refresh Movie",
+    "message": "Completed",
+    "body": {
+      "sendUpdatesToClient": true,
+      "updateScheduledTask": true,
+      "completionMessage": "Completed",
+      "requiresDiskAccess": false,
+      "isExclusive": false,
+      "isTypeExclusive": false,
+      "isLongRunning": false,
+      "name": "RefreshMovie",
+      "trigger": "manual",
+      "suppressMessages": false
+    },
     "priority": "normal",
-    "queued": "2026-01-14T04:29:53Z",
-    "result": "successful",
-    "sendUpdatesToClient": true,
-    "started": "2026-01-14T04:29:53Z",
-    "stateChangeTime": "2026-01-14T04:29:53Z",
     "status": "completed",
+    "result": "successful",
+    "queued": "2026-01-14T04:29:53Z",
+    "started": "2026-01-14T04:29:53Z",
+    "ended": "2026-01-14T04:30:00Z",
+    "duration": "00:00:07.0412345",
     "trigger": "manual",
-    "updateScheduledTask": true
+    "stateChangeTime": "2026-01-14T04:29:53Z",
+    "sendUpdatesToClient": true,
+    "updateScheduledTask": true,
+    "lastExecutionTime": "2026-01-14T04:30:00Z"
   }
 ]
 ␄

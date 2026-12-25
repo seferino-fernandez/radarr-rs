@@ -3,21 +3,21 @@ source: crates/radarr-mcp/src/tools/envelope_tests.rs
 expression: result
 ---
 {
+  "resultType": "complete",
   "content": [
     {
-      "text": "{\"count\":1,\"items\":[{\"id\":7,\"label\":\"test\"}]}",
-      "type": "text"
+      "type": "text",
+      "text": "{\"items\":[{\"id\":7,\"label\":\"test\"}],\"count\":1}"
     }
   ],
-  "isError": false,
-  "resultType": "complete",
   "structuredContent": {
-    "count": 1,
     "items": [
       {
         "id": 7,
         "label": "test"
       }
-    ]
-  }
+    ],
+    "count": 1
+  },
+  "isError": false
 }

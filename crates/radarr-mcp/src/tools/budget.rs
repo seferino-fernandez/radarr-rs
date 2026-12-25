@@ -317,7 +317,7 @@ mod tests {
             (
                 "radarr_list_queue",
                 "; narrow the call with a smaller page_size, verbose: false or a filter \
-                 (movie_ids, protocol, status)",
+                 (movie_ids, status, protocol)",
             ),
             (
                 "radarr_list_exclusions",

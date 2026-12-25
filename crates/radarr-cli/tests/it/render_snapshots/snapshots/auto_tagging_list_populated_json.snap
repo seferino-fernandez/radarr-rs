@@ -1,6 +1,5 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
@@ -8,23 +7,23 @@ expression: shown
     "id": 1,
     "name": "Recent",
     "removeTagsAutomatically": true,
+    "tags": [
+      2,
+      5
+    ],
     "specifications": [
       {
+        "name": "Year",
+        "implementation": "YearSpecification",
+        "negate": false,
+        "required": true,
         "fields": [
           {
             "name": "min",
             "value": 2020
           }
-        ],
-        "implementation": "YearSpecification",
-        "name": "Year",
-        "negate": false,
-        "required": true
+        ]
       }
-    ],
-    "tags": [
-      2,
-      5
     ]
   }
 ]

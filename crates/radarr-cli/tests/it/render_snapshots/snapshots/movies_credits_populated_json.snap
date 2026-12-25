@@ -1,16 +1,15 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
-    "department": "Directing",
     "id": 1,
-    "job": "Director",
-    "movieMetadataId": 7,
-    "order": 0,
     "personName": "Denis Villeneuve",
+    "movieMetadataId": 7,
+    "department": "Directing",
+    "job": "Director",
+    "order": 0,
     "type": "crew"
   }
 ]

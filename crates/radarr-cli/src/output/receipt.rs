@@ -2,7 +2,7 @@
 //!
 //! A receipt is read back from its JSON,
 //! `{"operation": "delete", "movieIds": [5], "count": 1, "queued": false}`.
-//! JSON keeps that key order; table and CSV use the headers `Operation`,
+//! JSON is printed as is; table and CSV use the headers `Operation`,
 //! `<Noun> ID`, `Count`, `Queued` with one row per id and the count repeated
 //! on each row. A receipt keyed by guids (`releaseGuids`) heads its id
 //! column `<Noun> GUID`. A receipt with no ids (`blocklist clear`) drops the
@@ -13,7 +13,7 @@ use std::io::Write;
 use serde_json::Value;
 
 use super::cell::Mode;
-use super::{OutputFormat, StdoutError, TableWidth, print_csv, print_table};
+use super::{OutputFormat, StdoutError, TableWidth, print_csv, print_json, print_table};
 
 /// A receipt's fields, read from its JSON.
 #[derive(Debug, PartialEq, Eq)]
@@ -108,30 +108,10 @@ impl<'a> Receipt<'a> {
         let headers = self.headers();
         let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
         match format {
-            OutputFormat::Json => self.print_json(w),
+            OutputFormat::Json => print_json(w, self.value),
             OutputFormat::Csv => print_csv(w, &headers, &self.rows(Mode::Csv)),
             OutputFormat::Table => print_table(w, &headers, &self.rows(Mode::Table), width),
         }
-    }
-
-    /// Pretty JSON in contract key order, which a `serde_json` map would
-    /// sort.
-    fn print_json(&self, w: &mut impl Write) -> Result<(), StdoutError> {
-        let mut keys = vec!["operation"];
-        keys.extend(self.target.as_ref().map(|(key, _)| *key));
-        keys.extend(["count", "queued"]);
-        let write = |out: &mut dyn Write| -> std::io::Result<()> {
-            writeln!(out, "{{")?;
-            let last = keys.len().saturating_sub(1);
-            for (index, key) in keys.iter().enumerate() {
-                let value = self.value.get(*key).unwrap_or(&Value::Null);
-                let value = serde_json::to_string_pretty(value)?.replace('\n', "\n  ");
-                let comma = if index == last { "" } else { "," };
-                writeln!(out, "  {}: {value}{comma}", serde_json::to_string(key)?)?;
-            }
-            writeln!(out, "}}")
-        };
-        write(w).map_err(StdoutError)
     }
 }
 
@@ -177,7 +157,8 @@ mod tests {
 
     #[test]
     fn json_keeps_the_contract_key_order() {
-        let value = json!({"count": 1, "movieIds": [5], "operation": "delete", "queued": false});
+        let receipt = radarr_catalog::Receipt::ids("delete", "movieIds", [5]);
+        let value = serde_json::to_value(receipt).unwrap();
         assert_eq!(
             printed(&value, OutputFormat::Json),
             "{\n  \"operation\": \"delete\",\n  \"movieIds\": [\n    5\n  ],\n  \"count\": 1,\n  \"queued\": false\n}\n"

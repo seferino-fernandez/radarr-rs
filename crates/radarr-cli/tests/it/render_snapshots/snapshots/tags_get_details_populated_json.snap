@@ -1,31 +1,30 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 {
-  "autoTagIds": [
-    1
-  ],
+  "id": 2,
+  "label": "sci-fi",
   "delayProfileIds": [
     1
+  ],
+  "importListIds": [
+    3
+  ],
+  "notificationIds": [],
+  "releaseProfileIds": [],
+  "indexerIds": [
+    7
   ],
   "downloadClientIds": [
     2
   ],
-  "id": 2,
-  "importListIds": [
-    3
+  "autoTagIds": [
+    1
   ],
-  "indexerIds": [
-    7
-  ],
-  "label": "sci-fi",
   "movieIds": [
     7,
     12
-  ],
-  "notificationIds": [],
-  "releaseProfileIds": []
+  ]
 }
 ␄

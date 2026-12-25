@@ -1,25 +1,24 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
     "id": 3,
-    "includeCustomFormatWhenRenaming": false,
     "name": "HEVC",
+    "includeCustomFormatWhenRenaming": false,
     "specifications": [
       {
+        "name": "HEVC",
+        "implementation": "ReleaseTitleSpecification",
+        "negate": false,
+        "required": true,
         "fields": [
           {
             "name": "value",
             "value": "[xh]265"
           }
-        ],
-        "implementation": "ReleaseTitleSpecification",
-        "name": "HEVC",
-        "negate": false,
-        "required": true
+        ]
       }
     ]
   }

@@ -4,27 +4,27 @@ expression: shown
 ---
 [
   {
-    "configContract": "SabnzbdSettings",
-    "enable": true,
     "fields": [
       {
-        "label": "Host",
-        "name": "host",
         "order": 0,
-        "privacy": "normal",
-        "value": "sab.example"
+        "name": "host",
+        "label": "Host",
+        "value": "sab.example",
+        "privacy": "normal"
       },
       {
-        "label": "Password",
-        "name": "password",
         "order": 1,
-        "privacy": "password",
-        "value": "fixture-secret"
+        "name": "password",
+        "label": "Password",
+        "value": "fixture-secret",
+        "privacy": "password"
       }
     ],
     "implementation": "Sabnzbd",
-    "priority": 1,
-    "protocol": "usenet"
+    "configContract": "SabnzbdSettings",
+    "enable": true,
+    "protocol": "usenet",
+    "priority": 1
   }
 ]
 ␄

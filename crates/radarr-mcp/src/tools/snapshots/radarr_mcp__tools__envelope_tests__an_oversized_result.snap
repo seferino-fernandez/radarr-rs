@@ -3,12 +3,12 @@ source: crates/radarr-mcp/src/tools/envelope_tests.rs
 expression: result
 ---
 {
+  "resultType": "complete",
   "content": [
     {
-      "text": "response_too_large: the result is 396 bytes, over the 256-byte limit; narrow the call with a smaller page_size, verbose: false or a filter (tmdb_id)",
-      "type": "text"
+      "type": "text",
+      "text": "response_too_large: the result is 396 bytes, over the 256-byte limit; narrow the call with a smaller page_size, verbose: false or a filter (tmdb_id)"
     }
   ],
-  "isError": true,
-  "resultType": "complete"
+  "isError": true
 }

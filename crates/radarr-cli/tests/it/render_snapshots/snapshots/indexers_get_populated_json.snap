@@ -3,28 +3,28 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "configContract": "NewznabSettings",
-  "enableRss": true,
+  "id": 7,
+  "name": "Nzbgeek",
   "fields": [
     {
-      "label": "URL",
-      "name": "baseUrl",
       "order": 0,
-      "privacy": "normal",
-      "value": "https://api.nzbgeek.example"
+      "name": "baseUrl",
+      "label": "URL",
+      "value": "https://api.nzbgeek.example",
+      "privacy": "normal"
     },
     {
-      "label": "API Key",
-      "name": "apiKey",
       "order": 1,
-      "privacy": "apiKey",
-      "value": "fixture-secret"
+      "name": "apiKey",
+      "label": "API Key",
+      "value": "fixture-secret",
+      "privacy": "apiKey"
     }
   ],
-  "id": 7,
   "implementation": "Newznab",
-  "name": "Nzbgeek",
-  "priority": 25,
-  "protocol": "usenet"
+  "configContract": "NewznabSettings",
+  "enableRss": true,
+  "protocol": "usenet",
+  "priority": 25
 }
 ␄

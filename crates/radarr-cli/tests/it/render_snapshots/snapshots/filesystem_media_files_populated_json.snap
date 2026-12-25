@@ -1,18 +1,17 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 [
   {
-    "name": "z.mkv",
     "path": "/incoming/sub/z.mkv",
-    "relativePath": "sub/z.mkv"
+    "relativePath": "sub/z.mkv",
+    "name": "z.mkv"
   },
   {
-    "name": "a.mp4",
     "path": "/incoming/a.mp4",
-    "relativePath": "a.mp4"
+    "relativePath": "a.mp4",
+    "name": "a.mp4"
   }
 ]
 ␄

@@ -3,26 +3,26 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "configContract": "MediaBrowserMetadataSettings",
-  "enable": true,
+  "id": 5,
+  "name": "Emby (Legacy) (saved)",
   "fields": [
     {
-      "label": "Movie Metadata",
-      "name": "movieMetadata",
       "order": 0,
-      "privacy": "normal",
-      "value": true
+      "name": "movieMetadata",
+      "label": "Movie Metadata",
+      "value": true,
+      "privacy": "normal"
     },
     {
-      "label": "Password",
-      "name": "password",
       "order": 1,
-      "privacy": "password",
-      "value": "fixture-secret"
+      "name": "password",
+      "label": "Password",
+      "value": "fixture-secret",
+      "privacy": "password"
     }
   ],
-  "id": 5,
   "implementation": "MediaBrowserMetadata",
-  "name": "Emby (Legacy) (saved)"
+  "configContract": "MediaBrowserMetadataSettings",
+  "enable": true
 }
 ␄
