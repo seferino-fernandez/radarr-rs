@@ -297,14 +297,17 @@ fn queue_help_shows_the_paging_defaults() {
 }
 
 #[test]
-fn scoped_lists_require_an_id() {
-    let server = Radarr::new();
-    for args in [
-        ["movies", "alternative-titles"],
-        ["movies", "credits"],
-        ["movie-files", "list"],
+fn titles_and_credits_without_an_id_are_those_of_every_movie() {
+    for (command, route) in [
+        ("alternative-titles", "/api/v3/alttitle"),
+        ("credits", "/api/v3/credit"),
     ] {
-        server.run(args).failure(2);
+        check(
+            "GET",
+            route,
+            &serde_json::json!([]),
+            &["movies", command],
+            &[],
+        );
     }
-    assert_eq!(server.requests(), []);
 }

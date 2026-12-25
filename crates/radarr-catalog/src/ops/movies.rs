@@ -279,13 +279,13 @@ args! {
 }
 
 args! {
-    /// Arguments naming a movie by library id or metadata id; give at least one.
+    /// Arguments naming a movie by library id or metadata id, or every movie when both are omitted.
     pub struct MovieScopeArgs {
-        /// Library movie id.
-        #[cfg_attr(feature = "cli", arg(long, required_unless_present = "movie_metadata_id"))]
+        /// Library movie id; without an id, the list covers every movie in the library.
+        #[cfg_attr(feature = "cli", arg(long))]
         pub movie_id: Option<MovieId>,
-        /// The movie's metadata id.
-        #[cfg_attr(feature = "cli", arg(long, required_unless_present = "movie_id"))]
+        /// The movie's metadata id; without an id, the list covers every movie in the library.
+        #[cfg_attr(feature = "cli", arg(long))]
         pub movie_metadata_id: Option<i32>,
     }
 }
@@ -892,7 +892,7 @@ impl From<MovieScopeArgs> for MovieScope {
     }
 }
 
-/// Lists a movie's alternative titles.
+/// Lists the alternative titles of one movie, or of every movie.
 #[derive(Debug)]
 pub struct AlternativeTitles;
 
@@ -902,14 +902,14 @@ impl Operation for AlternativeTitles {
     const SPEC: Spec = Spec::new(
         "list_movie_alternative_titles",
         "List movie alternative titles",
-        "List a movie's alternative titles",
+        "List the alternative titles of one movie, or of every movie",
         Policy::READ,
         views::ALTERNATIVE_TITLES,
     )
     .cli(GROUP, "alternative-titles")
     .mcp(
         "radarr_list_movie_alternative_titles",
-        "List a movie's alternative titles; give movie_id, movie_metadata_id or both.",
+        "List a movie's alternative titles by movie_id, movie_metadata_id or both; without an id, those of every movie in the library.",
     );
 
     async fn call(
@@ -962,7 +962,7 @@ mcp!(
     |output, _shape: ()| Items::from(output).map(Full),
 );
 
-/// Lists a movie's cast and crew.
+/// Lists the cast and crew of one movie, or of every movie.
 #[derive(Debug)]
 pub struct Credits;
 
@@ -972,14 +972,14 @@ impl Operation for Credits {
     const SPEC: Spec = Spec::new(
         "list_movie_credits",
         "List movie credits",
-        "List a movie's cast and crew",
+        "List the cast and crew of one movie, or of every movie",
         Policy::READ,
         views::CREDITS,
     )
     .cli(GROUP, "credits")
     .mcp(
         "radarr_list_movie_credits",
-        "List a movie's cast and crew; give movie_id, movie_metadata_id or both.",
+        "List a movie's cast and crew by movie_id, movie_metadata_id or both; without an id, those of every movie in the library.",
     );
 
     async fn call(
