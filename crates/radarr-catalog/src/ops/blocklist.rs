@@ -141,6 +141,10 @@ impl Operation for Delete {
         "Remove one release from the blocklist by entry id, so it can be grabbed again.",
     );
 
+    fn target(id: &BlocklistId) -> Option<String> {
+        Some(format!("Remove blocklist item {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: BlocklistId) -> radarr_core::Result<Receipt> {
         client.blocklist().delete(id).await?;
         Ok(Receipt::ids("delete", "blocklistIds", [id]))

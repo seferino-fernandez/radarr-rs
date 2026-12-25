@@ -233,6 +233,10 @@ impl Operation for Delete {
         "Delete a delay profile by id; the default profile cannot be deleted.",
     );
 
+    fn target(id: &DelayProfileId) -> Option<String> {
+        Some(format!("Delete delay profile {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: DelayProfileId) -> radarr_core::Result<Receipt> {
         client.delay_profiles().delete(id).await?;
         Ok(Receipt::ids("delete", "delayProfileIds", [id]))

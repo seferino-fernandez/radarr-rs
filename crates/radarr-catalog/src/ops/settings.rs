@@ -173,6 +173,14 @@ impl Operation for SetHost {
         "Replace the host settings (bind address, authentication, API key, SSL, proxy) with the whole object from radarr_get_config, edited.",
     );
 
+    fn target(_host: &HostConfigResource) -> Option<String> {
+        Some(
+            "Replace the host settings, including the address, the authentication and the API \
+             key, with the submitted ones"
+                .to_owned(),
+        )
+    }
+
     fn check(host: &HostConfigResource) -> radarr_core::Result<()> {
         if host.id.is_none() {
             return Err(refused(

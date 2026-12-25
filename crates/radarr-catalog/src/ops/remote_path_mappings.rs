@@ -236,6 +236,10 @@ impl Operation for Delete {
         "Delete a download-client remote path mapping by id.",
     );
 
+    fn target(id: &RemotePathMappingId) -> Option<String> {
+        Some(format!("Delete remote path mapping {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: RemotePathMappingId) -> radarr_core::Result<Receipt> {
         client.remote_path_mappings().delete(id).await?;
         Ok(Receipt::ids("delete", "remotePathMappingIds", [id]))

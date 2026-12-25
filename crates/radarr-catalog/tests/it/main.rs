@@ -32,6 +32,7 @@ mod operation;
 mod providers;
 mod quality_definitions;
 mod quality_profiles;
+mod question;
 mod queue;
 mod release_profiles;
 mod releases;

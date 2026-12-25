@@ -21,6 +21,7 @@ use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs, decode_objects};
 use crate::operation::refused;
+use crate::question::{named, quoted, quoted_fields};
 use crate::{Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "commands";
@@ -572,6 +573,16 @@ impl Operation for Run {
         "Queue any Radarr command by name, with its fields in body, such as Backup, CheckHealth, RefreshCollections, ImportListSync {definitionId}, DownloadedMoviesScan {path}, RenameFiles {movieId, files}, ClearBlocklist or DeleteLogFiles; Radarr rejects unknown names. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
 
+    fn target((name, body): &(String, Option<serde_json::Value>)) -> Option<String> {
+        let fields = match body {
+            Some(serde_json::Value::Object(fields)) if !fields.is_empty() => {
+                format!(" with {}", quoted_fields(fields))
+            }
+            _ => String::new(),
+        };
+        Some(format!("Run command {}{fields}", quoted(name)))
+    }
+
     fn check((name, body): &(String, Option<serde_json::Value>)) -> radarr_core::Result<()> {
         let Some(body) = body else {
             return Ok(());
@@ -639,6 +650,28 @@ impl Operation for CommitManualImport {
         "radarr_commit_manual_import",
         "Queue the import of manual-import candidates into their movies, moving or copying each file as import_mode says. Radarr runs it later: call radarr_get_command with the returned command id.",
     );
+
+    fn target(import: &ManualImport) -> Option<String> {
+        let mut movies: Vec<MovieId> = Vec::new();
+        for movie in import.files.iter().filter_map(|file| file.movie_id) {
+            if !movies.contains(&movie) {
+                movies.push(movie);
+            }
+        }
+        let (files, them) = match import.files.len() {
+            1 => ("1 file".to_owned(), "it"),
+            count => (format!("{count} files"), "them"),
+        };
+        let mode = match import.import_mode {
+            ImportMode::Move => format!("moving {them}"),
+            ImportMode::Copy => format!("copying {them}"),
+            ImportMode::Auto => format!("moving or copying {them} as Radarr decides"),
+        };
+        Some(format!(
+            "Import {files} into {}, {mode}",
+            named("movie", &movies)
+        ))
+    }
 
     fn check(import: &ManualImport) -> radarr_core::Result<()> {
         if import.files.is_empty() {

@@ -12,6 +12,7 @@ use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs, PageNumber, PageSize, Shown, paging};
 use crate::operation::needs_ids;
+use crate::question::{listed, named};
 #[cfg(feature = "mcp")]
 use crate::views::QueueItemSummary;
 use crate::{Items, Operation, Policy, Receipt, Spec, views};
@@ -226,6 +227,32 @@ impl Operation for Delete {
         "radarr_remove_queue_items",
         "Remove downloads from the queue by id, deleting them from the download client unless remove_from_client is false; blocklist keeps the releases from being grabbed again.",
     );
+
+    fn target(remove: &RemoveQueueItems) -> Option<String> {
+        let RemoveQueueItems { ids, removal } = remove;
+        let (its, download, release) = if ids.len() == 1 {
+            ("its", "download", "release")
+        } else {
+            ("their", "downloads", "releases")
+        };
+        let mut effects = vec![format!("Remove {}", named("queue item", ids))];
+        effects.push(if removal.remove_from_client {
+            format!("delete {its} {download} from the download client")
+        } else if removal.change_category == Some(true) {
+            format!("move {its} {download} to the post-import category")
+        } else {
+            format!("leave {its} {download} in the download client")
+        });
+        if removal.blocklist {
+            let search = if removal.skip_redownload {
+                " without searching for a replacement"
+            } else {
+                ""
+            };
+            effects.push(format!("blocklist {its} {release}{search}"));
+        }
+        Some(listed(&effects))
+    }
 
     fn check(remove: &RemoveQueueItems) -> radarr_core::Result<()> {
         needs_ids(&remove.ids, "queue item to remove")

@@ -10,8 +10,8 @@ use rmcp::model::{
 
 use super::arguments::undeclared_keys;
 use super::budget::enforce_response_budget;
-use super::catalog::{Entry, ToolFuture};
-use super::confirm::ConfirmationChannel;
+use super::catalog::{Entry, Prepared, ToolFuture};
+use super::confirm::{ConfirmationChannel, confirmation_message};
 use super::error::NOT_FOUND;
 use super::handler::AppTools;
 use crate::config::ConfirmDestructive;
@@ -41,13 +41,16 @@ impl AppTools {
         if let Some(refusal) = undeclared_keys(arguments, &entry.declared_keys) {
             return refused(refusal);
         }
-        let call = match (entry.prepare)(self, arguments) {
-            Ok(call) => call,
+        let Prepared { call, question } = match (entry.prepare)(self, arguments) {
+            Ok(prepared) => prepared,
             Err(refusal) => return refused(refusal),
         };
         match self.gate(entry, channel) {
             Gate::Run => return Admission::Run(call),
-            Gate::LegacyElicit => return Admission::ElicitThenRun(call),
+            Gate::LegacyElicit => {
+                let message = confirmation_message(&question, &request.name, arguments);
+                return Admission::ElicitThenRun(call, message);
+            }
             Gate::Refuse => {
                 return refused(format!(
                     "confirmation_required: tool '{}' is destructive and this client cannot \
@@ -59,10 +62,13 @@ impl AppTools {
             Gate::Mrtr => {}
         }
         let Some(sealed) = request.request_state.as_deref() else {
-            return Admission::Respond(match self.confirmations.request(request, arguments) {
-                Ok(input_required) => input_required.into(),
-                Err(message) => error(message).into(),
-            });
+            let message = confirmation_message(&question, &request.name, arguments);
+            return Admission::Respond(
+                match self.confirmations.request(request, arguments, message) {
+                    Ok(input_required) => input_required.into(),
+                    Err(refusal) => error(refusal).into(),
+                },
+            );
         };
         match self.confirmations.verify(sealed, request, arguments) {
             Ok(()) => Admission::Run(call),
@@ -124,9 +130,10 @@ impl AppTools {
 pub(super) enum Admission<'a> {
     /// Runs the decoded call.
     Run(ToolFuture<'a>),
-    /// Asks a legacy `2025-06-18` client to confirm over its peer connection,
-    /// then runs the decoded call if accepted.
-    ElicitThenRun(ToolFuture<'a>),
+    /// Asks a legacy `2025-06-18` client to confirm the message over its peer
+    /// connection, then runs the decoded call if accepted. The message holds
+    /// the arguments, secrets included, so it goes nowhere but to the client.
+    ElicitThenRun(ToolFuture<'a>, String),
     /// Ends the call with this response: a tool error, or the request to
     /// confirm it.
     Respond(CallToolResponse),
@@ -468,7 +475,7 @@ mod tests {
         ] {
             let actual = match admit(&with_confirm(mode), &delete_movie(), channel) {
                 Admission::Run(_) => "run",
-                Admission::ElicitThenRun(_) => "legacy",
+                Admission::ElicitThenRun(..) => "legacy",
                 Admission::Respond(CallToolResponse::InputRequired(_)) => "mrtr",
                 Admission::Respond(_) => "refuse",
             };

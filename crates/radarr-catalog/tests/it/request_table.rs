@@ -89,6 +89,11 @@ async fn check<O: Operation>(
     expected: Vec<Request>,
 ) {
     assert_eq!(O::SPEC.name, name, "the row names another operation");
+    assert_eq!(
+        O::target(&params).is_some(),
+        O::SPEC.policy.needs_confirmation() && size_of::<O::Params>() > 0,
+        "{name}: an operation has a target exactly when it is confirmed and takes parameters"
+    );
     let (server, client) = common::start();
     for (verb, route, canned) in replies {
         server.respond(common::method(verb), route, canned);

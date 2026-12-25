@@ -24,26 +24,11 @@ pub trait CliOperation: Operation {
     /// decode.
     fn params(args: Self::Args, stdin: &mut dyn Read) -> Result<Self::Params, Failure>;
 
-    /// Names what a destructive operation acts on, such as `5` or `5 and its
-    /// files`, for its confirmation prompt after the title.
-    fn target(_args: &Self::Args) -> Option<String> {
-        None
-    }
-
     /// Returns the check the output reports as failed, such as a
     /// provider test that did not pass; `None` when nothing failed.
     fn failed_check(_output: &Value) -> Option<String> {
         None
     }
-}
-
-/// Joins ids for [`CliOperation::target`]: `5`, `5, 9`.
-#[must_use]
-pub fn id_list<I: Into<i32> + Copy>(ids: &[I]) -> String {
-    ids.iter()
-        .map(|id| (*id).into().to_string())
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 /// Arguments of a leaf command that takes none.
@@ -141,7 +126,7 @@ mod tests {
     use clap::Parser;
     use radarr_core::models::TagResource;
 
-    use super::{PageArgs, WholeListPageArgs, id_list, read_json};
+    use super::{PageArgs, WholeListPageArgs, read_json};
     use crate::Failure;
 
     const SENTINEL: &str = "sentinel-secret";
@@ -244,12 +229,6 @@ mod tests {
         assert!(!failure.to_string().contains(SENTINEL));
     }
 
-    #[test]
-    fn id_lists_join_with_commas() {
-        assert_eq!(id_list(&[5]), "5");
-        assert_eq!(id_list(&[5, 9]), "5, 9");
-    }
-
     mod hooks {
         use std::io::Cursor;
 
@@ -258,7 +237,7 @@ mod tests {
         use serde_json::{Value, json};
 
         use crate::cli::CliOperation;
-        use crate::ops::{movies, providers, settings, system, tags};
+        use crate::ops::{providers, settings, system, tags};
 
         #[derive(Parser)]
         struct Parse<A: clap::Args> {
@@ -273,26 +252,8 @@ mod tests {
         }
 
         #[test]
-        fn an_operation_without_hooks_names_no_target_and_no_failed_check() {
-            assert_eq!(tags::Delete::target(&args(&["3"])), None);
+        fn an_operation_without_a_check_reports_none() {
             assert_eq!(tags::Delete::failed_check(&json!({"isValid": false})), None);
-        }
-
-        #[test]
-        fn a_movie_delete_target_names_the_files_when_they_go_too() {
-            assert_eq!(movies::Delete::target(&args(&["5"])).as_deref(), Some("5"));
-            assert_eq!(
-                movies::Delete::target(&args(&["5", "--delete-files"])).as_deref(),
-                Some("5 and its files")
-            );
-            assert_eq!(
-                movies::BulkDelete::target(&args(&["--ids", "5,9"])).as_deref(),
-                Some("5, 9")
-            );
-            assert_eq!(
-                movies::BulkDelete::target(&args(&["--ids", "5", "--delete-files"])).as_deref(),
-                Some("5 and their files")
-            );
         }
 
         #[test]

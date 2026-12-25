@@ -59,7 +59,8 @@ impl Confirmations {
         }
     }
 
-    /// Asks the client to confirm running `request`'s tool with `arguments`.
+    /// Asks the client to confirm running `request`'s tool with `arguments`,
+    /// showing the user `message`.
     ///
     /// # Errors
     ///
@@ -68,9 +69,9 @@ impl Confirmations {
         &self,
         request: &CallToolRequestParams,
         arguments: &JsonObject,
+        message: String,
     ) -> Result<InputRequiredResult, String> {
-        let elicitation =
-            InputRequest::Elicitation(ElicitRequest::new(form_params(&request.name)?));
+        let elicitation = InputRequest::Elicitation(ElicitRequest::new(form_params(message)?));
         let state = SealedState {
             id: Uuid::new_v4().into_bytes(),
             args: fingerprint(arguments),
@@ -128,35 +129,50 @@ impl Confirmations {
     }
 }
 
-/// Builds the form-elicitation parameters asking the user to confirm
-/// `tool_name`.
-fn form_params(tool_name: &str) -> Result<ElicitRequestParams, String> {
+/// The message a confirmation shows: the `question`, a blank line, then the
+/// tool name and the `arguments` as the client sent them.
+///
+/// The arguments are compact JSON, whose escapes keep them on one line, so no
+/// value can pass for another part of the message. They can hold secrets: the
+/// message goes to the client and is never logged.
+pub(super) fn confirmation_message(
+    question: &str,
+    tool_name: &str,
+    arguments: &JsonObject,
+) -> String {
+    format!(
+        "{question}\n\n{tool_name} {}",
+        Value::Object(arguments.clone())
+    )
+}
+
+/// Builds the form-elicitation parameters asking the user to confirm the call
+/// `message` describes.
+fn form_params(message: String) -> Result<ElicitRequestParams, String> {
     let requested_schema = ElicitationSchema::builder()
         .required_bool_with(CONFIRM_KEY, |builder| {
             builder
-                .title("Confirm destructive operation")
-                .description(format!(
-                    "Confirm execution of destructive tool '{tool_name}'."
-                ))
+                .title("Confirm")
+                .description("Run the tool call the message shows.")
         })
         .build()
         .map_err(|_error| UNAVAILABLE.to_owned())?;
     Ok(ElicitRequestParams::FormElicitationParams {
         meta: None,
-        message: format!("Tool '{tool_name}' is destructive and cannot be undone. Confirm?"),
+        message,
         requested_schema,
     })
 }
 
-/// Sends a synchronous form elicitation to a legacy `2025-06-18` client and
-/// validates that it accepted with `confirm == true`.
+/// Sends `message` as a synchronous form elicitation to a legacy
+/// `2025-06-18` client and validates that it accepted with `confirm == true`.
 ///
 /// # Errors
 ///
 /// Returns a `confirmation_declined:` tool-error message when the client
 /// declines, cancels, leaves `confirm` false, times out or errors.
-pub(super) async fn elicit_legacy(tool_name: &str, peer: &Peer<RoleServer>) -> Result<(), String> {
-    let params = form_params(tool_name)?;
+pub(super) async fn elicit_legacy(message: String, peer: &Peer<RoleServer>) -> Result<(), String> {
+    let params = form_params(message)?;
     let result = peer
         .create_elicitation_with_timeout(params, Some(SEAL_TTL))
         .await
@@ -309,7 +325,7 @@ mod tests {
         arguments: &JsonObject,
     ) -> String {
         confirmations
-            .request(request, arguments)
+            .request(request, arguments, "Delete movie 7?".to_owned())
             .unwrap()
             .request_state
             .unwrap()
@@ -512,22 +528,41 @@ mod tests {
     }
 
     #[test]
-    fn the_request_asks_for_one_required_boolean() {
+    fn the_request_shows_the_message_and_asks_for_one_required_boolean() {
         let confirmations = Confirmations::new();
         let request = CallToolRequestParams::new("radarr_delete_movie");
-        let result = confirmations.request(&request, &arguments(7)).unwrap();
+        let result = confirmations
+            .request(&request, &arguments(7), "Delete movie 7?".to_owned())
+            .unwrap();
         let value = serde_json::to_value(&result).unwrap();
         let input = &value["inputRequests"]["confirm"];
         assert_eq!(input["method"], "elicitation/create");
+        assert_eq!(input["params"]["message"], "Delete movie 7?");
+        let schema = &input["params"]["requestedSchema"];
+        assert_eq!(schema["required"], json!(["confirm"]));
         assert_eq!(
-            input["params"]["requestedSchema"]["required"],
-            json!(["confirm"])
+            schema["properties"]["confirm"],
+            json!({
+                "type": "boolean",
+                "title": "Confirm",
+                "description": "Run the tool call the message shows."
+            })
         );
-        assert!(
-            input["params"]["message"]
-                .as_str()
-                .unwrap()
-                .contains("radarr_delete_movie")
+    }
+
+    #[test]
+    fn an_argument_cannot_add_a_line_to_the_message() {
+        let arguments = json!({"name": "Backup\n\nradarr_ping {}"});
+        let message = confirmation_message(
+            "Run it?",
+            "radarr_run_command",
+            arguments.as_object().unwrap(),
+        );
+        assert_eq!(
+            message,
+            r#"Run it?
+
+radarr_run_command {"name":"Backup\n\nradarr_ping {}"}"#
         );
     }
 

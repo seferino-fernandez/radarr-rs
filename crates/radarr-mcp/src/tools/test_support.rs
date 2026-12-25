@@ -3,12 +3,15 @@
 //! path, and request expectations checked when the server is dropped.
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use radarr_core::testing::{Canned, InMemory, RequestSpec};
 use radarr_core::{Method, RadarrClient, SecretString};
+use tracing::level_filters::LevelFilter;
 
 use super::handler::{AppTools, Settings};
 use crate::config::ConfirmDestructive;
+use crate::logging::Logging;
 
 /// The default settings with an unbounded budget.
 pub(crate) const SETTINGS: Settings = Settings {
@@ -204,4 +207,17 @@ pub(crate) fn fixture(name: &str) -> serde_json::Value {
     let text =
         std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {path}: {error}"));
     serde_json::from_str(&text).unwrap_or_else(|error| panic!("parse {path}: {error}"))
+}
+
+/// Runs `work` and returns its output with everything a server logging at
+/// `trace` writes meanwhile.
+pub(crate) async fn logged<T>(work: impl Future<Output = T>) -> (T, String) {
+    let log = tempfile::NamedTempFile::new().unwrap();
+    let logging = Logging::new(None, Some(LevelFilter::TRACE), None);
+    let (subscriber, _invalid) = logging.subscriber(Arc::new(log.reopen().unwrap()));
+    let guard = tracing::subscriber::set_default(subscriber);
+    let output = work.await;
+    drop(guard);
+    let written = std::fs::read_to_string(log.path()).unwrap();
+    (output, written)
 }

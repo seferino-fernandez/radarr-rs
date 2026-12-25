@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::connection::{McpConnection, default_settings};
 use super::handler::Settings;
-use super::test_support::{Radarr, fixture};
+use super::test_support::{Radarr, fixture, logged};
 
 /// A client of tools served on `server`, read-only when `read_only`, that
 /// can answer confirmation forms when `eliciting`.
@@ -244,6 +244,83 @@ async fn every_tool_runs_its_body_with_accepted_arguments() {
         }
     }
     assert_eq!(failures, [] as [String; 0], "{failures:#?}");
+}
+
+/// Destructive calls and the message that confirms each.
+fn confirmations() -> [(&'static str, Value, &'static str); 3] {
+    [
+        (
+            "radarr_delete_movie",
+            json!({"id": 7, "delete_files": true}),
+            "Delete movie 7 and its files?\n\n\
+             radarr_delete_movie {\"delete_files\":true,\"id\":7}",
+        ),
+        (
+            "radarr_remove_queue_items",
+            json!({"ids": [5]}),
+            "Remove queue item 5 and delete its download from the download client?\n\n\
+             radarr_remove_queue_items {\"ids\":[5]}",
+        ),
+        (
+            "radarr_restart_server",
+            json!({}),
+            "Restart server?\n\nradarr_restart_server {}",
+        ),
+    ]
+}
+
+#[tokio::test]
+async fn a_confirmation_shows_the_question_and_the_arguments_as_sent() {
+    let server = Radarr::expecting_no_requests();
+    let mut modern = connect(&server, false, true).await;
+    let mut legacy =
+        McpConnection::start_with_protocol(&server, default_settings(), "2025-06-18", true).await;
+    for (name, arguments, expected) in confirmations() {
+        let asked = modern.call(name, &arguments).await;
+        assert_eq!(
+            asked["result"]["inputRequests"]["confirm"]["params"]["message"], expected,
+            "{asked}"
+        );
+        let (_declined, forms) = legacy
+            .call_handling_elicitations(
+                name,
+                &arguments,
+                |_| json!({"result": {"action": "decline"}}),
+            )
+            .await;
+        assert_eq!(forms[0]["params"]["message"], expected, "{forms:?}");
+    }
+    server.assert_no_requests();
+}
+
+#[tokio::test]
+async fn a_confirmation_is_never_logged() {
+    let server = Radarr::expecting_no_requests();
+    let arguments = json!({"config": {"id": 1, "apiKey": "SENTINEL"}});
+    let (forms, log) = logged(async {
+        let asked = connect(&server, false, true)
+            .await
+            .call("radarr_set_host_config", &arguments)
+            .await;
+        let mut legacy =
+            McpConnection::start_with_protocol(&server, default_settings(), "2025-06-18", true)
+                .await;
+        let (_declined, forms) = legacy
+            .call_handling_elicitations(
+                "radarr_set_host_config",
+                &arguments,
+                |_| json!({"result": {"action": "decline"}}),
+            )
+            .await;
+        [asked.to_string(), forms[0].to_string()]
+    })
+    .await;
+    for form in forms {
+        assert!(form.contains("SENTINEL"), "{form}");
+    }
+    assert!(log.contains("call_tool"), "{log}");
+    assert!(!log.contains("SENTINEL"), "{log}");
+    server.assert_no_requests();
 }
 
 #[tokio::test]

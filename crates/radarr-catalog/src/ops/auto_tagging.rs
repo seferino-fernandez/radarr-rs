@@ -224,6 +224,10 @@ impl Operation for Delete {
         "Delete an auto-tagging rule by id. Tags it already applied stay on their movies.",
     );
 
+    fn target(id: &AutoTaggingId) -> Option<String> {
+        Some(format!("Delete auto-tagging rule {id}"))
+    }
+
     async fn call(client: &RadarrClient, id: AutoTaggingId) -> radarr_core::Result<Receipt> {
         client.auto_tagging().delete(id).await?;
         Ok(Receipt::ids("delete", "autoTaggingIds", [id]))
