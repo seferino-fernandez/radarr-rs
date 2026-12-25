@@ -38,18 +38,56 @@ happens:
 | `require`         | asks first         | refuses with a `confirmation_required` tool error  |
 | `off`             | runs the tool      | runs the tool                                      |
 
+The form asks what the call is about to do: the ids it acts on and what its
+arguments will do, the ones left out included. A blank line follows, then the
+tool name and the arguments exactly as the client sent them, as one line of JSON:
+
+```text
+Remove queue item 5 and delete its download from the download client?
+
+radarr_remove_queue_items {"ids":[5]}
+```
+
+The arguments can hold secrets the agent submitted. The message goes to the
+client only and is not logged, except by `RUST_LOG=rmcp=trace` (see
+[Logging verbosity](#logging-verbosity)). A confirmation that could not be asked
+is logged as a warning with its cause.
+
 Every call is checked in the same order before anything runs: the read-only
-gate, unknown argument keys, then argument decoding, so a mistyped argument
-fails before any confirmation prompt. A decode error names the field and the
-expected type, never the value sent. A result larger than `max_response_bytes`
-(default 65536, measured over the whole result) becomes a `response_too_large`
-tool error that says how to narrow the call. A failed call is a tool error with
-the error's public message and, for an error response from Radarr, what Radarr
-said: `field: reason` for each field it refused, else its `message`, `detail`,
-`error` or `title` text, else the whole response body. It never carries a cause
-chain. A configuration error at
-startup prints one `radarr-mcp: <message>` line to stderr and exits with
-status 1.
+gate, unknown argument keys, argument decoding, then what the tool itself
+refuses, such as a manual import without files. A call that fails a check never
+prompts and never spends a confirmation. It gets an `invalid_arguments` tool
+error naming the field and what was expected, never the value sent.
+
+A call the client cancels before its request is sent does not run, even if the
+open form is accepted afterwards. A request already sent runs to its end.
+
+### Errors and large results
+
+A failed call is a tool error with the error's public message and, for an error
+response from Radarr, what Radarr said: `field: reason` for each field it
+refused, else its `message`, `detail`, `error` or `title` text, else the whole
+response body. It never carries a cause chain. A 404 on a tool that takes an id
+starts with `not_found:` and names the tool that lists valid ids, if there is
+one.
+
+A result larger than `max_response_bytes` (default 65536, measured over the whole
+result) becomes a tool error that fits the limit:
+
+- A read becomes `response_too_large` with both sizes, and suggests a smaller
+  `page_size` or `verbose: false` when the tool takes them.
+- A change that succeeded becomes `response_too_large` and says that the change
+  was applied and must not be repeated, with both sizes and the list tool that
+  shows the result, if there is one.
+- An error keeps the start of its text and ends with `[cut]`.
+
+A very small limit gets a shorter message, and one near the smallest possible
+result, a 53-byte error without content, gets no message.
+
+A configuration error at startup prints one `radarr-mcp: <message>` line to
+stderr and exits with status 1.
+
+### Read-only mode
 
 Enable `--read-only`, `RADARR_MCP_READ_ONLY=true`, or `[mcp] read_only = true`
 to expose only explicitly read-only tools and refuse calls to tools that modify

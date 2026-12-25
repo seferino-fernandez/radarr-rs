@@ -52,8 +52,9 @@ assert!(tools.0.contains(&"radarr_list_movies"));
 ## Policies
 
 [`Policy`] presets are the only source of an MCP tool's annotations and of the
-CLI's destructive confirmation; [`Policy::needs_confirmation`] is true exactly
-when the preset is destructive.
+destructive confirmation; [`Policy::needs_confirmation`] is true exactly when
+the preset is destructive. Both adapters confirm with [`question`], which says
+what a call will do from its parameters.
 
 | Preset                        | Read-only | Destructive | Idempotent | Open world | Used for                                        |
 | ----------------------------- | --------- | ----------- | ---------- | ---------- | ----------------------------------------------- |
@@ -108,4 +109,5 @@ Without either feature the crate depends on neither clap nor schemars.
 [`ops::settings`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/ops/settings/index.html
 [`Spec::cli_section`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/struct.Spec.html#method.cli_section
 [`Spec::shortcut`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/struct.Spec.html#method.shortcut
+[`question`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/fn.question.html
 [`Policy::needs_confirmation`]: https://docs.rs/radarr-catalog/latest/radarr_catalog/struct.Policy.html#method.needs_confirmation

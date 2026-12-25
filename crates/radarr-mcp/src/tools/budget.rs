@@ -265,6 +265,7 @@ mod tests {
     /// error within the limit.
     fn under_every_limit(tool: &str, result: &CallToolResult) -> Vec<CallToolResult> {
         let smallest = serialized_len(&CallToolResult::error(Vec::new())).unwrap();
+        assert_eq!(smallest, 53, "the README names the smallest result");
         let entry = &Catalog::new().entries[tool];
         (smallest..serialized_len(result).unwrap())
             .map(|limit| {
