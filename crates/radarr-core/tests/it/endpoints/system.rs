@@ -101,20 +101,18 @@ async fn tasks_get_parses() {
 
 #[tokio::test]
 async fn task_get_parses() {
+    let body = serde_json::json!({
+        "id": 1, "name": "HousekeepingTask", "taskName": "Housekeeping"
+    });
     let server = radarr_core::testing::InMemory::new();
-    server.respond(
-        Method::GET,
-        "/api/v3/system/task/1",
-        Canned::json(&serde_json::json!({
-            "id": 1, "name": "HousekeepingTask", "taskName": "Housekeeping"
-        })),
-    );
+    server.respond(Method::GET, "/api/v3/system/task/1", Canned::json(&body));
     let task = common::client(&server)
         .system()
         .task(common::id(1))
         .await
         .unwrap();
     assert_eq!(task.id, Some(common::id(1)));
+    common::assert_decoded(&task, &body);
     common::assert_query(&server, "GET", "/api/v3/system/task/1", &[]);
 }
 
