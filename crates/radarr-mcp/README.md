@@ -141,9 +141,9 @@ default 25).
 | `radarr_bulk_edit_movies` | Change monitoring, quality profile, root folder or tags of many movies | yes |
 | `radarr_bulk_delete_movies` | Remove many movies from the library, optionally with their files | yes |
 | `radarr_preview_movie_rename` | Preview the file renames Radarr would apply to movies |  |
-| `radarr_list_movie_alternative_titles` | List a movie's alternative titles |  |
+| `radarr_list_movie_alternative_titles` | List the alternative titles of one movie, or of every movie |  |
 | `radarr_list_movie_extra_files` | List a movie's extra files, such as subtitles |  |
-| `radarr_list_movie_credits` | List a movie's cast and crew |  |
+| `radarr_list_movie_credits` | List the cast and crew of one movie, or of every movie |  |
 | `radarr_import_movies` | Add movies whose files are already on disk |  |
 
 ### Movie files
@@ -535,8 +535,8 @@ movie's history), `event_type` and `download_id`; `radarr_list_blocklist` takes
 client-side paging. `radarr_delete_movie` accepts `delete_files` and
 `add_import_exclusion`. `radarr_list_movie_files` takes `movie_ids` or
 `movie_file_ids`. `radarr_list_movie_alternative_titles` and
-`radarr_list_movie_credits` accept `movie_id` and `movie_metadata_id`; set at
-least one, or Radarr returns an error.
+`radarr_list_movie_credits` accept `movie_id` and `movie_metadata_id`; without
+either they answer for every movie in the library.
 
 `radarr_remove_queue_items` accepts `change_category`. Radarr applies it only
 when `remove_from_client` is false.
