@@ -270,7 +270,7 @@ manual imports.
 
 Every tool has a title, a closed input schema (`additionalProperties: false`)
 and an output schema. Paged lists take `page` (from 1) and `page_size` (1 to 100,
-default 25). Tools with a `verbose` argument return compact summaries unless it
+default 25) and return Radarr's page object, whose items are its `records`. Tools with a `verbose` argument return compact summaries unless it
 is true. `radarr_bulk_edit_providers` always does, and
 `radarr_get_provider_schema` with an `implementation` returns the whole template;
 other lists return whole records. Tool results are capped to a configurable byte
@@ -320,9 +320,10 @@ Radarr itself hides some stored secrets, such as a provider's password or API
 key, and returns `********` in their place. Send that back on an update to keep
 the stored value.
 
-JSON output is not a byte copy of what Radarr sent: a field that is `null` and an
-id of `0` are left out, some whole numbers gain a `.0`, and dates are written in
-UTC.
+JSON output, whole records in MCP results included, is the JSON Radarr sent, with
+its nulls, its `0` ids and its key order. Only the white space differs, and a
+number written in an unusual way: `8.50` becomes `8.5`, and a whole number past 64
+bits loses digits.
 
 Neither binary logs the API key it connects with. The MCP server also keeps
 request and result payloads out of its log unless `RUST_LOG` asks for them; see

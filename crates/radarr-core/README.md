@@ -168,6 +168,10 @@ source.
     download. Each path segment is percent-encoded, so `"a/b"` is one segment.
     It shares all of the transport's behaviour; a path segment that is empty,
     `.` or `..`, or that holds a tab or line break, is `Error::InvalidInput`.
+- **`Received`**: what a method returns for a resource Radarr sent. It derefs to
+  the model; `into_inner()` takes the model out, to change it and send it back,
+  and `json()` is the text the resource came from, which it also serializes as.
+  A list is a `Vec` of them, a page one `Received<Page<T>>`.
 - **`models`**: request and response types, re-exported as
   `radarr_core::models`. Every model keeps fields it doesn't know in a flattened
   `extra` map, so a GET-then-PUT round trip doesn't drop them.
