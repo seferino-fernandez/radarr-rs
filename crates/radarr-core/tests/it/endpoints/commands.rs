@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -50,14 +49,7 @@ async fn command_movies_search_posts_name_and_movie_ids() {
     assert_eq!(cmd.name, Some("MoviesSearch".to_owned()));
     assert_eq!(cmd.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/command")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "POST /api/v3/command"
-    );
+    common::assert_body(&server, &Method::POST, "/api/v3/command", &expected_body_1);
 }
 
 #[tokio::test]
@@ -81,14 +73,7 @@ async fn command_rescan_movie_posts_singular_movie_id() {
     assert_eq!(cmd.name, Some("RescanMovie".to_owned()));
     assert_eq!(cmd.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/command")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "POST /api/v3/command"
-    );
+    common::assert_body(&server, &Method::POST, "/api/v3/command", &expected_body_1);
 }
 
 #[tokio::test]
@@ -108,14 +93,7 @@ async fn command_refresh_movie_omits_movie_ids_when_none() {
     assert_eq!(cmd.name, Some("RefreshMovie".to_owned()));
     assert_eq!(cmd.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/command")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "POST /api/v3/command"
-    );
+    common::assert_body(&server, &Method::POST, "/api/v3/command", &expected_body_1);
 }
 
 #[tokio::test]
@@ -153,14 +131,7 @@ async fn command_rescan_movie_omits_movie_id_when_none() {
     assert_eq!(cmd.name, Some("RescanMovie".to_owned()));
     assert_eq!(cmd.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/command")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "POST /api/v3/command"
-    );
+    common::assert_body(&server, &Method::POST, "/api/v3/command", &expected_body_1);
 }
 
 #[tokio::test]
@@ -200,28 +171,22 @@ async fn manual_import_run_posts_manual_import_command_and_parses_resource() {
     assert_eq!(command.name, Some("ManualImport".to_string()));
     assert_eq!(command.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/command",
-            &Matching {
-                body: Some(&serde_json::json!({
-                    "name": "ManualImport",
-                    "files": [{
-                        "path": "/downloads/Heat.1995.1080p/Heat.1995.1080p.mkv",
-                        "folderName": "Heat.1995.1080p",
-                        "movieId": 12,
-                        "releaseGroup": "GRP",
-                        "indexerFlags": 0,
-                        "downloadId": "ABC123"
-                    }],
-                    "importMode": "move"
-                })),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/command",
+        &serde_json::json!({
+            "name": "ManualImport",
+            "files": [{
+                "path": "/downloads/Heat.1995.1080p/Heat.1995.1080p.mkv",
+                "folderName": "Heat.1995.1080p",
+                "movieId": 12,
+                "releaseGroup": "GRP",
+                "indexerFlags": 0,
+                "downloadId": "ABC123"
+            }],
+            "importMode": "move"
+        }),
     );
 }
 
@@ -286,17 +251,11 @@ async fn command_missing_search_posts_name() {
     assert_eq!(command.name, Some("MissingMoviesSearch".to_owned()));
     assert_eq!(command.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/command",
-            &Matching {
-                body: Some(&serde_json::json!({"name": "MissingMoviesSearch"}),),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/command",
+        &serde_json::json!({"name": "MissingMoviesSearch"}),
     );
 }
 
@@ -319,17 +278,11 @@ async fn command_cutoff_search_posts_name() {
     assert_eq!(command.name, Some("CutoffUnmetMoviesSearch".to_owned()));
     assert_eq!(command.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/command",
-            &Matching {
-                body: Some(&serde_json::json!({"name": "CutoffUnmetMoviesSearch"}),),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/command",
+        &serde_json::json!({"name": "CutoffUnmetMoviesSearch"}),
     );
 }
 
@@ -351,17 +304,11 @@ async fn command_rename_movie_posts_movie_ids() {
     assert_eq!(command.name, Some("RenameMovie".to_owned()));
     assert_eq!(command.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/command",
-            &Matching {
-                body: Some(&serde_json::json!({"name": "RenameMovie", "movieIds": [12]}),),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/command",
+        &serde_json::json!({"name": "RenameMovie", "movieIds": [12]}),
     );
 }
 
@@ -384,17 +331,11 @@ async fn command_refresh_movie_posts_movie_ids() {
     assert_eq!(command.name, Some("RefreshMovie".to_owned()));
     assert_eq!(command.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/command",
-            &Matching {
-                body: Some(&serde_json::json!({"name": "RefreshMovie", "movieIds": [12]}),),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/command",
+        &serde_json::json!({"name": "RefreshMovie", "movieIds": [12]}),
     );
 }
 
@@ -412,16 +353,10 @@ async fn command_rss_sync_posts_name() {
     assert_eq!(command.name, Some("RssSync".to_owned()));
     assert_eq!(command.status, Some(models::CommandStatus::Queued));
     common::assert_query(&server, "POST", "/api/v3/command", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/command",
-            &Matching {
-                body: Some(&serde_json::json!({"name": "RssSync"})),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/command",
+        &serde_json::json!({"name": "RssSync"}),
     );
 }

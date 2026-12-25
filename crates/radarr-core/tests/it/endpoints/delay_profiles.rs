@@ -1,4 +1,3 @@
-use super::includes;
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -39,15 +38,11 @@ async fn delay_profile_create_returns_assigned_id() {
     let created = client.delay_profiles().create(profile).await.unwrap();
     assert_eq!(created.id, Some(common::id(8)));
     common::assert_query(&server, "POST", "/api/v3/delayprofile", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/delayprofile")
-            .into_iter()
-            .filter(|request| request
-                .body()
-                .is_some_and(|body| includes(body, &expected_body_1)))
-            .count(),
-        0,
-        "POST /api/v3/delayprofile"
+    common::assert_partial_body(
+        &server,
+        &Method::POST,
+        "/api/v3/delayprofile",
+        &expected_body_1,
     );
 }
 
@@ -74,15 +69,11 @@ async fn delay_profile_update_round_trips() {
         .unwrap();
     assert_eq!(updated.usenet_delay, Some(30));
     common::assert_query(&server, "PUT", "/api/v3/delayprofile/8", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::PUT, "/api/v3/delayprofile/8")
-            .into_iter()
-            .filter(|request| request
-                .body()
-                .is_some_and(|body| includes(body, &expected_body_1)))
-            .count(),
-        0,
-        "PUT /api/v3/delayprofile/8"
+    common::assert_partial_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/delayprofile/8",
+        &expected_body_1,
     );
 }
 
@@ -142,17 +133,6 @@ async fn delay_profile_reorder_parses_reordered_list() {
         "/api/v3/delayprofile/reorder/2",
         &[("after", "5")],
     );
-    assert_ne!(
-        common::sent_to(&server, &Method::PUT, "/api/v3/delayprofile/reorder/2")
-            .into_iter()
-            .filter(|request| request
-                .query()
-                .iter()
-                .any(|(key, value)| key == "after" && value == "5"))
-            .count(),
-        0,
-        "PUT /api/v3/delayprofile/reorder/2"
-    );
 }
 
 #[tokio::test]
@@ -171,14 +151,6 @@ async fn delay_profile_reorder_without_after_omits_query() {
         .unwrap();
     assert_eq!(reordered, [] as [models::DelayProfileResource; 0]);
     common::assert_query(&server, "PUT", "/api/v3/delayprofile/reorder/2", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::PUT, "/api/v3/delayprofile/reorder/2")
-            .into_iter()
-            .filter(|request| !request.query().iter().any(|(key, _)| key == "after"))
-            .count(),
-        0,
-        "PUT /api/v3/delayprofile/reorder/2"
-    );
 }
 
 #[tokio::test]

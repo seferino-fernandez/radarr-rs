@@ -90,18 +90,23 @@ fn assert_lookups(server: &InMemory, chunks: &[&[i32]]) {
 }
 
 /// Asserts the bulk deletes sent exactly one `{"movieFileIds": ids}` body
-/// per group, in order, and nothing else.
+/// per group, in order, without a query.
 fn assert_deletes(server: &InMemory, groups: &[&[i32]]) {
-    let bodies: Vec<serde_json::Value> =
+    let deletes: Vec<(Vec<(String, String)>, serde_json::Value)> =
         common::sent_to(server, &Method::DELETE, "/api/v3/moviefile/bulk")
             .iter()
-            .map(|request| request.body().cloned().unwrap_or_default())
+            .map(|request| {
+                (
+                    request.query().to_vec(),
+                    request.body().cloned().unwrap_or_default(),
+                )
+            })
             .collect();
-    let expected: Vec<serde_json::Value> = groups
+    let expected: Vec<(Vec<(String, String)>, serde_json::Value)> = groups
         .iter()
-        .map(|ids| serde_json::json!({"movieFileIds": ids}))
+        .map(|ids| (Vec::new(), serde_json::json!({"movieFileIds": ids})))
         .collect();
-    assert_eq!(bodies, expected);
+    assert_eq!(deletes, expected);
 }
 
 fn assert_bad_request(error: &Error, field: &str, expected: &str) {
@@ -272,7 +277,6 @@ async fn bulk_delete_of_one_movie_sends_one_lookup_and_one_delete_of_only_the_id
         "/api/v3/moviefile",
         &[("movieFileIds", "101"), ("movieFileIds", "102")],
     );
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_lookups(&server, &[&[101, 102]]);
     assert_deletes(&server, &[&[101, 102]]);
 }
@@ -321,7 +325,6 @@ async fn bulk_delete_across_two_movies_sends_one_delete_per_movie() {
             ("movieFileIds", "102"),
         ],
     );
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_lookups(&server, &[&[101, 205, 102]]);
     assert_deletes(&server, &[&[101, 102], &[205]]);
 }
@@ -354,7 +357,6 @@ async fn bulk_delete_ids_the_lookup_did_not_return_join_the_first_group() {
             ("movieFileIds", "101"),
         ],
     );
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_lookups(&server, &[&[999, 205, 101]]);
     assert_deletes(&server, &[&[999, 205], &[101]]);
 }
@@ -377,7 +379,6 @@ async fn bulk_delete_with_no_id_found_sends_every_id_in_one_delete() {
         "/api/v3/moviefile",
         &[("movieFileIds", "998"), ("movieFileIds", "999")],
     );
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_lookups(&server, &[&[998, 999]]);
     assert_deletes(&server, &[&[998, 999]]);
 }
@@ -407,7 +408,6 @@ async fn bulk_delete_removes_duplicate_ids_and_returns_the_ids_in_send_order() {
         "/api/v3/moviefile",
         &[("movieFileIds", "101"), ("movieFileIds", "205")],
     );
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_lookups(&server, &[&[101, 205]]);
     assert_deletes(&server, &[&[101], &[205]]);
 }
@@ -466,7 +466,6 @@ async fn bulk_delete_looks_up_250_ids_in_chunks_of_100_before_any_delete() {
             .collect();
         assert_eq!(request.query(), expected.as_slice());
     }
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_deletes(&server, &[&odd, &even]);
 }
 
@@ -591,7 +590,6 @@ async fn bulk_delete_first_group_failure_is_returned_unchanged() {
         "/api/v3/moviefile",
         &[("movieFileIds", "101"), ("movieFileIds", "205")],
     );
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_lookups(&server, &[&[101, 205]]);
     assert_deletes(&server, &[&[101]]);
 }
@@ -637,7 +635,6 @@ async fn bulk_delete_later_group_failure_names_the_ids_already_deleted() {
             ("movieFileIds", "205"),
         ],
     );
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_lookups(&server, &[&[101, 102, 205]]);
     assert_deletes(&server, &[&[101, 102], &[205]]);
 }
@@ -698,7 +695,6 @@ async fn bulk_delete_failure_after_two_groups_accumulates_both_and_sends_no_late
             ("movieFileIds", "401"),
         ],
     );
-    common::assert_query(&server, "DELETE", "/api/v3/moviefile/bulk", &[]);
     assert_lookups(&server, &[&[101, 205, 102, 307, 401]]);
     assert_deletes(&server, &[&[101, 102], &[205], &[307]]);
 }

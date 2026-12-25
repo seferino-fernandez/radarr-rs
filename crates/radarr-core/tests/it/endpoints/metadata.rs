@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::providers::Metadata;
@@ -120,17 +119,11 @@ async fn metadata_test_valid_returns_ok() {
     );
     common::assert_query(&server, "GET", "/api/v3/metadata/1", &[]);
     common::assert_query(&server, "POST", "/api/v3/metadata/test", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/metadata/test",
-            &Matching {
-                body: Some(&serde_json::json!({"id": 1, "name": "Kodi"})),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching POST request"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/metadata/test",
+        &serde_json::json!({"id": 1, "name": "Kodi"}),
     );
 }
 
@@ -202,26 +195,5 @@ async fn metadata_testall_without_blank_names_skips_list() {
     assert_eq!(result, Vec::new());
     common::assert_query(&server, "POST", "/api/v3/metadata/testall", &[]);
     assert_eq!(server.requests().len(), 1);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/metadata/testall",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/metadata",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        0
-    );
+    common::assert_count(&server, &Method::GET, "/api/v3/metadata", 0);
 }

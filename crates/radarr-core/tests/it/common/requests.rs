@@ -36,49 +36,48 @@ pub(crate) fn sent_to(server: &InMemory, method: &Method, path: &str) -> Vec<Req
         .collect()
 }
 
+/// The only request `server` received for `method` + `path`.
+#[expect(
+    clippy::panic,
+    reason = "a missing or repeated request is a failed test"
+)]
+#[track_caller]
+fn only_request(server: &InMemory, method: &str, path: &str) -> RequestSpec {
+    let requests = server.requests();
+    let mut matching = requests
+        .iter()
+        .filter(|request| request.method().as_str() == method && request.path() == path);
+    match (matching.next(), matching.next()) {
+        (Some(request), None) => request.clone(),
+        _ => panic!("expected one {method} {path} request; got {requests:?}"),
+    }
+}
+
 /// The JSON body of the only request `server` received for `method` and
 /// `path`; `Value::Null` when it had none.
+#[track_caller]
 pub(crate) fn body_of(server: &InMemory, method: &Method, path: &str) -> serde_json::Value {
-    let requests = sent_to(server, method, path);
-    assert_eq!(
-        requests.len(),
-        1,
-        "expected one {method} {path} request, got {:?}",
-        server.requests()
-    );
-    requests
-        .first()
-        .and_then(RequestSpec::body)
+    only_request(server, method.as_str(), path)
+        .body()
         .cloned()
         .unwrap_or_default()
 }
 
-/// Asserts that every request `server` received for `method` + `path`
-/// carries exactly the `expected` query pairs, compared in order (the order
-/// the request appends them). An empty `expected` means no query at all.
-/// Panics showing every request on a mismatch, and when no request matched
-/// `method` + `path`.
+/// Asserts that `server` received one request for `method` + `path`, with
+/// exactly the `expected` query pairs in the order the request appends them.
+/// An empty `expected` means no query at all.
+#[track_caller]
 pub(crate) fn assert_query(server: &InMemory, method: &str, path: &str, expected: &[(&str, &str)]) {
-    let requests = server.requests();
-    let matching: Vec<&RequestSpec> = requests
-        .iter()
-        .filter(|request| request.method().as_str() == method && request.path() == path)
-        .collect();
-    assert!(
-        !matching.is_empty(),
-        "no {method} {path} request received; got {requests:?}"
-    );
+    let request = only_request(server, method, path);
     let expected: Vec<(String, String)> = expected
         .iter()
         .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
         .collect();
-    for request in matching {
-        assert_eq!(
-            request.query(),
-            expected.as_slice(),
-            "{method} {path} query pairs differ in {request:?}"
-        );
-    }
+    assert_eq!(
+        request.query(),
+        expected.as_slice(),
+        "{method} {path} query pairs differ in {request:?}"
+    );
 }
 
 /// Builds an identifier newtype from a literal the test knows is positive.
@@ -94,19 +93,6 @@ where
     T::try_from(value).expect("test ids are positive")
 }
 
-/// The requests `server` received for `method` + `path`, asserting there
-/// was at least one.
-#[track_caller]
-fn matching(server: &InMemory, method: &Method, path: &str) -> Vec<RequestSpec> {
-    let requests = sent_to(server, method, path);
-    assert!(
-        !requests.is_empty(),
-        "no {method} {path} request received; got {:?}",
-        server.requests()
-    );
-    requests
-}
-
 /// Asserts that `server` received exactly `count` requests for `method` +
 /// `path`.
 #[track_caller]
@@ -119,7 +105,7 @@ pub(crate) fn assert_count(server: &InMemory, method: &Method, path: &str, count
     );
 }
 
-/// Asserts that every request `server` received for `method` + `path` had
+/// Asserts that `server` received one request for `method` + `path`, with
 /// the JSON body `expected`.
 #[track_caller]
 pub(crate) fn assert_body(
@@ -128,12 +114,11 @@ pub(crate) fn assert_body(
     path: &str,
     expected: &serde_json::Value,
 ) {
-    for request in matching(server, method, path) {
-        assert_eq!(request.body(), Some(expected), "{method} {path} body");
-    }
+    let request = only_request(server, method.as_str(), path);
+    assert_eq!(request.body(), Some(expected), "{method} {path} body");
 }
 
-/// Asserts that every request `server` received for `method` + `path` had a
+/// Asserts that `server` received one request for `method` + `path`, with a
 /// JSON body containing `expected`: each key of an expected object is
 /// present with a matching value, and arrays match element by element.
 #[track_caller]
@@ -143,13 +128,11 @@ pub(crate) fn assert_partial_body(
     path: &str,
     expected: &serde_json::Value,
 ) {
-    for request in matching(server, method, path) {
-        let body = request.body().cloned().unwrap_or_default();
-        assert!(
-            contains(&body, expected),
-            "{method} {path} body {body} does not contain {expected}"
-        );
-    }
+    let body = body_of(server, method, path);
+    assert!(
+        contains(&body, expected),
+        "{method} {path} body {body} does not contain {expected}"
+    );
 }
 
 /// True when `actual` holds everything in `expected`.
@@ -172,9 +155,8 @@ fn contains(actual: &serde_json::Value, expected: &serde_json::Value) -> bool {
     }
 }
 
-/// Asserts that every request `server` received for `method` + `path`
-/// carried the query pair `key=value`, or no `key` at all when `value` is
-/// `None`.
+/// Asserts that `server` received one request for `method` + `path`, with
+/// the query pair `key=value`, or no `key` at all when `value` is `None`.
 #[track_caller]
 pub(crate) fn assert_query_param(
     server: &InMemory,
@@ -183,22 +165,21 @@ pub(crate) fn assert_query_param(
     key: &str,
     value: Option<&str>,
 ) {
-    for request in matching(server, method, path) {
-        let values: Vec<&str> = request
-            .query()
-            .iter()
-            .filter(|(name, _)| name == key)
-            .map(|(_, present)| present.as_str())
-            .collect();
-        match value {
-            Some(value) => assert!(
-                values.contains(&value),
-                "{method} {path} lacks {key}={value}: {request:?}"
-            ),
-            None => assert!(
-                values.is_empty(),
-                "{method} {path} carries {key}: {request:?}"
-            ),
-        }
+    let request = only_request(server, method.as_str(), path);
+    let values: Vec<&str> = request
+        .query()
+        .iter()
+        .filter(|(name, _)| name == key)
+        .map(|(_, present)| present.as_str())
+        .collect();
+    match value {
+        Some(value) => assert!(
+            values.contains(&value),
+            "{method} {path} lacks {key}={value}: {request:?}"
+        ),
+        None => assert!(
+            values.is_empty(),
+            "{method} {path} carries {key}: {request:?}"
+        ),
     }
 }

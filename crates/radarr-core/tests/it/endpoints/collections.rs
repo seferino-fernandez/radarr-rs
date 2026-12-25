@@ -61,17 +61,6 @@ async fn collections_get_parses_collection() {
         serde_json::from_value::<Vec<models::CollectionResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/collection", &[("tmdbId", "949")]);
-    assert_ne!(
-        common::sent_to(&server, &Method::GET, "/api/v3/collection")
-            .into_iter()
-            .filter(|request| request
-                .query()
-                .iter()
-                .any(|(key, value)| key == "tmdbId" && value == "949"))
-            .count(),
-        0,
-        "GET /api/v3/collection"
-    );
 }
 
 #[tokio::test]
@@ -96,13 +85,11 @@ async fn collection_update_round_trips() {
         serde_json::from_value::<models::CollectionResource>(fixture).unwrap()
     );
     common::assert_query(&server, "PUT", "/api/v3/collection/5", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::PUT, "/api/v3/collection/5")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "PUT /api/v3/collection/5"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/collection/5",
+        &expected_body_1,
     );
 }
 
@@ -149,12 +136,10 @@ async fn collection_bulk_update_succeeds() {
         serde_json::from_value::<Vec<models::CollectionResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "PUT", "/api/v3/collection", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::PUT, "/api/v3/collection")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "PUT /api/v3/collection"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/collection",
+        &expected_body_1,
     );
 }

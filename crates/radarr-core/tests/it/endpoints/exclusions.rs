@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -39,21 +38,6 @@ async fn exclusions_paged_parses_records() {
             ("sortDirection", "descending"),
         ],
     );
-    assert_ne!(
-        common::sent_to(&server, &Method::GET, "/api/v3/exclusions/paged")
-            .into_iter()
-            .filter(|request| request
-                .query()
-                .iter()
-                .any(|(key, value)| key == "page" && value == "2")
-                && request
-                    .query()
-                    .iter()
-                    .any(|(key, value)| key == "pageSize" && value == "10"))
-            .count(),
-        0,
-        "GET /api/v3/exclusions/paged"
-    );
 }
 
 #[tokio::test]
@@ -83,19 +67,11 @@ async fn exclusion_create_returns_assigned_id() {
     );
     assert_eq!(created.id, Some(common::id(8)));
     common::assert_query(&server, "POST", "/api/v3/exclusions", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/exclusions",
-            &Matching {
-                body: Some(
-                    &serde_json::json!({"movieTitle":"Cats", "movieYear":2019, "tmdbId":514_599}),
-                ),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching POST request"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/exclusions",
+        &serde_json::json!({"movieTitle":"Cats", "movieYear":2019, "tmdbId":514_599}),
     );
 }
 
@@ -124,17 +100,11 @@ async fn exclusion_update_round_trips() {
     );
     assert_eq!(updated.movie_year, Some(2020));
     common::assert_query(&server, "PUT", "/api/v3/exclusions/8", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/exclusions/8",
-            &Matching {
-                body: Some(&serde_json::json!({"id":8,"movieYear":2020})),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/exclusions/8",
+        &serde_json::json!({"id":8,"movieYear":2020}),
     );
 }
 
@@ -154,17 +124,11 @@ async fn exclusion_update_puts_the_route_id_in_the_body() {
         .update(common::id(42), exclusion)
         .await
         .unwrap();
-    assert_eq!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/exclusions/42",
-            &Matching {
-                body: Some(&serde_json::json!({"id": 42, "movieTitle": "no id"}),),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/exclusions/42",
+        &serde_json::json!({"id": 42, "movieTitle": "no id"}),
     );
 }
 
@@ -203,17 +167,11 @@ async fn exclusion_bulk_add_succeeds() {
         serde_json::from_value::<Vec<models::ImportListExclusionResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "POST", "/api/v3/exclusions/bulk", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/exclusions/bulk",
-            &Matching {
-                body: Some(&serde_json::json!([{"tmdbId":1},{"tmdbId":2}])),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching POST request"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/exclusions/bulk",
+        &serde_json::json!([{"tmdbId":1},{"tmdbId":2}]),
     );
 }
 
@@ -246,17 +204,11 @@ async fn exclusion_bulk_delete_sends_ids() {
         .await
         .unwrap();
     common::assert_query(&server, "DELETE", "/api/v3/exclusions/bulk", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "DELETE",
-            "/api/v3/exclusions/bulk",
-            &Matching {
-                body: Some(&serde_json::json!({ "ids": [4, 5] })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching DELETE request"
+    common::assert_body(
+        &server,
+        &Method::DELETE,
+        "/api/v3/exclusions/bulk",
+        &serde_json::json!({ "ids": [4, 5] }),
     );
 }
 
@@ -279,17 +231,6 @@ async fn exclusion_get_parses_resource() {
         serde_json::from_value::<models::ImportListExclusionResource>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/exclusions/13", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/exclusions/13",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }
 
 #[tokio::test]
@@ -312,15 +253,4 @@ async fn exclusions_default_omits_paging() {
             .unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/exclusions/paged", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/exclusions/paged",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }

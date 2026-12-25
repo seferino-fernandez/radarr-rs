@@ -292,12 +292,10 @@ async fn provider_test_429_maps_to_rate_limited() {
     assert!(matches!(err, Error::RateLimited { .. }));
     common::assert_query(&server, "GET", "/api/v3/indexer/1", &[]);
     common::assert_query(&server, "POST", "/api/v3/indexer/test", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/indexer/test")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "POST /api/v3/indexer/test"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/indexer/test",
+        &expected_body_1,
     );
 }

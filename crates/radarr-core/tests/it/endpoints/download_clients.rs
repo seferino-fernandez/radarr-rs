@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::providers::DownloadClient;
@@ -153,17 +152,6 @@ async fn download_client_get_parses_resource() {
         serde_json::from_value::<models::DownloadClientResource>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/downloadclient/13", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/downloadclient/13",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }
 
 #[tokio::test]
@@ -185,17 +173,6 @@ async fn download_client_schema_parses_templates() {
         serde_json::from_value::<Vec<models::DownloadClientResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "GET", "/api/v3/downloadclient/schema", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/downloadclient/schema",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }
 
 #[tokio::test]
@@ -212,17 +189,6 @@ async fn download_client_delete_targets_id() {
         .await
         .unwrap();
     common::assert_query(&server, "DELETE", "/api/v3/downloadclient/13", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "DELETE",
-            "/api/v3/downloadclient/13",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
 }
 
 #[tokio::test]
@@ -255,28 +221,11 @@ async fn download_client_test_posts_resource_and_returns_valid() {
     );
     common::assert_query(&server, "GET", "/api/v3/downloadclient/13", &[]);
     common::assert_query(&server, "POST", "/api/v3/downloadclient/test", &[]);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/downloadclient/13",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/downloadclient/test",
-            &Matching {
-                body: Some(&sent_body_5),
-                ..Matching::default()
-            }
-        ),
-        1
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/downloadclient/test",
+        &sent_body_5,
     );
 }
 
@@ -301,26 +250,5 @@ async fn download_client_testall_without_blank_names_skips_list() {
     assert_eq!(result, Vec::new());
     common::assert_query(&server, "POST", "/api/v3/downloadclient/testall", &[]);
     assert_eq!(server.requests().len(), 1);
-    assert_eq!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/downloadclient/testall",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/downloadclient",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        0
-    );
+    common::assert_count(&server, &Method::GET, "/api/v3/downloadclient", 0);
 }

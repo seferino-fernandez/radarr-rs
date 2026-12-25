@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -60,17 +59,11 @@ async fn tag_add_posts_label_in_body() {
         .unwrap();
     common::assert_query(&server, "POST", "/api/v3/tag", &[]);
     assert_eq!(tag.id, Some(common::id(9)));
-    assert!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/tag",
-            &Matching {
-                body: Some(&serde_json::json!({ "label": "documentary" })),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching POST request"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/tag",
+        &serde_json::json!({ "label": "documentary" }),
     );
 }
 
@@ -96,17 +89,11 @@ async fn tag_update_puts_id_and_label() {
         .unwrap();
     common::assert_query(&server, "PUT", "/api/v3/tag/4", &[]);
     assert_eq!(tag.label, Some("renamed".to_string()));
-    assert!(
-        requests_matching(
-            &server,
-            "PUT",
-            "/api/v3/tag/4",
-            &Matching {
-                body: Some(&serde_json::json!({ "id": 4, "label": "renamed" }),),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching PUT request"
+    common::assert_body(
+        &server,
+        &Method::PUT,
+        "/api/v3/tag/4",
+        &serde_json::json!({ "id": 4, "label": "renamed" }),
     );
 }
 

@@ -16,17 +16,6 @@ async fn release_search_sends_movie_id() {
     common::assert_query(&server, "GET", "/api/v3/release", &[("movieId", "5")]);
     assert_eq!(releases.len(), 1);
     assert_eq!(releases[0].indexer_id, Some(common::id(2)));
-    assert_ne!(
-        common::sent_to(&server, &Method::GET, "/api/v3/release")
-            .into_iter()
-            .filter(|request| request
-                .query()
-                .iter()
-                .any(|(key, value)| key == "movieId" && value == "5"))
-            .count(),
-        0,
-        "GET /api/v3/release"
-    );
 }
 
 #[tokio::test]
@@ -55,17 +44,6 @@ async fn release_search_types_history_grabbed_and_failed() {
     assert_eq!(history.failed, None);
     assert!(history.extra.is_empty());
     assert!(release.extra.get("history").is_none());
-    assert_ne!(
-        common::sent_to(&server, &Method::GET, "/api/v3/release")
-            .into_iter()
-            .filter(|request| request
-                .query()
-                .iter()
-                .any(|(key, value)| key == "movieId" && value == "5"))
-            .count(),
-        0,
-        "GET /api/v3/release"
-    );
 }
 
 #[tokio::test]
@@ -86,14 +64,7 @@ async fn release_grab_posts_guid_and_indexer() {
         serde_json::from_value::<models::ReleaseResource>(fixture).unwrap()
     );
     common::assert_query(&server, "POST", "/api/v3/release", &[]);
-    assert_ne!(
-        common::sent_to(&server, &Method::POST, "/api/v3/release")
-            .into_iter()
-            .filter(|request| request.body() == Some(&expected_body_1))
-            .count(),
-        0,
-        "POST /api/v3/release"
-    );
+    common::assert_body(&server, &Method::POST, "/api/v3/release", &expected_body_1);
 }
 
 #[tokio::test]

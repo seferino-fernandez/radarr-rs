@@ -1,4 +1,3 @@
-use super::{Matching, requests_matching};
 use crate::common;
 
 use radarr_core::testing::Canned;
@@ -72,22 +71,6 @@ async fn import_list_movies_parses_hand_rolled_body() {
             ("includePopular", "true"),
         ],
     );
-    assert!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/importlist/movie",
-            &Matching {
-                query: &[
-                    ("includeRecommendations", "true"),
-                    ("includeTrending", "false"),
-                    ("includePopular", "true")
-                ],
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching GET request"
-    );
 }
 
 #[test]
@@ -144,19 +127,11 @@ async fn import_list_movies_add_sends_array() {
         serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
     );
     common::assert_query(&server, "POST", "/api/v3/importlist/movie", &[]);
-    assert!(
-        requests_matching(
-            &server,
-            "POST",
-            "/api/v3/importlist/movie",
-            &Matching {
-                body: Some(
-                    &serde_json::json!([{ "title": "Heat", "tmdbId": 949 }, {"title": "Alien", "tmdbId": 348}]),
-                ),
-                ..Matching::default()
-            }
-        ) > 0,
-        "no matching POST request"
+    common::assert_body(
+        &server,
+        &Method::POST,
+        "/api/v3/importlist/movie",
+        &serde_json::json!([{ "title": "Heat", "tmdbId": 949 }, {"title": "Alien", "tmdbId": 348}]),
     );
 }
 
@@ -192,16 +167,5 @@ async fn import_list_movies_sends_opposite_flags() {
             ("includeTrending", "true"),
             ("includePopular", "false"),
         ],
-    );
-    assert_eq!(
-        requests_matching(
-            &server,
-            "GET",
-            "/api/v3/importlist/movie",
-            &Matching {
-                ..Matching::default()
-            }
-        ),
-        1
     );
 }
