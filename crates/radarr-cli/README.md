@@ -80,7 +80,7 @@ their long help with examples.
 | `--config <PATH>`          | Config file (`RADARR_CONFIG`).                                               |
 | `--base-url <URL>`         | Radarr base URL (`RADARR_BASE_URL`).                                         |
 | `--api-key <KEY>`          | API key (`RADARR_API_KEY`); prefer the variable or `RADARR_API_KEY_FILE`.    |
-| `-v/-q`                    | Log level; see Logging.                                                      |
+| `-v/-q`                    | Log level; see [Logging](https://github.com/seferino-fernandez/radarr-rs/blob/main/README.md#logging). |
 | `-y/--yes`                 | Run destructive commands without asking.                                     |
 
 Global options are accepted before or after the subcommand.

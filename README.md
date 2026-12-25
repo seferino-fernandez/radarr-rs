@@ -178,7 +178,9 @@ covers every flag.
 | 4    | Radarr queued the work as a command (`commands rss-sync`, `manual-import commit`, ...); poll it with `commands get <id>` |
 
 An error prints `radarr: <message>`, then each cause once on its own line as
-`  caused by: <cause>`. Messages never carry the request URL or response body.
+`  caused by: <cause>`. Messages never carry the request URL. For an error
+response they show Radarr's own message or, when it gives none, the response
+body, unless that is larger than 8 KiB.
 
 ### Receipts
 
