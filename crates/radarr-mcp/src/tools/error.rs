@@ -295,21 +295,11 @@ mod tests {
         );
     }
 
-    /// A local port nothing listens on: bound, read, then released.
-    fn closed_port() -> u16 {
-        std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|listener| listener.local_addr())
-            .unwrap()
-            .port()
-    }
-
     #[tokio::test]
     async fn a_transport_error_names_its_cause_without_the_url() {
+        // Port 9 is privileged, so no other test can listen on it.
         let client = reqwest::Client::new();
-        let url = format!(
-            "http://127.0.0.1:{}/api/v3/system/status?apikey=hunter2",
-            closed_port()
-        );
+        let url = "http://127.0.0.1:9/api/v3/system/status?apikey=hunter2";
         let error = Error::from(client.get(url).send().await.unwrap_err());
         let message = render(&error);
         assert_eq!(message, "HTTP transport error: connection refused");
