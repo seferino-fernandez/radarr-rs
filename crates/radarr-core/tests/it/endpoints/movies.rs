@@ -18,10 +18,7 @@ async fn movie_list_parses_collection() {
     assert_eq!(movies.len(), 2);
     assert_eq!(movies[0].title, Some("Heat".to_string()));
     assert_eq!(movies[1].tmdb_id, Some(common::id(273_481)));
-    assert_eq!(
-        movies,
-        serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&movies, &fixture);
     common::assert_query(&server, "GET", "/api/v3/movie", &[]);
 }
 
@@ -42,10 +39,7 @@ async fn movie_add_sends_body_and_decodes_response() {
         .create(serde_json::from_value(input).unwrap())
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::MovieResource>(response).unwrap()
-    );
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "POST", "/api/v3/movie", &[]);
     assert_eq!(
         common::sent_to(&server, &Method::POST, "/api/v3/movie")
@@ -78,10 +72,7 @@ async fn movie_update_sends_body_and_decodes_response() {
         )
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::MovieResource>(response).unwrap()
-    );
+    common::assert_decoded(&result, &response);
     common::assert_query(&server, "PUT", "/api/v3/movie/7", &[("moveFiles", "false")]);
     assert_eq!(
         common::sent_to(&server, &Method::PUT, "/api/v3/movie/7")
@@ -167,10 +158,7 @@ async fn movie_get_types_statistics_movie_file_qualities() {
     server.respond(Method::GET, "/api/v3/movie/1", Canned::json(&fixture));
 
     let movie = client.movies().get(common::id(1)).await.unwrap();
-    assert_eq!(
-        movie,
-        serde_json::from_value::<models::MovieResource>(fixture).unwrap()
-    );
+    common::assert_decoded(&movie, &fixture);
     let statistics = movie.statistics.unwrap();
     let qualities = statistics.movie_file_qualities.as_deref().unwrap();
     assert_eq!(qualities.len(), 1);
@@ -190,10 +178,7 @@ async fn movie_lookup_sends_term_and_parses() {
     let results = client.movies().lookup("heat").await.unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].tmdb_id, Some(common::id(949)));
-    assert_eq!(
-        results,
-        serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&results, &fixture);
     common::assert_query(&server, "GET", "/api/v3/movie/lookup", &[("term", "heat")]);
 }
 
@@ -208,10 +193,7 @@ async fn movie_lookup_tmdb_sends_the_tmdb_id_and_parses_one_movie() {
     );
 
     let movie = client.movies().lookup_tmdb(common::id(603)).await.unwrap();
-    assert_eq!(
-        movie,
-        serde_json::from_value::<models::MovieResource>(fixture).unwrap()
-    );
+    common::assert_decoded(&movie, &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -277,10 +259,7 @@ async fn movie_bulk_edit_sends_editor_body() {
         .bulk_edit(editor)
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "PUT", "/api/v3/movie/editor", &[]);
     common::assert_body(
         &server,
@@ -370,10 +349,7 @@ async fn movie_rename_preview_parses_rows() {
         .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].new_path, Some("b.mkv".to_string()));
-    assert_eq!(
-        rows,
-        serde_json::from_value::<Vec<models::RenameMovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&rows, &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -401,10 +377,7 @@ async fn movie_alternative_titles_parses_rows() {
         .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].title, Some("El Club de la Lucha".to_string()));
-    assert_eq!(
-        rows,
-        serde_json::from_value::<Vec<models::AlternativeTitleResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&rows, &fixture);
     common::assert_query(&server, "GET", "/api/v3/alttitle", &[("movieId", "8")]);
 }
 
@@ -427,10 +400,7 @@ async fn movie_extra_files_parses_rows() {
         .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].relative_path, Some("movie.en.srt".to_string()));
-    assert_eq!(
-        rows,
-        serde_json::from_value::<Vec<models::ExtraFileResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&rows, &fixture);
     common::assert_query(&server, "GET", "/api/v3/extrafile", &[("movieId", "9")]);
 }
 
@@ -453,10 +423,7 @@ async fn movie_credits_parses_hand_rolled_body() {
         .unwrap();
     assert_eq!(credits.len(), 1);
     assert_eq!(credits[0].person_name, Some("Edward Norton".to_string()));
-    assert_eq!(
-        credits,
-        serde_json::from_value::<Vec<models::CreditResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&credits, &fixture);
     common::assert_query(&server, "GET", "/api/v3/credit", &[("movieId", "10")]);
 }
 
@@ -482,10 +449,7 @@ async fn movie_import_sends_array_and_parses() {
         .unwrap();
     assert_eq!(imported.len(), 1);
     assert_eq!(imported[0].id, Some(common::id(7)));
-    assert_eq!(
-        imported,
-        serde_json::from_value::<Vec<models::MovieResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&imported, &fixture);
     common::assert_query(&server, "POST", "/api/v3/movie/import", &[]);
     common::assert_body(
         &server,

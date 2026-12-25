@@ -26,10 +26,7 @@ async fn queue_sends_paging_and_parses_records() {
             },
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::QueueResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(
         &server,
         "GET",
@@ -57,10 +54,7 @@ async fn queue_status_parses_counts() {
     server.respond(Method::GET, "/api/v3/queue/status", Canned::json(&fixture));
 
     let result = client.queue().status().await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::QueueStatusResource>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(&server, "GET", "/api/v3/queue/status", &[]);
     assert_eq!(
         common::sent_to(&server, &Method::GET, "/api/v3/queue/status").len(),
@@ -196,10 +190,7 @@ async fn queue_omits_optional_queries() {
             },
         )
         .await;
-    assert_eq!(
-        result.unwrap(),
-        serde_json::from_value::<models::Page<models::QueueResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result.unwrap(), &fixture);
     common::assert_query(&server, "GET", "/api/v3/queue", &[("includeMovie", "true")]);
     assert_eq!(
         common::sent_to(&server, &Method::GET, "/api/v3/queue").len(),

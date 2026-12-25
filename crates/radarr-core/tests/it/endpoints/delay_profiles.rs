@@ -13,10 +13,7 @@ async fn delay_profiles_get_parses_collection() {
     server.respond(Method::GET, "/api/v3/delayprofile", Canned::json(&fixture));
 
     let profiles = client.delay_profiles().list().await.unwrap();
-    assert_eq!(
-        profiles,
-        serde_json::from_value::<Vec<models::DelayProfileResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&profiles, &fixture);
     common::assert_query(&server, "GET", "/api/v3/delayprofile", &[]);
 }
 
@@ -123,10 +120,7 @@ async fn delay_profile_reorder_parses_reordered_list() {
         .reorder(common::id(2), Some(common::id(5)))
         .await
         .unwrap();
-    assert_eq!(
-        reordered,
-        serde_json::from_value::<Vec<models::DelayProfileResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&reordered, &fixture);
     common::assert_query(
         &server,
         "PUT",

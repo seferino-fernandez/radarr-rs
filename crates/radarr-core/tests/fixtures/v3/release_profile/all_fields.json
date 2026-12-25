@@ -1,0 +1,16 @@
+{
+  "id": 1,
+  "name": "HD only",
+  "enabled": true,
+  "required": [
+    "1080p"
+  ],
+  "ignored": [
+    "CAM",
+    "TS"
+  ],
+  "indexerId": 7,
+  "tags": [
+    2
+  ]
+}

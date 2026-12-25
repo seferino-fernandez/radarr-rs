@@ -1,7 +1,7 @@
 use crate::common;
 
 use radarr_core::testing::Canned;
-use radarr_core::{Error, Method, models};
+use radarr_core::{Error, Method};
 
 #[tokio::test]
 async fn release_search_sends_movie_id() {
@@ -59,10 +59,7 @@ async fn release_grab_posts_guid_and_indexer() {
         .grab("abc".to_string(), common::id(2))
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::ReleaseResource>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "POST", "/api/v3/release", &[]);
     common::assert_body(&server, &Method::POST, "/api/v3/release", &expected_body_1);
 }

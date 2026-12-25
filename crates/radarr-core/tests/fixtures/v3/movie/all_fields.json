@@ -1,0 +1,184 @@
+{
+  "id": 7,
+  "title": "Dune: Part Two",
+  "originalTitle": "Dune: Part Two",
+  "originalLanguage": {
+    "id": 1,
+    "name": "English"
+  },
+  "alternateTitles": [
+    {
+      "id": 21,
+      "sourceType": "tmdb",
+      "movieMetadataId": 9,
+      "title": "Dune 2",
+      "cleanTitle": "dune2"
+    }
+  ],
+  "secondaryYear": 2023,
+  "secondaryYearSourceId": 1,
+  "sortTitle": "dune part two",
+  "sizeOnDisk": 8589934592,
+  "status": "released",
+  "overview": "Paul Atreides joins the Fremen on Arrakis.",
+  "inCinemas": "2024-02-27T00:00:00Z",
+  "physicalRelease": "2024-05-14T00:00:00Z",
+  "digitalRelease": "2024-04-16T00:00:00Z",
+  "releaseDate": "2024-04-16T00:00:00Z",
+  "physicalReleaseNote": "4K UHD",
+  "images": [
+    {
+      "coverType": "poster",
+      "url": "/MediaCover/7/poster.jpg",
+      "remoteUrl": "https://image.tmdb.org/t/p/original/dune2.jpg"
+    }
+  ],
+  "website": "https://www.dunemovie.com",
+  "remotePoster": "https://image.tmdb.org/t/p/original/dune2.jpg",
+  "year": 2024,
+  "youTubeTrailerId": "Way9Dexny3w",
+  "studio": "Legendary Pictures",
+  "path": "/movies/Dune Part Two (2024)",
+  "qualityProfileId": 4,
+  "hasFile": true,
+  "movieFileId": 11,
+  "monitored": true,
+  "minimumAvailability": "released",
+  "isAvailable": true,
+  "folderName": "/movies/Dune Part Two (2024)",
+  "runtime": 167,
+  "cleanTitle": "duneparttwo",
+  "imdbId": "tt15239678",
+  "tmdbId": 693134,
+  "titleSlug": "693134",
+  "rootFolderPath": "/movies",
+  "folder": "Dune Part Two (2024)",
+  "certification": "PG-13",
+  "genres": [
+    "Science Fiction",
+    "Adventure"
+  ],
+  "keywords": [
+    "desert"
+  ],
+  "tags": [
+    2,
+    5
+  ],
+  "added": "2024-03-01T10:20:30Z",
+  "addOptions": {
+    "ignoreEpisodesWithFiles": false,
+    "ignoreEpisodesWithoutFiles": false,
+    "monitor": "movieOnly",
+    "searchForMovie": true,
+    "addMethod": "manual"
+  },
+  "ratings": {
+    "imdb": {
+      "votes": 600000,
+      "value": 8.5,
+      "type": "user"
+    },
+    "tmdb": {
+      "votes": 7000,
+      "value": 8.2,
+      "type": "user"
+    },
+    "metacritic": {
+      "votes": 63,
+      "value": 79,
+      "type": "critic"
+    },
+    "rottenTomatoes": {
+      "votes": 450,
+      "value": 92,
+      "type": "critic"
+    },
+    "trakt": {
+      "votes": 50000,
+      "value": 8.4,
+      "type": "user"
+    }
+  },
+  "movieFile": {
+    "id": 11,
+    "movieId": 7,
+    "relativePath": "Dune.Part.Two.2024.mkv",
+    "path": "/movies/Dune Part Two (2024)/Dune.Part.Two.2024.mkv",
+    "size": 8589934592,
+    "dateAdded": "2024-05-01T12:30:00Z",
+    "sceneName": "Dune.Part.Two.2024.1080p.BluRay.x265-GRP",
+    "releaseGroup": "GRP",
+    "edition": "Theatrical",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [
+      {
+        "id": 3,
+        "name": "HEVC"
+      }
+    ],
+    "customFormatScore": 50,
+    "indexerFlags": 1,
+    "mediaInfo": {
+      "id": 11,
+      "audioBitrate": 1509000,
+      "audioChannels": 5.1,
+      "audioCodec": "DTS",
+      "audioLanguages": "eng/fre",
+      "audioStreamCount": 2,
+      "videoBitDepth": 10,
+      "videoBitrate": 8000000,
+      "videoCodec": "x265",
+      "videoFps": 23.976,
+      "videoDynamicRange": "HDR",
+      "videoDynamicRangeType": "HDR10",
+      "resolution": "1920x800",
+      "runTime": "2:46:00",
+      "scanType": "Progressive",
+      "subtitles": "eng/fre"
+    },
+    "originalFilePath": "Dune.Part.Two.2024.1080p.BluRay.x265-GRP/dune2.mkv",
+    "qualityCutoffNotMet": false
+  },
+  "collection": {
+    "title": "Dune Collection",
+    "tmdbId": 726871
+  },
+  "popularity": 120.5,
+  "lastSearchTime": "2024-05-01T12:30:00Z",
+  "statistics": {
+    "movieFileCount": 1,
+    "sizeOnDisk": 8589934592,
+    "releaseGroups": [
+      "GRP"
+    ],
+    "movieFileQualities": [
+      {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "none"
+      }
+    ]
+  }
+}

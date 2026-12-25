@@ -1,0 +1,43 @@
+{
+  "id": 3,
+  "name": "Trakt Popular",
+  "fields": [
+    {
+      "order": 0,
+      "name": "url",
+      "label": "URL",
+      "value": "https://example.test",
+      "type": "textbox",
+      "advanced": false,
+      "privacy": "normal"
+    }
+  ],
+  "implementationName": "Trakt Popular List",
+  "implementation": "TraktPopularImport",
+  "configContract": "TraktPopularSettings",
+  "infoLink": "https://wiki.servarr.com/radarr/supported#traktpopularimport",
+  "message": {
+    "message": "Needs an account",
+    "type": "warning"
+  },
+  "tags": [
+    2
+  ],
+  "presets": [
+    {
+      "name": "Preset",
+      "implementation": "TraktPopularImport",
+      "configContract": "TraktPopularSettings"
+    }
+  ],
+  "enabled": true,
+  "enableAuto": true,
+  "monitor": "movieOnly",
+  "rootFolderPath": "/movies",
+  "qualityProfileId": 4,
+  "searchOnAdd": true,
+  "minimumAvailability": "released",
+  "listType": "trakt",
+  "listOrder": 2,
+  "minRefreshInterval": "12:00:00"
+}

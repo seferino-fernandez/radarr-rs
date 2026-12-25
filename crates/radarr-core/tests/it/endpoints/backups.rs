@@ -1,7 +1,7 @@
 use crate::common;
 
+use radarr_core::Method;
 use radarr_core::testing::Canned;
-use radarr_core::{Method, models};
 
 #[tokio::test]
 async fn backups_get_parses() {
@@ -18,10 +18,7 @@ async fn backups_get_parses() {
     let backups = common::client(&server).backups().list().await.unwrap();
     assert_eq!(backups.len(), 2);
     assert_eq!(backups[0].id, Some(common::id(1)));
-    assert_eq!(
-        backups,
-        serde_json::from_value::<Vec<models::BackupResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&backups, &fixture);
     common::assert_query(&server, "GET", "/api/v3/system/backup", &[]);
 }
 

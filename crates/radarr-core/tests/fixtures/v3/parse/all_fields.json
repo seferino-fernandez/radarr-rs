@@ -1,0 +1,59 @@
+{
+  "id": 1,
+  "title": "Dune.Part.Two.2024.Theatrical.1080p.BluRay.x265-GRP",
+  "parsedMovieInfo": {
+    "movieTitles": [
+      "Dune Part Two"
+    ],
+    "originalTitle": "Dune.Part.Two.2024.Theatrical.1080p.BluRay.x265-GRP",
+    "releaseTitle": "Dune.Part.Two.2024.Theatrical.1080p.BluRay.x265-GRP",
+    "simpleReleaseTitle": "A.Movie.2024.Theatrical.1080p.BluRay.x265-GRP",
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "releaseGroup": "GRP",
+    "releaseHash": "1A2B3C4D",
+    "edition": "Theatrical",
+    "year": 2024,
+    "imdbId": "tt15239678",
+    "tmdbId": 693134,
+    "hardcodedSubs": "Generic Hardcoded Subs",
+    "movieTitle": "Dune Part Two",
+    "primaryMovieTitle": "Dune Part Two"
+  },
+  "movie": {
+    "id": 7,
+    "title": "Dune: Part Two",
+    "tmdbId": 693134
+  },
+  "languages": [
+    {
+      "id": 1,
+      "name": "English"
+    }
+  ],
+  "customFormats": [
+    {
+      "id": 3,
+      "name": "HEVC"
+    }
+  ],
+  "customFormatScore": 50
+}

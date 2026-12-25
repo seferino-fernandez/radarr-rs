@@ -1,8 +1,8 @@
 use crate::common;
 
+use radarr_core::Method;
 use radarr_core::providers::DownloadClient;
 use radarr_core::testing::Canned;
-use radarr_core::{Method, models};
 
 #[tokio::test]
 async fn download_clients_list_parses_collection() {
@@ -16,13 +16,12 @@ async fn download_clients_list_parses_collection() {
     );
 
     let clients = client.providers::<DownloadClient>().list().await.unwrap();
-    assert_eq!(
-        clients,
-        serde_json::from_value::<Vec<models::DownloadClientResource>>(serde_json::json!([
+    common::assert_decoded(
+        &clients,
+        &serde_json::json!([
             {"id": 8, "name": "z-client", "implementation": "Transmission", "protocol": "torrent"},
             {"id": 1, "name": "sab", "implementation": "Sabnzbd", "protocol": "usenet"}
-        ]))
-        .unwrap()
+        ]),
     );
     assert_eq!(clients.len(), 2);
     assert_eq!(clients[1].name, Some("sab".to_string()));
@@ -147,10 +146,7 @@ async fn download_client_get_parses_resource() {
         .get(common::id(13))
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::DownloadClientResource>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/downloadclient/13", &[]);
 }
 
@@ -168,10 +164,7 @@ async fn download_client_schema_parses_templates() {
         .schema()
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::DownloadClientResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/downloadclient/schema", &[]);
 }
 

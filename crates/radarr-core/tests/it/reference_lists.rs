@@ -1,7 +1,6 @@
 //! Request and decoding contracts for Radarr's reference lists.
 use crate::common;
 use radarr_core::Method;
-use radarr_core::models;
 use radarr_core::testing::{Canned, InMemory};
 use serde_json::json;
 
@@ -15,8 +14,7 @@ async fn languages_preserve_the_full_response_and_order() {
         Canned::status(200).with_json(&body),
     );
     let actual = client.languages().list().await.unwrap();
-    let expected: Vec<models::LanguageResource> = serde_json::from_value(body).unwrap();
-    assert_eq!(actual, expected);
+    common::assert_decoded(&actual, &body);
     common::assert_query(&server, "GET", "/api/v3/language", &[]);
     common::assert_count(&server, &Method::GET, "/api/v3/language", 1);
 }
@@ -35,8 +33,7 @@ async fn indexer_flags_preserve_the_full_response_and_order() {
         .list()
         .await
         .unwrap();
-    let expected: Vec<models::IndexerFlagResource> = serde_json::from_value(body).unwrap();
-    assert_eq!(actual, expected);
+    common::assert_decoded(&actual, &body);
     common::assert_query(&server, "GET", "/api/v3/indexerflag", &[]);
     common::assert_count(&server, &Method::GET, "/api/v3/indexerflag", 1);
 }

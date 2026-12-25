@@ -1,0 +1,14 @@
+{
+  "id": 2,
+  "type": "movieIndex",
+  "label": "Unwatched",
+  "filters": [
+    {
+      "key": "monitored",
+      "value": [
+        true
+      ],
+      "type": "equal"
+    }
+  ]
+}

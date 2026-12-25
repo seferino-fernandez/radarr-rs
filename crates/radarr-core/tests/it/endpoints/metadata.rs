@@ -1,8 +1,8 @@
 use crate::common;
 
+use radarr_core::Method;
 use radarr_core::providers::Metadata;
 use radarr_core::testing::Canned;
-use radarr_core::{Method, models};
 
 #[tokio::test]
 async fn metadata_list_parses_collection() {
@@ -19,10 +19,7 @@ async fn metadata_list_parses_collection() {
         .list()
         .await
         .unwrap();
-    assert_eq!(
-        items,
-        serde_json::from_value::<Vec<models::MetadataResource>>(reply).unwrap()
-    );
+    common::assert_decoded(&items, &reply);
     assert_eq!(items.len(), 2);
     assert_eq!(items[1].name, Some("Kodi".to_string()));
     assert_eq!(items[1].enable, Some(true));
@@ -46,10 +43,7 @@ async fn metadata_get_parses() {
         .get(common::id(1))
         .await
         .unwrap();
-    assert_eq!(
-        item,
-        serde_json::from_value::<models::MetadataResource>(reply).unwrap()
-    );
+    common::assert_decoded(&item, &reply);
     assert_eq!(item.implementation, Some("XbmcMetadata".to_string()));
     common::assert_query(&server, "GET", "/api/v3/metadata/1", &[]);
 }
@@ -69,10 +63,7 @@ async fn metadata_schema_parses_templates() {
         .schema()
         .await
         .unwrap();
-    assert_eq!(
-        templates,
-        serde_json::from_value::<Vec<models::MetadataResource>>(reply).unwrap()
-    );
+    common::assert_decoded(&templates, &reply);
     assert_eq!(templates.len(), 2);
     assert_eq!(
         templates[1].implementation,

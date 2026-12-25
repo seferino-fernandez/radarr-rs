@@ -1,5 +1,7 @@
 //! Round-trip tests for the models' flattened `extra` catch-all map.
 
+use std::collections::BTreeMap;
+
 use crate::common;
 use radarr_core::Method;
 use radarr_core::client::MoveFiles;
@@ -367,15 +369,17 @@ async fn import_list_movie_add_resends_list_only_keys() {
     assert_eq!(sent, json!([item]));
 }
 
-/// Whether `source` declares a `pub struct` whose `#[derive(..)]` includes
+/// The name of the `pub struct` in `source` whose `#[derive(..)]` includes
 /// `Serialize, Deserialize`.
-fn declares_serde_struct(source: &str) -> bool {
+fn serde_struct(source: &str) -> Option<&str> {
     // Tracks whether the attribute block directly above the current line
     // carries a serde derive.
     let mut serde_derive = false;
     for line in source.lines() {
-        if line.starts_with("pub struct ") && serde_derive {
-            return true;
+        if let Some(declared) = line.strip_prefix("pub struct ")
+            && serde_derive
+        {
+            return declared.split(|c: char| !c.is_alphanumeric()).next();
         }
         if line.starts_with("#[derive(") {
             serde_derive = line.contains("Serialize, Deserialize");
@@ -383,47 +387,50 @@ fn declares_serde_struct(source: &str) -> bool {
             serde_derive = false;
         }
     }
-    false
+    None
+}
+
+/// The source of each file that declares a serde model, by the model's name.
+#[expect(clippy::unwrap_used, reason = "the crate's sources are readable")]
+pub(crate) fn serde_models() -> BTreeMap<String, String> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/models");
+    let mut models = BTreeMap::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let file = entry.unwrap().path();
+        if file.extension().is_none_or(|ext| ext != "rs")
+            || file
+                .file_name()
+                .is_some_and(|name| name == "unknown_fields.rs")
+        {
+            continue;
+        }
+        let source = std::fs::read_to_string(&file).unwrap();
+        if let Some(model) = serde_struct(&source) {
+            models.insert(model.to_owned(), source);
+        }
+    }
+    models
 }
 
 #[test]
 fn every_serde_model_declares_extra() {
     // Compared with all whitespace removed, so rustfmt's line breaks inside
     // the attribute don't matter.
-    const DECLARATIONS: [&str; 1] = [
-        r#"#[serde(flatten,default,skip_serializing_if="models::UnknownFields::is_empty")]pubextra:models::UnknownFields,"#,
-    ];
+    const DECLARATION: &str = r#"#[serde(flatten,default,skip_serializing_if="models::UnknownFields::is_empty")]pubextra:models::UnknownFields,"#;
 
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/models");
-    let mut counted = Vec::new();
-    let mut saw_log_level = false;
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let file = entry.unwrap().path();
-        if file.extension().is_none_or(|ext| ext != "rs") {
-            continue;
-        }
-        let name = file.file_name().unwrap().to_string_lossy().into_owned();
-        let source = std::fs::read_to_string(&file).unwrap();
-        saw_log_level |= name == "log_level.rs";
-        if name == "unknown_fields.rs" || !declares_serde_struct(&source) {
-            continue;
-        }
+    let models = serde_models();
+    for (model, source) in &models {
         let compact: String = source.chars().filter(|c| !c.is_whitespace()).collect();
         assert!(
-            DECLARATIONS
-                .iter()
-                .any(|declaration| compact.contains(declaration)),
-            "{name}: missing the extra field under its serde attribute"
+            compact.contains(DECLARATION),
+            "{model}: missing the extra field under its serde attribute"
         );
-        counted.push(name);
     }
-
-    assert!(saw_log_level, "log_level.rs was scanned");
     assert!(
-        !counted.iter().any(|name| name == "log_level.rs"),
+        !models.contains_key("LogLevel"),
         "LogLevel is an enum, not a serde model"
     );
-    assert_eq!(counted.len(), 105, "serde model files: {counted:?}");
+    assert_eq!(models.len(), 105, "serde models: {:?}", models.keys());
 }
 
 #[test]

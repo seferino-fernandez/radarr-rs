@@ -2,7 +2,7 @@ use crate::common;
 
 use radarr_core::providers::ImportList;
 use radarr_core::testing::Canned;
-use radarr_core::{Error, Method, models};
+use radarr_core::{Error, Method};
 
 #[tokio::test]
 async fn import_lists_get_parses_collection() {
@@ -11,10 +11,7 @@ async fn import_lists_get_parses_collection() {
     server.respond(Method::GET, "/api/v3/importlist", Canned::json(&reply));
 
     let lists = client.providers::<ImportList>().list().await.unwrap();
-    assert_eq!(
-        lists,
-        serde_json::from_value::<Vec<models::ImportListResource>>(reply).unwrap()
-    );
+    common::assert_decoded(&lists, &reply);
     assert_eq!(lists.len(), 2);
     assert_eq!(lists[1].name, Some("IMDb Top 250".to_string()));
     common::assert_query(&server, "GET", "/api/v3/importlist", &[]);
@@ -31,10 +28,7 @@ async fn import_list_schema_parses_templates() {
     );
 
     let templates = client.providers::<ImportList>().schema().await.unwrap();
-    assert_eq!(
-        templates,
-        serde_json::from_value::<Vec<models::ImportListResource>>(reply).unwrap()
-    );
+    common::assert_decoded(&templates, &reply);
     assert_eq!(templates.len(), 2);
     assert_eq!(
         templates[1].implementation,
@@ -221,10 +215,7 @@ async fn import_list_get_parses_resource() {
         .get(common::id(13))
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<models::ImportListResource>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "GET", "/api/v3/importlist/13", &[]);
 }
 

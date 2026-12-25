@@ -1,7 +1,7 @@
 use crate::common;
 
+use radarr_core::Method;
 use radarr_core::testing::Canned;
-use radarr_core::{Method, models};
 
 #[tokio::test]
 async fn quality_definitions_get_parses_collection() {
@@ -14,10 +14,7 @@ async fn quality_definitions_get_parses_collection() {
     );
 
     let defs = client.quality_definitions().list().await.unwrap();
-    assert_eq!(
-        defs,
-        serde_json::from_value::<Vec<models::QualityDefinitionResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&defs, &fixture);
     common::assert_query(&server, "GET", "/api/v3/qualitydefinition", &[]);
 }
 
@@ -40,10 +37,7 @@ async fn quality_definitions_update_returns_all_definitions() {
         .bulk_update(serde_json::from_value(input).unwrap())
         .await
         .unwrap();
-    assert_eq!(
-        result,
-        serde_json::from_value::<Vec<models::QualityDefinitionResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&result, &fixture);
     common::assert_query(&server, "PUT", "/api/v3/qualitydefinition/update", &[]);
     common::assert_body(
         &server,

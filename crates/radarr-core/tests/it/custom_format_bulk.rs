@@ -2,9 +2,9 @@
 
 use crate::common;
 
+use radarr_core::Error;
 use radarr_core::Method;
 use radarr_core::testing::{Canned, InMemory};
-use radarr_core::{Error, models::CustomFormatResource};
 use serde_json::json;
 
 #[expect(
@@ -30,8 +30,7 @@ async fn check_edit(flag: bool) {
         )
         .await
         .unwrap();
-    let expected: Vec<CustomFormatResource> = serde_json::from_value(response).unwrap();
-    assert_eq!(actual, expected);
+    common::assert_decoded(&actual, &response);
     common::assert_query(&server, "PUT", "/api/v3/customformat/bulk", &[]);
     common::assert_body(
         &server,

@@ -16,10 +16,7 @@ async fn quality_profiles_parses_collection() {
     );
 
     let profiles = client.quality_profiles().list().await.unwrap();
-    assert_eq!(
-        profiles,
-        serde_json::from_value::<Vec<models::QualityProfileResource>>(fixture).unwrap()
-    );
+    common::assert_decoded(&profiles, &fixture);
     common::assert_query(&server, "GET", "/api/v3/qualityprofile", &[]);
 }
 

@@ -92,7 +92,7 @@ macro_rules! provider_write_tests {
                     .await
                     .unwrap();
                 assert_eq!(created.id, Some(common::id(12)));
-                assert_eq!(created, serde_json::from_value::<$model>(provider_json(12, $secret_name, $privacy)).unwrap());
+                common::assert_decoded_except(&created, &provider_json(12, $secret_name, $privacy), &["futureSetting"]);
                 common::assert_query(&server, "POST", concat!("/api/v3/", $path), &[]);
                 common::assert_query_param(&server, &Method::POST, concat!("/api/v3/", $path), "forceSave", None);
                 assert!(common::sent_to(&server, &Method::POST, concat!("/api/v3/", $path)).iter().all(|request| request.body().is_some_and(body_has_no_id)));
@@ -114,7 +114,7 @@ macro_rules! provider_write_tests {
                     .await
                     .unwrap();
                 assert_eq!(created.id, Some(common::id(12)));
-                assert_eq!(created, serde_json::from_value::<$model>(provider_json(12, $secret_name, $privacy)).unwrap());
+                common::assert_decoded_except(&created, &provider_json(12, $secret_name, $privacy), &["futureSetting"]);
                 common::assert_query(&server, "POST", concat!("/api/v3/", $path), &[("forceSave", "true")]);
                 common::assert_query_param(&server, &Method::POST, concat!("/api/v3/", $path), "forceSave", Some("true"));
                 assert!(common::sent_to(&server, &Method::POST, concat!("/api/v3/", $path)).iter().all(|request| request.body().is_some_and(body_has_no_id)));
@@ -132,7 +132,7 @@ macro_rules! provider_write_tests {
                     .await
                     .unwrap();
                 assert_eq!(updated.id, Some(common::id(5)));
-                assert_eq!(updated, serde_json::from_value::<$model>(updated_provider_json($secret_name, $privacy)).unwrap());
+                common::assert_decoded_except(&updated, &updated_provider_json($secret_name, $privacy), &["futureSetting"]);
                 common::assert_query(&server, "PUT", concat!("/api/v3/", $path, "/5"), &[]);
                 common::assert_query_param(&server, &Method::PUT, concat!("/api/v3/", $path, "/5"), "forceSave", None);
                 common::assert_body(&server, &Method::PUT, concat!("/api/v3/", $path, "/5"), &provider_json(5, $secret_name, $privacy));
@@ -149,7 +149,7 @@ macro_rules! provider_write_tests {
                     .await
                     .unwrap();
                 assert_eq!(updated.id, Some(common::id(5)));
-                assert_eq!(updated, serde_json::from_value::<$model>(updated_provider_json($secret_name, $privacy)).unwrap());
+                common::assert_decoded_except(&updated, &updated_provider_json($secret_name, $privacy), &["futureSetting"]);
                 common::assert_query(&server, "PUT", concat!("/api/v3/", $path, "/5"), &[("forceSave", "true")]);
                 common::assert_query_param(&server, &Method::PUT, concat!("/api/v3/", $path, "/5"), "forceSave", Some("true"));
                 common::assert_body(&server, &Method::PUT, concat!("/api/v3/", $path, "/5"), &provider_json(5, $secret_name, $privacy));
@@ -229,7 +229,7 @@ macro_rules! provider_write_tests {
                 let client = common::client(&server);
                 let fetched = client.providers::<$kind>().get(common::id(5)).await.unwrap();
                 let updated = client.providers::<$kind>().update(fetched, radarr_core::providers::ForceSave::No).await.unwrap();
-                assert_eq!(updated, serde_json::from_value::<$model>(updated_provider_json($secret_name, $privacy)).unwrap());
+                common::assert_decoded_except(&updated, &updated_provider_json($secret_name, $privacy), &["futureSetting"]);
                 common::assert_query(&server, "GET", concat!("/api/v3/", $path, "/5"), &[]);
                 common::assert_query(&server, "PUT", concat!("/api/v3/", $path, "/5"), &[]);
                 common::assert_count(&server, &Method::GET, concat!("/api/v3/", $path, "/5"), 1);
@@ -436,12 +436,10 @@ async fn update_keeps_unknown_top_level_fields() {
         .update(fetched, radarr_core::providers::ForceSave::No)
         .await
         .unwrap();
-    assert_eq!(
-        updated,
-        serde_json::from_value::<radarr_core::models::DownloadClientResource>(
-            updated_provider_json("password", "password")
-        )
-        .unwrap()
+    common::assert_decoded_except(
+        &updated,
+        &updated_provider_json("password", "password"),
+        &["futureSetting"],
     );
     common::assert_query(&server, "GET", "/api/v3/downloadclient/5", &[]);
     common::assert_query(&server, "PUT", "/api/v3/downloadclient/5", &[]);
@@ -487,13 +485,13 @@ async fn indexer_bulk_edit_sends_camel_case_body_and_parses_the_array() {
         .unwrap();
     let ids: Vec<_> = updated.iter().map(|i| i.id.map(i32::from)).collect();
     assert_eq!(ids, vec![Some(1), Some(2)]);
-    assert_eq!(
-        updated,
-        serde_json::from_value::<Vec<IndexerResource>>(serde_json::json!([
+    common::assert_decoded_except(
+        &updated,
+        &serde_json::json!([
             provider_json(1, "apiKey", "apiKey"),
             provider_json(2, "apiKey", "apiKey")
-        ]))
-        .unwrap()
+        ]),
+        &["futureSetting"],
     );
     common::assert_query(&server, "PUT", "/api/v3/indexer/bulk", &[]);
     common::assert_body(
@@ -536,12 +534,10 @@ async fn download_client_bulk_edit_sends_camel_case_body_and_parses_the_array() 
         .unwrap();
     assert_eq!(updated.len(), 1);
     assert_eq!(updated[0].id, Some(common::id(3)));
-    assert_eq!(
-        updated,
-        serde_json::from_value::<Vec<radarr_core::models::DownloadClientResource>>(
-            serde_json::json!([provider_json(3, "password", "password")])
-        )
-        .unwrap()
+    common::assert_decoded_except(
+        &updated,
+        &serde_json::json!([provider_json(3, "password", "password")]),
+        &["futureSetting"],
     );
     common::assert_query(&server, "PUT", "/api/v3/downloadclient/bulk", &[]);
     common::assert_body(
@@ -587,15 +583,13 @@ async fn import_list_bulk_edit_sends_camel_case_body_and_parses_the_array() {
         .unwrap();
     let ids: Vec<_> = updated.iter().map(|l| l.id.map(i32::from)).collect();
     assert_eq!(ids, vec![Some(4), Some(6)]);
-    assert_eq!(
-        updated,
-        serde_json::from_value::<Vec<radarr_core::models::ImportListResource>>(serde_json::json!(
-            [
-                provider_json(4, "apiKey", "apiKey"),
-                provider_json(6, "apiKey", "apiKey")
-            ]
-        ))
-        .unwrap()
+    common::assert_decoded_except(
+        &updated,
+        &serde_json::json!([
+            provider_json(4, "apiKey", "apiKey"),
+            provider_json(6, "apiKey", "apiKey")
+        ]),
+        &["futureSetting"],
     );
     common::assert_query(&server, "PUT", "/api/v3/importlist/bulk", &[]);
     common::assert_body(

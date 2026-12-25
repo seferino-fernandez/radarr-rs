@@ -28,12 +28,9 @@ async fn indexer_bulk_update_returns_each_updated_resource() {
     assert_eq!(updated.len(), 2);
     assert_eq!(updated[0].id, Some(common::id(3)));
     assert_eq!(updated[1].id, Some(common::id(4)));
-    assert_eq!(
-        updated,
-        serde_json::from_value::<Vec<models::IndexerResource>>(common::fixture(
-            "indexer_list/newznab_and_torznab"
-        ))
-        .unwrap()
+    common::assert_decoded(
+        &updated,
+        &common::fixture("indexer_list/newznab_and_torznab"),
     );
     common::assert_query(&server, "PUT", "/api/v3/indexer/bulk", &[]);
     common::assert_body(
@@ -67,12 +64,9 @@ async fn download_client_bulk_update_returns_each_updated_resource() {
     assert_eq!(updated.len(), 2);
     assert_eq!(updated[0].id, Some(common::id(5)));
     assert_eq!(updated[1].id, Some(common::id(6)));
-    assert_eq!(
-        updated,
-        serde_json::from_value::<Vec<models::DownloadClientResource>>(common::fixture(
-            "download_client_list/qbittorrent_and_sabnzbd"
-        ))
-        .unwrap()
+    common::assert_decoded(
+        &updated,
+        &common::fixture("download_client_list/qbittorrent_and_sabnzbd"),
     );
     common::assert_query(&server, "PUT", "/api/v3/downloadclient/bulk", &[]);
     common::assert_body(
@@ -104,13 +98,7 @@ async fn import_list_bulk_update_returns_each_updated_resource() {
     assert_eq!(updated.len(), 2);
     assert_eq!(updated[0].id, Some(common::id(7)));
     assert_eq!(updated[1].id, Some(common::id(8)));
-    assert_eq!(
-        updated,
-        serde_json::from_value::<Vec<models::ImportListResource>>(common::fixture(
-            "import_list_list/trakt"
-        ))
-        .unwrap()
-    );
+    common::assert_decoded(&updated, &common::fixture("import_list_list/trakt"));
     common::assert_query(&server, "PUT", "/api/v3/importlist/bulk", &[]);
     common::assert_body(
         &server,
