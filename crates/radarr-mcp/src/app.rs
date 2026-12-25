@@ -351,7 +351,7 @@ mod tests {
         let missing = "/nonexistent/radarr-mcp-file";
         let directory = tempfile::tempdir().unwrap();
         let directory = directory.path().to_str().unwrap();
-        let config = empty_config();
+        let readable = empty_config();
         let key = MapEnv::new().with("RADARR_API_KEY", "test-key");
         let key_file = MapEnv::new().with("RADARR_API_KEY_FILE", missing);
         for (config, env, expected) in [
@@ -362,7 +362,7 @@ mod tests {
                 format!("the config file {directory}: Is a directory"),
             ),
             (
-                path_of(&config),
+                path_of(&readable),
                 &key_file,
                 format!("RADARR_API_KEY_FILE {missing}: No such"),
             ),

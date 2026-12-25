@@ -25,10 +25,10 @@ use serde_json::json;
 use crate::common::{self, id};
 
 /// Asserts that `O::check` refuses each of `calls` if and only if `O::call`
-/// fails without sending a request. Returns how many it refuses.
-async fn refused_alike<O: Operation>(calls: impl IntoIterator<Item = O::Params>) -> usize {
+/// fails without sending a request. Returns the indexes of those it refuses.
+async fn refused_alike<O: Operation>(calls: impl IntoIterator<Item = O::Params>) -> Vec<usize> {
     let name = O::SPEC.name;
-    let mut refused = 0;
+    let mut refused = Vec::new();
     for (index, params) in calls.into_iter().enumerate() {
         let (server, client) = common::start();
         let checked = O::check(&params);
@@ -40,7 +40,7 @@ async fn refused_alike<O: Operation>(calls: impl IntoIterator<Item = O::Params>)
                 checked.is_err(),
                 "{name} call {index}: check let through what call refuses: {error:?}"
             );
-            refused += 1;
+            refused.push(index);
         } else {
             assert!(checked.is_ok(), "{name} call {index}: {checked:?}");
         }
@@ -77,7 +77,7 @@ async fn an_operation_over_many_ids_refuses_none() {
         refused_alike::<BulkDelete<DownloadClient>>([vec![], vec![id(1)]]).await,
         refused_alike::<BulkDelete<ImportList>>([vec![], vec![id(1)]]).await,
     ] {
-        assert_eq!(refused, 1);
+        assert_eq!(refused, [0]);
     }
 }
 
@@ -97,20 +97,20 @@ async fn a_bulk_edit_refuses_no_ids_no_change_and_half_a_tag_change() {
         movies(vec![1], Some(true), None),
     ])
     .await;
-    assert_eq!(refused, 4);
+    assert_eq!(refused, [0, 1, 2, 3]);
 
     let collections = |ids: Vec<i32>, monitored| CollectionUpdateResource {
         collection_ids: Some(ids.into_iter().map(id).collect()),
         monitored,
         ..CollectionUpdateResource::default()
     };
-    let refused = refused_alike::<collections::BulkEdit>([
+    let refused_collections = refused_alike::<collections::BulkEdit>([
         collections(vec![], Some(true)),
         collections(vec![1], None),
         collections(vec![1], Some(true)),
     ])
     .await;
-    assert_eq!(refused, 2);
+    assert_eq!(refused_collections, [0, 1]);
 }
 
 /// An edit of provider 1, as `set` completes it.
@@ -143,9 +143,18 @@ async fn a_provider_edit_refuses_a_setting_of_another_kind_and_a_bad_id() {
             edited(|edit| edit.priority = Some(1)),
         ]
     };
-    assert_eq!(refused_alike::<BulkEdit<Indexer>>(edits()).await, 6);
-    assert_eq!(refused_alike::<BulkEdit<DownloadClient>>(edits()).await, 6);
-    assert_eq!(refused_alike::<BulkEdit<ImportList>>(edits()).await, 6);
+    assert_eq!(
+        refused_alike::<BulkEdit<Indexer>>(edits()).await,
+        [0, 1, 2, 3, 4, 6]
+    );
+    assert_eq!(
+        refused_alike::<BulkEdit<DownloadClient>>(edits()).await,
+        [0, 1, 2, 3, 5, 6]
+    );
+    assert_eq!(
+        refused_alike::<BulkEdit<ImportList>>(edits()).await,
+        [0, 1, 2, 3, 5, 7]
+    );
 }
 
 #[tokio::test]
@@ -159,7 +168,7 @@ async fn a_command_refuses_a_blank_name_and_a_body_that_is_not_its_own() {
         run("Backup", None),
     ])
     .await;
-    assert_eq!(refused, 3);
+    assert_eq!(refused, [0, 1, 2]);
 }
 
 #[tokio::test]
@@ -184,7 +193,7 @@ async fn a_manual_import_refuses_no_files_and_a_file_without_path_or_movie() {
         import(vec![file(Some("/a.mkv"), Some(1))]),
     ])
     .await;
-    assert_eq!(refused, 4);
+    assert_eq!(refused, [0, 1, 2, 3]);
 }
 
 #[tokio::test]
@@ -200,7 +209,7 @@ async fn a_restore_refuses_a_path_that_is_not_a_readable_file() {
         archive,
     ])
     .await;
-    assert_eq!(refused, 4);
+    assert_eq!(refused, [0, 1, 2, 3]);
 }
 
 #[tokio::test]
@@ -210,7 +219,7 @@ async fn a_host_section_without_an_id_is_refused() {
         ..HostConfigResource::default()
     };
     let refused = refused_alike::<settings::SetHost>([host(None), host(Some(id(1)))]).await;
-    assert_eq!(refused, 1);
+    assert_eq!(refused, [0]);
 }
 
 #[tokio::test]
@@ -234,17 +243,17 @@ async fn a_list_refuses_filters_radarr_cannot_combine_or_read() {
         ListHistory::default(),
     ])
     .await;
-    assert_eq!(refused, 2);
+    assert_eq!(refused, [0, 1]);
 
     let files = |movies: Vec<i32>, files: Vec<i32>| MovieFileQuery {
         movie_ids: movies.into_iter().map(id).collect(),
         movie_file_ids: files.into_iter().map(id).collect(),
     };
-    let refused = refused_alike::<movie_files::List>([
+    let refused_files = refused_alike::<movie_files::List>([
         files(vec![], vec![]),
         files(vec![1], vec![2]),
         files(vec![1], vec![]),
     ])
     .await;
-    assert_eq!(refused, 2);
+    assert_eq!(refused_files, [0, 1]);
 }

@@ -134,6 +134,7 @@ pub(crate) fn emit(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::cell::RefCell;
     use std::io;
     use std::rc::Rc;
@@ -176,7 +177,7 @@ mod tests {
             b"Operation,Command ID,Count,Queued\nrefresh,9,1,true\n"
         );
         let error = result.unwrap_err();
-        assert!(matches!(error, CliError::Queued(_)), "{error:?}");
+        assert_matches!(error, CliError::Queued(_));
     }
 
     #[test]
@@ -209,10 +210,7 @@ mod tests {
         assert_eq!(out, b"invalid\n");
         assert_eq!(err, b"hint\n");
         let error = result.unwrap_err();
-        assert!(
-            matches!(&error, CliError::CheckFailed(message) if message == "indexer test failed"),
-            "{error:?}"
-        );
+        assert_matches!(error, CliError::CheckFailed(message) if message == "indexer test failed");
     }
 
     type Events = Rc<RefCell<Vec<(&'static str, String)>>>;
@@ -344,7 +342,7 @@ mod tests {
             &mut Closed,
         )
         .unwrap_err();
-        assert!(matches!(error, CliError::Io(_)), "{error:?}");
+        assert_matches!(error, CliError::Io(_));
         assert!(!error.is_stdout_broken_pipe());
     }
 }
