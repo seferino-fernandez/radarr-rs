@@ -141,15 +141,23 @@ async fn get_log_file_reads_the_newest_application_file_when_none_is_named() {
 
 #[tokio::test]
 async fn get_log_file_without_any_file_fails_after_the_listing() {
-    let (server, client) = common::start();
-    common::ok(&server, "GET", "/api/v3/log/file", &json!([]));
+    for (source, path, name) in [
+        (LogSource::App, "/api/v3/log/file", "application"),
+        (LogSource::Update, "/api/v3/log/file/update", "update"),
+    ] {
+        let (server, client) = common::start();
+        common::ok(&server, "GET", path, &json!([]));
+        let read = ReadLogFile {
+            source,
+            ..ReadLogFile::default()
+        };
 
-    logs::File::handle(&client, ReadLogFile::default())
-        .await
-        .unwrap_err();
+        let error = logs::File::handle(&client, read).await.unwrap_err();
 
-    assert_eq!(
-        common::received(&server),
-        [sent("GET", "/api/v3/log/file", &[])]
-    );
+        assert_eq!(
+            error.to_string(),
+            format!("Radarr has no {name} log files to read")
+        );
+        assert_eq!(common::received(&server), [sent("GET", path, &[])]);
+    }
 }

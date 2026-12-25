@@ -305,11 +305,18 @@ fn file_tail_reports_line_counts() {
 }
 
 #[test]
-fn update_file_without_available_files_reports_core_error() {
-    let server = Radarr::new();
-    json_at(&server, "/api/v3/log/file/update", &json!([]));
-    let run = server.run(["logs", "file", "--source", "update"]);
-    assert_ne!(run.code, std::process::ExitCode::SUCCESS, "{run:?}");
-    assert!(run.err.contains("Radarr reports no log files"), "{run:?}");
-    assert_eq!(sent(&server), ["GET /api/v3/log/file/update"]);
+fn the_newest_file_without_any_file_is_a_runtime_error() {
+    for (source, path, name) in [
+        ("app", "/api/v3/log/file", "application"),
+        ("update", "/api/v3/log/file/update", "update"),
+    ] {
+        let server = Radarr::new();
+        json_at(&server, path, &json!([]));
+        let run = server.run(["logs", "file", "--source", source]);
+        assert_eq!(
+            run.failure(1),
+            format!("radarr: Radarr has no {name} log files to read\n")
+        );
+        assert_eq!(sent(&server), [format!("GET {path}")]);
+    }
 }

@@ -275,3 +275,19 @@ async fn an_unlistable_event_type_is_refused_without_echoing_it() {
         "invalid_arguments: event_type: not an event type Radarr can filter by"
     );
 }
+
+#[tokio::test]
+async fn reading_the_newest_log_file_without_any_says_there_is_none() {
+    let server = Radarr::new();
+    server.respond(
+        Method::GET,
+        "/api/v3/log/file/update",
+        Canned::json(&json!([])),
+    );
+    let tools = tools_for(&server);
+
+    let result = call(&tools, "radarr_get_log_file", json!({"source": "update"})).await;
+
+    assert_eq!(result.is_error, Some(true));
+    assert_eq!(text(&result), "Radarr has no update log files to read");
+}
