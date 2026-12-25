@@ -4,7 +4,7 @@ use reqwest::Method;
 
 use super::handle::handle;
 use super::{Paging, paged};
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Wanted-movie reads, from
@@ -37,13 +37,13 @@ impl Wanted<'_> {
         &self,
         paging: Paging,
         query: WantedQuery,
-    ) -> Result<models::Page<models::MovieResource>> {
+    ) -> Result<Received<models::Page<models::MovieResource>>> {
         paged(
             self.client.route(Method::GET, "/api/v3/wanted/missing"),
             paging,
         )
         .query_opt("monitored", query.monitored)
-        .send()
+        .receive()
         .await
     }
 
@@ -53,13 +53,13 @@ impl Wanted<'_> {
         &self,
         paging: Paging,
         query: WantedQuery,
-    ) -> Result<models::Page<models::MovieResource>> {
+    ) -> Result<Received<models::Page<models::MovieResource>>> {
         paged(
             self.client.route(Method::GET, "/api/v3/wanted/cutoff"),
             paging,
         )
         .query_opt("monitored", query.monitored)
-        .send()
+        .receive()
         .await
     }
 }

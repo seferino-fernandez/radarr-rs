@@ -23,14 +23,16 @@ expression: shown
       "name": "z.mkv",
       "path": "/z.mkv",
       "size": 12345678901,
-      "lastModified": "2025-05-06T05:08:09Z"
+      "lastModified": "2025-05-06T07:08:09+02:00"
     },
     {
       "type": "file",
       "name": "a.mp4",
       "path": "/a.mp4",
-      "size": 0
+      "size": 0,
+      "lastModified": null
     }
-  ]
+  ],
+  "parent": null
 }
 ␄

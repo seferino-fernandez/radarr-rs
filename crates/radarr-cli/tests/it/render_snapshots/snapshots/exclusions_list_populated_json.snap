@@ -3,17 +3,16 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "items": [
+  "page": 1,
+  "pageSize": 20,
+  "totalRecords": 1,
+  "records": [
     {
       "id": 9,
       "tmdbId": 155,
       "movieTitle": "The Dark Knight",
       "movieYear": 2008
     }
-  ],
-  "count": 1,
-  "page": 1,
-  "page_size": 20,
-  "total_records": 1
+  ]
 }
 ␄

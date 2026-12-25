@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// The indexer-flag catalogue, from
@@ -23,10 +23,10 @@ handle! {
 impl IndexerFlags<'_> {
     /// `GET /api/v3/indexerflag`: lists the indexer flags, whose ids are the
     /// bit values summed into `indexerFlags`.
-    pub async fn list(&self) -> Result<Vec<models::IndexerFlagResource>> {
+    pub async fn list(&self) -> Result<Vec<Received<models::IndexerFlagResource>>> {
         self.client
             .route(Method::GET, "/api/v3/indexerflag")
-            .send()
+            .receive_list()
             .await
     }
 }

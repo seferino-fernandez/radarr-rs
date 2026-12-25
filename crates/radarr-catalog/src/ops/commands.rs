@@ -5,13 +5,13 @@
 //! operation that queues one returns a queued [`Receipt`] carrying the
 //! command id to read back.
 
-use radarr_core::RadarrClient;
 #[cfg(any(feature = "cli", feature = "mcp"))]
 use radarr_core::models::ManualImportReprocessResource;
 use radarr_core::models::{
     CommandId, CommandResource, CommandStatus, CommandTrigger, ImportMode, ManualImportFile,
     MovieId,
 };
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -194,7 +194,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = CommandFilter;
-    type Output = Vec<CommandResource>;
+    type Output = Vec<Received<CommandResource>>;
     const SPEC: Spec = Spec::new(
         "list_commands",
         "List commands",
@@ -211,7 +211,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         filter: CommandFilter,
-    ) -> radarr_core::Result<Vec<CommandResource>> {
+    ) -> radarr_core::Result<Vec<Received<CommandResource>>> {
         let mut commands = client.commands().list().await?;
         commands.retain(|command| filter.keeps(command));
         Ok(commands)
@@ -242,7 +242,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = CommandId;
-    type Output = CommandResource;
+    type Output = Received<CommandResource>;
     const SPEC: Spec = Spec::new(
         "get_command",
         "Get command",
@@ -256,7 +256,10 @@ impl Operation for Get {
         "Get one command by id with its status, result and message; call it again until the status is completed, failed, aborted or cancelled.",
     );
 
-    async fn call(client: &RadarrClient, id: CommandId) -> radarr_core::Result<CommandResource> {
+    async fn call(
+        client: &RadarrClient,
+        id: CommandId,
+    ) -> radarr_core::Result<Received<CommandResource>> {
         client.commands().get(id).await
     }
 }

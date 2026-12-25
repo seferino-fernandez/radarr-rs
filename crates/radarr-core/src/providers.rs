@@ -37,7 +37,7 @@ use serde::de::DeserializeOwned;
 use crate::Error;
 use crate::client::{ProviderTestAllResult, ProviderTestResult};
 use crate::client::{fill_names, provider_test, reject_placeholder_secrets, require_id};
-use crate::{RadarrClient, Result, models};
+use crate::{RadarrClient, Received, Result, models};
 
 mod sealed {
     /// Seals [`ProviderKind`](super::ProviderKind) and
@@ -64,6 +64,7 @@ pub trait ProviderResource:
         + Eq
         + std::hash::Hash
         + Serialize
+        + DeserializeOwned
         + fmt::Display
         + Debug
         + Send
@@ -416,8 +417,11 @@ pub type ProviderId<K> = <<K as ProviderKind>::Resource as ProviderResource>::Id
 
 impl<K: ProviderKind> Providers<'_, K> {
     /// `GET /api/v3/{kind}`: Lists all configured providers.
-    pub async fn list(&self) -> Result<Vec<K::Resource>> {
-        self.client.route(Method::GET, K::ROUTE).send().await
+    pub async fn list(&self) -> Result<Vec<Received<K::Resource>>> {
+        self.client
+            .route(Method::GET, K::ROUTE)
+            .receive_list()
+            .await
     }
 
     /// `GET /api/v3/{kind}/{id}`: Fetches one configured provider by its id.
@@ -425,19 +429,22 @@ impl<K: ProviderKind> Providers<'_, K> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn get(&self, id: ProviderId<K>) -> Result<K::Resource> {
+    pub async fn get(&self, id: ProviderId<K>) -> Result<Received<K::Resource>> {
         self.client
             .route(Method::GET, K::ID_ROUTE)
             .segment(id)
             .not_found(K::TITLE, id)
-            .send()
+            .receive()
             .await
     }
 
     /// `GET /api/v3/{kind}/schema`: Lists provider implementation templates
     /// (one per available implementation).
-    pub async fn schema(&self) -> Result<Vec<K::Resource>> {
-        self.client.route(Method::GET, K::SCHEMA_ROUTE).send().await
+    pub async fn schema(&self) -> Result<Vec<Received<K::Resource>>> {
+        self.client
+            .route(Method::GET, K::SCHEMA_ROUTE)
+            .receive_list()
+            .await
     }
 
     /// `DELETE /api/v3/{kind}/{id}`: Deletes a provider by id.
@@ -469,14 +476,18 @@ impl<K: ProviderKind> Providers<'_, K> {
     ///
     /// Radarr's HTTP 400 validation-failure array arrives as [`Error::Api`]
     /// with the body.
-    pub async fn create(&self, mut resource: K::Resource, force: ForceSave) -> Result<K::Resource> {
+    pub async fn create(
+        &self,
+        mut resource: K::Resource,
+        force: ForceSave,
+    ) -> Result<Received<K::Resource>> {
         reject_placeholder_secrets(K::NOUN, resource.fields())?;
         resource.set_id(None);
         self.client
             .route(Method::POST, K::ROUTE)
             .query_opt("forceSave", bool::from(force).then_some(true))
             .json(&resource)
-            .send()
+            .receive()
             .await
     }
 
@@ -499,7 +510,11 @@ impl<K: ProviderKind> Providers<'_, K> {
     ///
     /// Radarr's HTTP 400 validation-failure array arrives as [`Error::Api`]
     /// with the body.
-    pub async fn update(&self, resource: K::Resource, force: ForceSave) -> Result<K::Resource> {
+    pub async fn update(
+        &self,
+        resource: K::Resource,
+        force: ForceSave,
+    ) -> Result<Received<K::Resource>> {
         let id = require_id(resource.id(), K::NOUN)?;
         self.client
             .route(Method::PUT, K::ID_ROUTE)
@@ -507,7 +522,7 @@ impl<K: ProviderKind> Providers<'_, K> {
             .not_found(K::TITLE, id)
             .query_opt("forceSave", bool::from(force).then_some(true))
             .json(&resource)
-            .send()
+            .receive()
             .await
     }
 
@@ -530,7 +545,7 @@ impl<K: ProviderKind> Providers<'_, K> {
     /// The server's `testall` response omits provider names, so blank names
     /// are backfilled from the provider list. When that list cannot be read,
     /// the results are returned with their names blank.
-    pub async fn test_all(&self) -> Result<Vec<ProviderTestAllResult<ProviderId<K>>>> {
+    pub async fn test_all(&self) -> Result<Vec<Received<ProviderTestAllResult<ProviderId<K>>>>> {
         let mut results = provider_test::test_all(self.client, K::TEST_ALL_ROUTE).await?;
         if results.iter().any(|r| r.name.is_empty())
             && let Ok(providers) = self.list().await
@@ -551,11 +566,11 @@ impl<K: BulkProviderKind> Providers<'_, K> {
     ///
     /// The body is sent as given: `ids` selects the providers, and `tags` with
     /// `apply_tags` and the other set fields are applied to each.
-    pub async fn bulk_edit(&self, edit: K::BulkEdit) -> Result<Vec<K::Resource>> {
+    pub async fn bulk_edit(&self, edit: K::BulkEdit) -> Result<Vec<Received<K::Resource>>> {
         self.client
             .route(Method::PUT, K::BULK_ROUTE)
             .json(&edit)
-            .send()
+            .receive_list()
             .await
     }
 

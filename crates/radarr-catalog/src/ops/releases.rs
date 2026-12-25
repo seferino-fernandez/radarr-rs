@@ -1,7 +1,7 @@
 //! Indexer searches for a movie's releases, and grabs.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{IndexerId, MovieId, ReleaseResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -54,7 +54,7 @@ pub struct Search;
 
 impl Operation for Search {
     type Params = MovieId;
-    type Output = Vec<ReleaseResource>;
+    type Output = Vec<Received<ReleaseResource>>;
     const SPEC: Spec = Spec::new(
         "search_releases",
         "Search releases",
@@ -71,7 +71,7 @@ impl Operation for Search {
     async fn call(
         client: &RadarrClient,
         movie_id: MovieId,
-    ) -> radarr_core::Result<Vec<ReleaseResource>> {
+    ) -> radarr_core::Result<Vec<Received<ReleaseResource>>> {
         client.releases().search(movie_id).await
     }
 }

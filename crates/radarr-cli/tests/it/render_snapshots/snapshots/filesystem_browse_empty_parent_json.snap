@@ -3,8 +3,8 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "parent": "/",
   "directories": [],
-  "files": []
+  "files": [],
+  "parent": "/"
 }
 ␄

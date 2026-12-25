@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Manual-import operations, from
@@ -44,14 +44,14 @@ impl ManualImport<'_> {
     pub async fn list(
         &self,
         query: ManualImportQuery,
-    ) -> Result<Vec<models::ManualImportResource>> {
+    ) -> Result<Vec<Received<models::ManualImportResource>>> {
         self.client
             .route(Method::GET, "/api/v3/manualimport")
             .query_opt("folder", query.folder)
             .query_opt("downloadId", query.download_id)
             .query_opt("movieId", query.movie_id)
             .query_opt("filterExistingFiles", query.filter_existing_files)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -64,11 +64,11 @@ impl ManualImport<'_> {
     pub async fn reprocess(
         &self,
         items: Vec<models::ManualImportReprocessResource>,
-    ) -> Result<Vec<models::ManualImportReprocessResource>> {
+    ) -> Result<Vec<Received<models::ManualImportReprocessResource>>> {
         self.client
             .route(Method::POST, "/api/v3/manualimport")
             .json(&items)
-            .send()
+            .receive_list()
             .await
     }
 }

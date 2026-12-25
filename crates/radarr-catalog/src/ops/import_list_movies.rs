@@ -1,8 +1,8 @@
 //! Movies the configured import lists discover.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::ImportListMoviesQuery;
 use radarr_core::models::{ImportListMoviesResource, MovieResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -77,7 +77,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ImportListMoviesQuery;
-    type Output = Vec<ImportListMoviesResource>;
+    type Output = Vec<Received<ImportListMoviesResource>>;
     const SPEC: Spec = Spec::new(
         "list_import_list_movies",
         "List import list movies",
@@ -94,7 +94,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         query: ImportListMoviesQuery,
-    ) -> radarr_core::Result<Vec<ImportListMoviesResource>> {
+    ) -> radarr_core::Result<Vec<Received<ImportListMoviesResource>>> {
         client.import_list_movies().list(query).await
     }
 }
@@ -115,7 +115,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = Vec<MovieResource>;
-    type Output = Vec<MovieResource>;
+    type Output = Vec<Received<MovieResource>>;
     const SPEC: Spec = Spec::new(
         "create_import_list_movies",
         "Create import list movies",
@@ -132,7 +132,7 @@ impl Operation for Create {
     async fn call(
         client: &RadarrClient,
         movies: Vec<MovieResource>,
-    ) -> radarr_core::Result<Vec<MovieResource>> {
+    ) -> radarr_core::Result<Vec<Received<MovieResource>>> {
         client.import_list_movies().create(movies).await
     }
 }

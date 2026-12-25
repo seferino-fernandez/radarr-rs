@@ -25,7 +25,8 @@ async fn browse_none_sends_no_query() {
             .filesystem()
             .browse(radarr_core::client::BrowseQuery::default())
             .await
-            .unwrap(),
+            .unwrap()
+            .into_inner(),
         FileSystemResult::default()
     );
     common::assert_query(&server, "GET", "/api/v3/filesystem", &[]);
@@ -175,7 +176,8 @@ async fn browse_reads_null_collections_as_absent() {
             .filesystem()
             .browse(radarr_core::client::BrowseQuery::default())
             .await
-            .unwrap(),
+            .unwrap()
+            .into_inner(),
         FileSystemResult::default()
     );
     common::assert_query(&server, "GET", "/api/v3/filesystem", &[]);
@@ -186,7 +188,12 @@ async fn browse_reads_null_collections_as_absent() {
 async fn type_folder_sends_path_and_parses() {
     let (server, client) = setup("/api/v3/filesystem/type", &json!({"type":"folder"}));
     assert_eq!(
-        client.filesystem().kind("/media/Movie A/").await.unwrap(),
+        client
+            .filesystem()
+            .kind("/media/Movie A/")
+            .await
+            .unwrap()
+            .into_inner(),
         FileSystemTypeResource {
             r#type: Some(FileSystemEntityType::Folder),
             ..Default::default()
@@ -205,7 +212,7 @@ async fn type_folder_sends_path_and_parses() {
 async fn type_drive_sends_different_path_and_parses() {
     let (server, client) = setup("/api/v3/filesystem/type", &json!({"type":"drive"}));
     assert_eq!(
-        client.filesystem().kind("D:\\").await.unwrap(),
+        client.filesystem().kind("D:\\").await.unwrap().into_inner(),
         FileSystemTypeResource {
             r#type: Some(FileSystemEntityType::Drive),
             ..Default::default()
@@ -230,7 +237,7 @@ async fn media_files_sends_path_and_parses_full_entries() {
         ]),
     );
     assert_eq!(
-        client.filesystem().media_files("/incoming/").await.unwrap(),
+        common::values(client.filesystem().media_files("/incoming/").await.unwrap()),
         vec![
             FileSystemMediaFileResource {
                 path: Some("/incoming/z/z.mkv".into()),

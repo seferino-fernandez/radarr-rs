@@ -56,10 +56,7 @@ async fn import_list_test_reports_valid() {
         .await
         .unwrap();
     assert!(result.is_valid);
-    assert_eq!(
-        result.validation_failures,
-        [] as [radarr_core::client::ProviderValidationFailure; 0]
-    );
+    assert!(result.validation_failures.is_empty(), "{result:?}");
     assert_eq!(
         result,
         radarr_core::client::ProviderTestResult {
@@ -100,26 +97,23 @@ async fn import_list_test_surfaces_validation_failures() {
     assert_eq!(result.validation_failures.len(), 2);
     assert_eq!(result.validation_failures[1].property_name, "listId");
     assert_eq!(
-        result,
-        radarr_core::client::ProviderTestResult {
-            is_valid: false,
-            validation_failures: vec![
-                radarr_core::client::ProviderValidationFailure {
-                    property_name: "url".to_string(),
-                    error_message: "Check URL".to_string(),
-                    severity: "warning".to_string(),
-                    is_warning: true,
-                    extra: radarr_core::models::UnknownFields::default(),
-                },
-                radarr_core::client::ProviderValidationFailure {
-                    property_name: "listId".to_string(),
-                    error_message: "Required".to_string(),
-                    severity: "error".to_string(),
-                    is_warning: false,
-                    extra: radarr_core::models::UnknownFields::default(),
-                }
-            ]
-        }
+        common::values(result.validation_failures),
+        vec![
+            radarr_core::client::ProviderValidationFailure {
+                property_name: "url".to_string(),
+                error_message: "Check URL".to_string(),
+                severity: "warning".to_string(),
+                is_warning: true,
+                extra: radarr_core::models::UnknownFields::default(),
+            },
+            radarr_core::client::ProviderValidationFailure {
+                property_name: "listId".to_string(),
+                error_message: "Required".to_string(),
+                severity: "error".to_string(),
+                is_warning: false,
+                extra: radarr_core::models::UnknownFields::default(),
+            }
+        ]
     );
     common::assert_query(&server, "GET", "/api/v3/importlist/2", &[]);
     common::assert_query(&server, "POST", "/api/v3/importlist/test", &[]);
@@ -154,7 +148,7 @@ async fn import_list_testall_parses_results() {
     assert!(results[1].is_valid);
 
     assert_eq!(
-        results,
+        common::values(results),
         vec![
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(8),

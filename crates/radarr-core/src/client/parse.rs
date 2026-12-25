@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Error, Result, models};
+use crate::{Error, Received, Result, models};
 
 handle! {
     /// Release-title parsing, from
@@ -35,7 +35,7 @@ impl Parse<'_> {
     /// Returns [`Error::InvalidInput`], without sending a request, when
     /// `title` is empty or whitespace-only (Radarr answers such a request with
     /// an empty body).
-    pub async fn title(&self, title: &str) -> Result<models::ParseResource> {
+    pub async fn title(&self, title: &str) -> Result<Received<models::ParseResource>> {
         if title.trim().is_empty() {
             return Err(Error::InvalidInput {
                 field: "title",
@@ -45,7 +45,7 @@ impl Parse<'_> {
         self.client
             .route(Method::GET, "/api/v3/parse")
             .query("title", title)
-            .send()
+            .receive()
             .await
     }
 }

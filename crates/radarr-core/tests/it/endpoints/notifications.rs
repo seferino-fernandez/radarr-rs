@@ -45,7 +45,7 @@ async fn notification_get_stays_faithful_to_raw_secret() {
         .await
         .unwrap();
     common::assert_decoded(&item, &reply);
-    let fields = item.fields.unwrap();
+    let fields = item.into_inner().fields.unwrap();
     assert_eq!(fields[0].value, Some(serde_json::json!("https://x/secret")));
     common::assert_query(&server, "GET", "/api/v3/notification/1", &[]);
 }
@@ -108,10 +108,7 @@ async fn notification_test_valid_returns_ok() {
         .await
         .unwrap();
     assert!(result.is_valid);
-    assert_eq!(
-        result.validation_failures,
-        [] as [radarr_core::client::ProviderValidationFailure; 0]
-    );
+    assert!(result.validation_failures.is_empty(), "{result:?}");
     assert_eq!(
         result,
         radarr_core::client::ProviderTestResult {
@@ -156,7 +153,7 @@ async fn notification_testall_parses_per_provider_results() {
     assert!(results[1].is_valid);
 
     assert_eq!(
-        results,
+        common::values(results),
         vec![
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(8),

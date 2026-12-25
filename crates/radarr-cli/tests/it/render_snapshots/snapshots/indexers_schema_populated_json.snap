@@ -9,20 +9,20 @@ expression: shown
         "order": 0,
         "name": "baseUrl",
         "label": "URL",
-        "value": "https://api.nzbgeek.example",
-        "privacy": "normal"
+        "privacy": "normal",
+        "value": "https://api.nzbgeek.example"
       },
       {
         "order": 1,
         "name": "apiKey",
         "label": "API Key",
-        "value": "fixture-secret",
-        "privacy": "apiKey"
+        "privacy": "apiKey",
+        "value": "fixture-secret"
       }
     ],
+    "enableRss": true,
     "implementation": "Newznab",
     "configContract": "NewznabSettings",
-    "enableRss": true,
     "protocol": "usenet",
     "priority": 25
   }

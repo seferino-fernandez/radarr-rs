@@ -4,7 +4,7 @@ use reqwest::Method;
 
 use super::handle::handle;
 use super::{Paging, paged};
-use crate::{Error, Result, models};
+use crate::{Error, Received, Result, models};
 
 handle! {
     /// History operations, from
@@ -61,7 +61,7 @@ impl History<'_> {
         &self,
         paging: Paging,
         query: HistoryQuery,
-    ) -> Result<models::Page<models::HistoryResource>> {
+    ) -> Result<Received<models::Page<models::HistoryResource>>> {
         let event_codes = query
             .event_types
             .iter()
@@ -79,7 +79,7 @@ impl History<'_> {
             .query_opt("downloadId", query.download_id)
             .query_each("languages", query.languages)
             .query_each("quality", query.quality)
-            .send()
+            .receive()
             .await
     }
 
@@ -88,13 +88,13 @@ impl History<'_> {
         &self,
         movie_id: models::MovieId,
         query: MovieHistoryQuery,
-    ) -> Result<Vec<models::HistoryResource>> {
+    ) -> Result<Vec<Received<models::HistoryResource>>> {
         self.client
             .route(Method::GET, "/api/v3/history/movie")
             .query("movieId", movie_id)
             .query_opt("eventType", query.event_type)
             .query_opt("includeMovie", query.include_movie)
-            .send()
+            .receive_list()
             .await
     }
 

@@ -28,7 +28,7 @@ async fn list_exclusions_reads_one_page() {
             &[("page", "2"), ("pageSize", "10")]
         )]
     );
-    assert_eq!(output["total_records"], 11);
+    assert_eq!(output["totalRecords"], 11);
 }
 
 #[tokio::test]
@@ -51,7 +51,7 @@ async fn list_all_exclusions_reads_them_unpaged() {
         common::received(&server),
         [sent("GET", "/api/v3/exclusions", &[])]
     );
-    assert_eq!(output["count"], 2);
+    assert_eq!(output, json!([{ "id": 4 }, { "id": 5 }]));
 }
 
 #[tokio::test]

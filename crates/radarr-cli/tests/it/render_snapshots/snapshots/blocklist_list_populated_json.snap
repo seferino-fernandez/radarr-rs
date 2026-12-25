@@ -3,11 +3,18 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "items": [
+  "page": 1,
+  "pageSize": 20,
+  "totalRecords": 1,
+  "records": [
     {
       "id": 3,
       "movieId": 7,
       "sourceTitle": "Dune.Part.Two.2024.CAM",
+      "date": "2024-03-01T12:30:00Z",
+      "protocol": "torrent",
+      "indexer": "Cinema Tracker",
+      "message": "Download failed",
       "quality": {
         "quality": {
           "id": 7,
@@ -21,16 +28,8 @@ expression: shown
           "real": 0,
           "isRepack": false
         }
-      },
-      "date": "2024-03-01T12:30:00Z",
-      "protocol": "torrent",
-      "indexer": "Cinema Tracker",
-      "message": "Download failed"
+      }
     }
-  ],
-  "count": 1,
-  "page": 1,
-  "page_size": 20,
-  "total_records": 1
+  ]
 }
 ␄

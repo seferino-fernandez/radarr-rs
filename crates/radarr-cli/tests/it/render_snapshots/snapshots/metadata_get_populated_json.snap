@@ -5,24 +5,24 @@ expression: shown
 {
   "id": 5,
   "name": "Emby (Legacy)",
+  "implementation": "MediaBrowserMetadata",
+  "configContract": "MediaBrowserMetadataSettings",
+  "enable": true,
   "fields": [
     {
       "order": 0,
       "name": "movieMetadata",
       "label": "Movie Metadata",
-      "value": true,
-      "privacy": "normal"
+      "privacy": "normal",
+      "value": true
     },
     {
       "order": 1,
       "name": "password",
       "label": "Password",
-      "value": "fixture-secret",
-      "privacy": "password"
+      "privacy": "password",
+      "value": "fixture-secret"
     }
-  ],
-  "implementation": "MediaBrowserMetadata",
-  "configContract": "MediaBrowserMetadataSettings",
-  "enable": true
+  ]
 }
 ␄

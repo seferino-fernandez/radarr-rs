@@ -1,17 +1,17 @@
 //! Movies Radarr still wants: missing, or below their quality cutoff.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::{Paging, WantedQuery};
-use radarr_core::models::MovieResource;
+use radarr_core::models::{MovieResource, Page};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "cli")]
 use crate::cli::PageArgs;
 use crate::macros::{cli, mcp};
 #[cfg(feature = "mcp")]
-use crate::mcp::{PageNumber, PageSize, Shown, paging};
+use crate::mcp::{PageNumber, PageSize, ShownPage, paging};
 #[cfg(feature = "mcp")]
 use crate::views::MovieSummary;
-use crate::{Items, Operation, Policy, Spec, views};
+use crate::{Operation, Policy, Spec, views};
 
 const GROUP: &str = "wanted";
 
@@ -81,7 +81,7 @@ pub struct Missing;
 
 impl Operation for Missing {
     type Params = ListWanted;
-    type Output = Items<MovieResource>;
+    type Output = Received<Page<MovieResource>>;
     const SPEC: Spec = Spec::new(
         "list_wanted_missing",
         "List wanted missing",
@@ -98,23 +98,22 @@ impl Operation for Missing {
     async fn call(
         client: &RadarrClient,
         params: ListWanted,
-    ) -> radarr_core::Result<Items<MovieResource>> {
+    ) -> radarr_core::Result<Received<Page<MovieResource>>> {
         let query = WantedQuery {
             monitored: params.monitored,
         };
-        let page = client.wanted().missing(params.paging, query).await?;
-        Ok(Items::from_page(page))
+        client.wanted().missing(params.paging, query).await
     }
 }
 
 cli!(Missing, CliWantedArgs, |args| Ok(args.into()));
 mcp!(
-    Missing, McpWantedArgs => Items<Shown<MovieSummary, MovieResource>>,
+    Missing, McpWantedArgs => ShownPage<MovieSummary, MovieResource>,
     |args| {
         let verbose = args.verbose;
         Ok((args.into(), verbose))
     },
-    |output, verbose: bool| output.map(|movie| Shown::of(movie, verbose)),
+    |output, verbose: bool| ShownPage::of(output, verbose),
 );
 
 /// Lists movies whose file is below the quality cutoff.
@@ -123,7 +122,7 @@ pub struct Cutoff;
 
 impl Operation for Cutoff {
     type Params = ListWanted;
-    type Output = Items<MovieResource>;
+    type Output = Received<Page<MovieResource>>;
     const SPEC: Spec = Spec::new(
         "list_wanted_cutoff",
         "List wanted cutoff",
@@ -140,21 +139,20 @@ impl Operation for Cutoff {
     async fn call(
         client: &RadarrClient,
         params: ListWanted,
-    ) -> radarr_core::Result<Items<MovieResource>> {
+    ) -> radarr_core::Result<Received<Page<MovieResource>>> {
         let query = WantedQuery {
             monitored: params.monitored,
         };
-        let page = client.wanted().cutoff(params.paging, query).await?;
-        Ok(Items::from_page(page))
+        client.wanted().cutoff(params.paging, query).await
     }
 }
 
 cli!(Cutoff, CliWantedArgs, |args| Ok(args.into()));
 mcp!(
-    Cutoff, McpWantedArgs => Items<Shown<MovieSummary, MovieResource>>,
+    Cutoff, McpWantedArgs => ShownPage<MovieSummary, MovieResource>,
     |args| {
         let verbose = args.verbose;
         Ok((args.into(), verbose))
     },
-    |output, verbose: bool| output.map(|movie| Shown::of(movie, verbose)),
+    |output, verbose: bool| ShownPage::of(output, verbose),
 );

@@ -1,9 +1,9 @@
 //! Quality definitions: the size limits of each quality.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{
     QualityDefinitionId, QualityDefinitionLimitsResource, QualityDefinitionResource,
 };
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -70,7 +70,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<QualityDefinitionResource>;
+    type Output = Vec<Received<QualityDefinitionResource>>;
     const SPEC: Spec = Spec::new(
         "list_quality_definitions",
         "List quality definitions",
@@ -87,7 +87,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         (): (),
-    ) -> radarr_core::Result<Vec<QualityDefinitionResource>> {
+    ) -> radarr_core::Result<Vec<Received<QualityDefinitionResource>>> {
         client.quality_definitions().list().await
     }
 }
@@ -105,7 +105,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = QualityDefinitionId;
-    type Output = QualityDefinitionResource;
+    type Output = Received<QualityDefinitionResource>;
     const SPEC: Spec = Spec::new(
         "get_quality_definition",
         "Get quality definition",
@@ -122,7 +122,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: QualityDefinitionId,
-    ) -> radarr_core::Result<QualityDefinitionResource> {
+    ) -> radarr_core::Result<Received<QualityDefinitionResource>> {
         client.quality_definitions().get(id).await
     }
 }
@@ -140,7 +140,7 @@ pub struct Limits;
 
 impl Operation for Limits {
     type Params = ();
-    type Output = QualityDefinitionLimitsResource;
+    type Output = Received<QualityDefinitionLimitsResource>;
     const SPEC: Spec = Spec::new(
         "get_quality_definition_limits",
         "Get quality definition limits",
@@ -157,7 +157,7 @@ impl Operation for Limits {
     async fn call(
         client: &RadarrClient,
         (): (),
-    ) -> radarr_core::Result<QualityDefinitionLimitsResource> {
+    ) -> radarr_core::Result<Received<QualityDefinitionLimitsResource>> {
         client.quality_definitions().limits().await
     }
 }
@@ -175,7 +175,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (QualityDefinitionId, QualityDefinitionResource);
-    type Output = QualityDefinitionResource;
+    type Output = Received<QualityDefinitionResource>;
     const SPEC: Spec = Spec::new(
         "update_quality_definition",
         "Update quality definition",
@@ -192,7 +192,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, definition): (QualityDefinitionId, QualityDefinitionResource),
-    ) -> radarr_core::Result<QualityDefinitionResource> {
+    ) -> radarr_core::Result<Received<QualityDefinitionResource>> {
         client.quality_definitions().update(id, definition).await
     }
 }
@@ -213,7 +213,7 @@ pub struct BulkUpdate;
 
 impl Operation for BulkUpdate {
     type Params = Vec<QualityDefinitionResource>;
-    type Output = Vec<QualityDefinitionResource>;
+    type Output = Vec<Received<QualityDefinitionResource>>;
     const SPEC: Spec = Spec::new(
         "bulk_update_quality_definitions",
         "Bulk update quality definitions",
@@ -230,7 +230,7 @@ impl Operation for BulkUpdate {
     async fn call(
         client: &RadarrClient,
         definitions: Vec<QualityDefinitionResource>,
-    ) -> radarr_core::Result<Vec<QualityDefinitionResource>> {
+    ) -> radarr_core::Result<Vec<Received<QualityDefinitionResource>>> {
         client.quality_definitions().bulk_update(definitions).await
     }
 }

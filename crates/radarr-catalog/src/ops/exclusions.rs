@@ -1,19 +1,21 @@
 //! Import-list exclusions: movies import lists never add.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::Paging;
 use radarr_core::models::{ImportListExclusionId, ImportListExclusionResource};
+use radarr_core::{RadarrClient, Received};
 
+#[cfg(feature = "mcp")]
+use crate::Items;
 #[cfg(feature = "cli")]
 use crate::cli::{PageArgs, read_json, read_json_array};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
-use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
+use crate::mcp::{Full, PageNumber, PageSize, ShownPage, decode_object, decode_objects, paging};
 use crate::operation::needs_ids;
 use crate::question::named;
 #[cfg(feature = "mcp")]
 use crate::views::ExclusionSummary;
-use crate::{Items, Operation, Policy, Receipt, Spec, views};
+use crate::{Listing, Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "exclusions";
 
@@ -133,16 +135,13 @@ pub struct McpBulkCreateExclusionsArgs {
     pub resource: serde_json::Value,
 }
 
-#[cfg(feature = "mcp")]
-type Exclusion = Shown<ExclusionSummary, ImportListExclusionResource>;
-
 /// Lists import-list exclusions.
 #[derive(Debug)]
 pub struct List;
 
 impl Operation for List {
     type Params = ListExclusions;
-    type Output = Items<ImportListExclusionResource>;
+    type Output = Listing<ImportListExclusionResource>;
     const SPEC: Spec = Spec::new(
         "list_exclusions",
         "List exclusions",
@@ -159,13 +158,11 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         params: ListExclusions,
-    ) -> radarr_core::Result<Items<ImportListExclusionResource>> {
+    ) -> radarr_core::Result<Listing<ImportListExclusionResource>> {
         if params.all {
-            Ok(Items::from(client.exclusions().list().await?))
+            Ok(Listing::Whole(client.exclusions().list().await?))
         } else {
-            Ok(Items::from_page(
-                client.exclusions().page(params.paging).await?,
-            ))
+            Ok(client.exclusions().page(params.paging).await?.into())
         }
     }
 }
@@ -175,7 +172,7 @@ cli!(List, CliListExclusionsArgs, |args| Ok(ListExclusions {
     paging: args.page.paging(),
 }));
 mcp!(
-    List, McpListExclusionsArgs => Items<Exclusion>,
+    List, McpListExclusionsArgs => ShownPage<ExclusionSummary, ImportListExclusionResource>,
     |args| Ok((
         ListExclusions {
             all: args.all,
@@ -183,7 +180,7 @@ mcp!(
         },
         args.verbose,
     )),
-    |output, verbose: bool| output.map(|exclusion| Shown::of(exclusion, verbose)),
+    |output, verbose: bool| ShownPage::of(output, verbose),
 );
 
 /// Shows one exclusion.
@@ -192,7 +189,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = ImportListExclusionId;
-    type Output = ImportListExclusionResource;
+    type Output = Received<ImportListExclusionResource>;
     const SPEC: Spec = Spec::new(
         "get_exclusion",
         "Get exclusion",
@@ -209,7 +206,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: ImportListExclusionId,
-    ) -> radarr_core::Result<ImportListExclusionResource> {
+    ) -> radarr_core::Result<Received<ImportListExclusionResource>> {
         client.exclusions().get(id).await
     }
 }
@@ -227,7 +224,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = ImportListExclusionResource;
-    type Output = ImportListExclusionResource;
+    type Output = Received<ImportListExclusionResource>;
     const SPEC: Spec = Spec::new(
         "create_exclusion",
         "Create exclusion",
@@ -244,7 +241,7 @@ impl Operation for Create {
     async fn call(
         client: &RadarrClient,
         exclusion: ImportListExclusionResource,
-    ) -> radarr_core::Result<ImportListExclusionResource> {
+    ) -> radarr_core::Result<Received<ImportListExclusionResource>> {
         client.exclusions().create(exclusion).await
     }
 }
@@ -264,7 +261,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (ImportListExclusionId, ImportListExclusionResource);
-    type Output = ImportListExclusionResource;
+    type Output = Received<ImportListExclusionResource>;
     const SPEC: Spec = Spec::new(
         "update_exclusion",
         "Update exclusion",
@@ -281,7 +278,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, exclusion): (ImportListExclusionId, ImportListExclusionResource),
-    ) -> radarr_core::Result<ImportListExclusionResource> {
+    ) -> radarr_core::Result<Received<ImportListExclusionResource>> {
         client.exclusions().update(id, exclusion).await
     }
 }
@@ -342,7 +339,7 @@ pub struct BulkCreate;
 
 impl Operation for BulkCreate {
     type Params = Vec<ImportListExclusionResource>;
-    type Output = Vec<ImportListExclusionResource>;
+    type Output = Vec<Received<ImportListExclusionResource>>;
     const SPEC: Spec = Spec::new(
         "bulk_create_exclusions",
         "Bulk create exclusions",
@@ -359,7 +356,7 @@ impl Operation for BulkCreate {
     async fn call(
         client: &RadarrClient,
         exclusions: Vec<ImportListExclusionResource>,
-    ) -> radarr_core::Result<Vec<ImportListExclusionResource>> {
+    ) -> radarr_core::Result<Vec<Received<ImportListExclusionResource>>> {
         client.exclusions().bulk_create(exclusions).await
     }
 }

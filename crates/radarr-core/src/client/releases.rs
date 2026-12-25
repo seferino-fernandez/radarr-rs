@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Release search and grab, from
@@ -25,11 +25,14 @@ impl Releases<'_> {
     /// movie.
     ///
     /// Slow and potentially large: the results come from external indexers.
-    pub async fn search(&self, movie_id: models::MovieId) -> Result<Vec<models::ReleaseResource>> {
+    pub async fn search(
+        &self,
+        movie_id: models::MovieId,
+    ) -> Result<Vec<Received<models::ReleaseResource>>> {
         self.client
             .route(Method::GET, "/api/v3/release")
             .query("movieId", movie_id)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -42,7 +45,7 @@ impl Releases<'_> {
         &self,
         guid: String,
         indexer_id: models::IndexerId,
-    ) -> Result<models::ReleaseResource> {
+    ) -> Result<Received<models::ReleaseResource>> {
         let release = models::ReleaseResource {
             guid: Some(guid),
             indexer_id: Some(indexer_id),
@@ -51,7 +54,7 @@ impl Releases<'_> {
         self.client
             .route(Method::POST, "/api/v3/release")
             .json(&release)
-            .send()
+            .receive()
             .await
     }
 }

@@ -71,7 +71,12 @@ async fn parse_sends_title_and_parses_full_resource() {
         Canned::status(200).with_json(&full_parse_resource(TITLE)),
     );
 
-    let parsed = common::client(&server).parse().title(TITLE).await.unwrap();
+    let parsed = common::client(&server)
+        .parse()
+        .title(TITLE)
+        .await
+        .unwrap()
+        .into_inner();
     common::assert_query(&server, "GET", "/api/v3/parse", &[("title", TITLE)]);
 
     assert_eq!(parsed.title, Some(TITLE.to_string()));
@@ -105,7 +110,12 @@ async fn parse_encodes_a_title_with_spaces_and_dots() {
         Canned::status(200).with_json(&full_parse_resource(spaced)),
     );
 
-    let parsed = common::client(&server).parse().title(spaced).await.unwrap();
+    let parsed = common::client(&server)
+        .parse()
+        .title(spaced)
+        .await
+        .unwrap()
+        .into_inner();
     common::assert_query(&server, "GET", "/api/v3/parse", &[("title", spaced)]);
 
     assert_eq!(parsed.title, Some(spaced.to_string()));
@@ -166,7 +176,12 @@ async fn parse_accepts_parsed_info_without_movie() {
         })),
     );
 
-    let parsed = common::client(&server).parse().title(TITLE).await.unwrap();
+    let parsed = common::client(&server)
+        .parse()
+        .title(TITLE)
+        .await
+        .unwrap()
+        .into_inner();
     common::assert_query(&server, "GET", "/api/v3/parse", &[("title", TITLE)]);
 
     assert!(parsed.movie.is_none());

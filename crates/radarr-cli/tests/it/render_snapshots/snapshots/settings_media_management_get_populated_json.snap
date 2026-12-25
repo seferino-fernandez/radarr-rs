@@ -19,6 +19,7 @@ expression: shown
   "minimumFreeSpaceWhenImporting": 100,
   "copyUsingHardlinks": true,
   "useScriptImport": false,
+  "scriptImportPath": null,
   "importExtraFiles": true,
   "extraFileExtensions": "srt,nfo"
 }

@@ -49,7 +49,7 @@ async fn list_logs_reads_one_page_at_a_level() {
             &[("page", "2"), ("pageSize", "10"), ("level", "warn")]
         )]
     );
-    assert_eq!(output["total_records"], 11);
+    assert_eq!(output["totalRecords"], 11);
 }
 
 #[tokio::test]

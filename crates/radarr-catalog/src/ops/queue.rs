@@ -1,21 +1,21 @@
 //! The download queue.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::{Paging, QueueQuery, QueueRemoval};
 #[cfg(any(feature = "cli", feature = "mcp"))]
 use radarr_core::models::{DownloadProtocol, MovieId, QueueStatus};
-use radarr_core::models::{QueueItemId, QueueResource, QueueStatusResource};
+use radarr_core::models::{Page, QueueItemId, QueueResource, QueueStatusResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "cli")]
 use crate::cli::{NoArgs as CliNoArgs, PageArgs};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
-use crate::mcp::{Full, NoArgs as McpNoArgs, PageNumber, PageSize, Shown, paging};
+use crate::mcp::{Full, NoArgs as McpNoArgs, PageNumber, PageSize, ShownPage, paging};
 use crate::operation::needs_ids;
 use crate::question::{listed, named};
 #[cfg(feature = "mcp")]
 use crate::views::QueueItemSummary;
-use crate::{Items, Operation, Policy, Receipt, Spec, views};
+use crate::{Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "queue";
 
@@ -125,7 +125,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ListQueue;
-    type Output = Items<QueueResource>;
+    type Output = Received<Page<QueueResource>>;
     const SPEC: Spec = Spec::new(
         "list_queue",
         "List queue",
@@ -142,9 +142,8 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         params: ListQueue,
-    ) -> radarr_core::Result<Items<QueueResource>> {
-        let page = client.queue().list(params.paging, params.query).await?;
-        Ok(Items::from_page(page))
+    ) -> radarr_core::Result<Received<Page<QueueResource>>> {
+        client.queue().list(params.paging, params.query).await
     }
 }
 
@@ -159,7 +158,7 @@ cli!(List, CliListQueueArgs, |args| Ok(ListQueue {
     paging: args.page.paging(),
 }));
 mcp!(
-    List, McpListQueueArgs => Items<Shown<QueueItemSummary, QueueResource>>,
+    List, McpListQueueArgs => ShownPage<QueueItemSummary, QueueResource>,
     |args| Ok((
         ListQueue {
             query: QueueQuery {
@@ -173,7 +172,7 @@ mcp!(
         },
         args.verbose,
     )),
-    |output, verbose: bool| output.map(|item| Shown::of(item, verbose)),
+    |output, verbose: bool| ShownPage::of(output, verbose),
 );
 
 /// Shows the queue's counts.
@@ -182,7 +181,7 @@ pub struct Status;
 
 impl Operation for Status {
     type Params = ();
-    type Output = QueueStatusResource;
+    type Output = Received<QueueStatusResource>;
     const SPEC: Spec = Spec::new(
         "get_queue_status",
         "Get queue status",
@@ -196,7 +195,10 @@ impl Operation for Status {
         "Get the queue's counts and whether any download has errors or warnings.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<QueueStatusResource> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Received<QueueStatusResource>> {
         client.queue().status().await
     }
 }

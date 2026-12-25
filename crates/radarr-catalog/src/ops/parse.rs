@@ -1,7 +1,7 @@
 //! Release titles parsed the way Radarr does.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::ParseResource;
+use radarr_core::{RadarrClient, Received};
 
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
@@ -24,7 +24,7 @@ pub struct Title;
 
 impl Operation for Title {
     type Params = String;
-    type Output = ParseResource;
+    type Output = Received<ParseResource>;
     const SPEC: Spec = Spec::new(
         "parse_title",
         "Parse release title",
@@ -38,7 +38,10 @@ impl Operation for Title {
         "Parse a release title into its movie, quality, languages and custom formats, without grabbing anything.",
     );
 
-    async fn call(client: &RadarrClient, title: String) -> radarr_core::Result<ParseResource> {
+    async fn call(
+        client: &RadarrClient,
+        title: String,
+    ) -> radarr_core::Result<Received<ParseResource>> {
         client.parse().title(&title).await
     }
 }

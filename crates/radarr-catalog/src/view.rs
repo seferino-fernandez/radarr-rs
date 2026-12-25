@@ -13,10 +13,16 @@ pub enum View {
         /// Columns in output order.
         columns: &'static [Column],
     },
-    /// One row per item of the array under `key` of a wrapping object, such
-    /// as the `items` of an [`Items`](crate::Items) result.
+    /// One row per record of a [`Listing`](crate::Listing), whether it is a
+    /// plain array or a page object.
+    Page {
+        /// Columns in output order.
+        columns: &'static [Column],
+    },
+    /// One row per item of the array under `key` of an object, such as the
+    /// `validationFailures` of a provider test.
     Nested {
-        /// Wire key of the wrapped array.
+        /// Wire key of the array.
         key: &'static str,
         /// Columns in output order.
         columns: &'static [Column],

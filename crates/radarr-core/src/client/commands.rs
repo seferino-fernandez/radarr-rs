@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Error, Result, models};
+use crate::{Error, Received, Result, models};
 
 handle! {
     /// Background command operations, from
@@ -28,21 +28,21 @@ impl Commands<'_> {
     ///
     /// The `CommandResource` model cannot carry per-command fields (`movieIds`, `movieId`), so the
     /// triggers send JSON.
-    async fn post(&self, body: serde_json::Value) -> Result<models::CommandResource> {
+    async fn post(&self, body: serde_json::Value) -> Result<Received<models::CommandResource>> {
         self.client
             .route(Method::POST, "/api/v3/command")
             .json(&body)
-            .send()
+            .receive()
             .await
     }
 }
 
 impl Commands<'_> {
     /// `GET /api/v3/command`: lists active and recently completed commands.
-    pub async fn list(&self) -> Result<Vec<models::CommandResource>> {
+    pub async fn list(&self) -> Result<Vec<Received<models::CommandResource>>> {
         self.client
             .route(Method::GET, "/api/v3/command")
-            .send()
+            .receive_list()
             .await
     }
 
@@ -52,12 +52,12 @@ impl Commands<'_> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn get(&self, id: models::CommandId) -> Result<models::CommandResource> {
+    pub async fn get(&self, id: models::CommandId) -> Result<Received<models::CommandResource>> {
         self.client
             .route(Method::GET, "/api/v3/command/{id}")
             .segment(id)
             .not_found("Command", id)
-            .send()
+            .receive()
             .await
     }
 
@@ -80,19 +80,19 @@ impl Commands<'_> {
     pub async fn movies_search(
         &self,
         movie_ids: Vec<models::MovieId>,
-    ) -> Result<models::CommandResource> {
+    ) -> Result<Received<models::CommandResource>> {
         self.post(serde_json::json!({ "name": "MoviesSearch", "movieIds": movie_ids }))
             .await
     }
 
     /// `POST /api/v3/command`: searches for every missing monitored movie.
-    pub async fn missing_search(&self) -> Result<models::CommandResource> {
+    pub async fn missing_search(&self) -> Result<Received<models::CommandResource>> {
         self.post(serde_json::json!({ "name": "MissingMoviesSearch" }))
             .await
     }
 
     /// `POST /api/v3/command`: searches for every cutoff-unmet monitored movie.
-    pub async fn cutoff_search(&self) -> Result<models::CommandResource> {
+    pub async fn cutoff_search(&self) -> Result<Received<models::CommandResource>> {
         self.post(serde_json::json!({ "name": "CutoffUnmetMoviesSearch" }))
             .await
     }
@@ -102,7 +102,7 @@ impl Commands<'_> {
     pub async fn refresh_movie(
         &self,
         movie_id: Option<models::MovieId>,
-    ) -> Result<models::CommandResource> {
+    ) -> Result<Received<models::CommandResource>> {
         let body = match movie_id {
             Some(id) => serde_json::json!({ "name": "RefreshMovie", "movieIds": [id] }),
             None => serde_json::json!({ "name": "RefreshMovie" }),
@@ -118,7 +118,7 @@ impl Commands<'_> {
     pub async fn rescan_movie(
         &self,
         movie_id: Option<models::MovieId>,
-    ) -> Result<models::CommandResource> {
+    ) -> Result<Received<models::CommandResource>> {
         let body = match movie_id {
             Some(id) => serde_json::json!({ "name": "RescanMovie", "movieId": id }),
             None => serde_json::json!({ "name": "RescanMovie" }),
@@ -127,13 +127,16 @@ impl Commands<'_> {
     }
 
     /// `POST /api/v3/command`: renames the files of one movie (`RenameMovie`).
-    pub async fn rename_movie(&self, movie_id: models::MovieId) -> Result<models::CommandResource> {
+    pub async fn rename_movie(
+        &self,
+        movie_id: models::MovieId,
+    ) -> Result<Received<models::CommandResource>> {
         self.post(serde_json::json!({ "name": "RenameMovie", "movieIds": [movie_id] }))
             .await
     }
 
     /// `POST /api/v3/command`: runs an RSS sync across every indexer.
-    pub async fn rss_sync(&self) -> Result<models::CommandResource> {
+    pub async fn rss_sync(&self) -> Result<Received<models::CommandResource>> {
         self.post(serde_json::json!({ "name": "RssSync" })).await
     }
 
@@ -172,7 +175,7 @@ impl Commands<'_> {
         &self,
         name: &str,
         body: Option<serde_json::Value>,
-    ) -> Result<models::CommandResource> {
+    ) -> Result<Received<models::CommandResource>> {
         let mut fields = match body {
             None => serde_json::Map::new(),
             Some(serde_json::Value::Object(fields)) => fields,
@@ -217,7 +220,7 @@ impl Commands<'_> {
         &self,
         files: Vec<models::ManualImportFile>,
         import_mode: models::ImportMode,
-    ) -> Result<models::CommandResource> {
+    ) -> Result<Received<models::CommandResource>> {
         if files.is_empty() {
             return Err(Error::InvalidInput {
                 field: "files",

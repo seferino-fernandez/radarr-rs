@@ -6,14 +6,18 @@ expression: shown
   {
     "id": 2,
     "label": "sci-fi",
+    "movieIds": [
+      7,
+      12
+    ],
     "delayProfileIds": [
       1
     ],
+    "notificationIds": [],
+    "releaseProfileIds": [],
     "importListIds": [
       3
     ],
-    "notificationIds": [],
-    "releaseProfileIds": [],
     "indexerIds": [
       7
     ],
@@ -22,10 +26,6 @@ expression: shown
     ],
     "autoTagIds": [
       1
-    ],
-    "movieIds": [
-      7,
-      12
     ]
   }
 ]

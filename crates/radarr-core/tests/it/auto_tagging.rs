@@ -174,7 +174,7 @@ async fn update_round_trips_an_unknown_top_level_field_from_get() {
     let rule = client.auto_tagging().get(common::id(6)).await.unwrap();
     client
         .auto_tagging()
-        .update(common::id(6), rule)
+        .update(common::id(6), rule.into_inner())
         .await
         .unwrap();
     common::assert_query(&server, "GET", "/api/v3/autotagging/6", &[]);
@@ -234,7 +234,7 @@ async fn schema_keeps_every_key_the_server_sends() {
         fields[0].extra.get("futureFieldKey"),
         Some(&serde_json::json!(["kept"]))
     );
-    assert_eq!(serde_json::to_value(&schema).unwrap(), body);
+    assert_eq!(serde_json::to_value(common::values(schema)).unwrap(), body);
     common::assert_count(&server, &Method::GET, "/api/v3/autotagging/schema", 1);
 }
 

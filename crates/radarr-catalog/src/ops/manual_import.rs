@@ -1,10 +1,10 @@
 //! Files waiting for a manual import.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::ManualImportQuery;
 #[cfg(any(feature = "cli", feature = "mcp"))]
 use radarr_core::models::MovieId;
 use radarr_core::models::{ManualImportReprocessResource, ManualImportResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -59,7 +59,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ManualImportQuery;
-    type Output = Vec<ManualImportResource>;
+    type Output = Vec<Received<ManualImportResource>>;
     const SPEC: Spec = Spec::new(
         "list_manual_import",
         "List manual import",
@@ -76,7 +76,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         query: ManualImportQuery,
-    ) -> radarr_core::Result<Vec<ManualImportResource>> {
+    ) -> radarr_core::Result<Vec<Received<ManualImportResource>>> {
         client.manual_import().list(query).await
     }
 }
@@ -106,7 +106,7 @@ pub struct Reprocess;
 
 impl Operation for Reprocess {
     type Params = Vec<ManualImportReprocessResource>;
-    type Output = Vec<ManualImportReprocessResource>;
+    type Output = Vec<Received<ManualImportReprocessResource>>;
     const SPEC: Spec = Spec::new(
         "reprocess_manual_import",
         "Reprocess manual import",
@@ -123,7 +123,7 @@ impl Operation for Reprocess {
     async fn call(
         client: &RadarrClient,
         items: Vec<ManualImportReprocessResource>,
-    ) -> radarr_core::Result<Vec<ManualImportReprocessResource>> {
+    ) -> radarr_core::Result<Vec<Received<ManualImportReprocessResource>>> {
         client.manual_import().reprocess(items).await
     }
 }

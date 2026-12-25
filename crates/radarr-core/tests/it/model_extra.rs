@@ -178,7 +178,12 @@ async fn quality_profile_get_then_update_keeps_unknown_keys() {
     mount(&server, "PUT", "/api/v3/qualityprofile/4", &body);
     let client = common::client(&server);
 
-    let mut profile = client.quality_profiles().get(common::id(4)).await.unwrap();
+    let mut profile = client
+        .quality_profiles()
+        .get(common::id(4))
+        .await
+        .unwrap()
+        .into_inner();
     assert_eq!(serde_json::to_value(&profile).unwrap(), body);
     profile.upgrade_allowed = Some(false);
     client
@@ -225,7 +230,8 @@ async fn media_management_get_then_set_keeps_unknown_keys() {
         .config()
         .get::<config::MediaManagement>()
         .await
-        .unwrap();
+        .unwrap()
+        .into_inner();
     assert_eq!(serde_json::to_value(&cfg).unwrap(), body);
     cfg.recycle_bin_cleanup_days = Some(14);
     client
@@ -268,7 +274,12 @@ async fn movie_get_then_update_keeps_unknown_keys() {
     mount(&server, "PUT", "/api/v3/movie/12", &body);
     let client = common::client(&server);
 
-    let mut movie = client.movies().get(common::id(12)).await.unwrap();
+    let mut movie = client
+        .movies()
+        .get(common::id(12))
+        .await
+        .unwrap()
+        .into_inner();
     assert_eq!(serde_json::to_value(&movie).unwrap(), body);
     movie.monitored = Some(false);
     client

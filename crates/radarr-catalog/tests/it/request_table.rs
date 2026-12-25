@@ -2,11 +2,12 @@
 //!
 //! One row per operation: the operation runs against an in-memory Radarr
 //! with the replies it needs, and the row lists every request it must send,
-//! in order: method, encoded path, query pairs in order and JSON body.
+//! in order: method, encoded path, query pairs in order and JSON body. The
+//! same rows then show that every operation returns exactly what Radarr sent.
 
 use std::collections::BTreeSet;
 
-use radarr_catalog::{Operation, names};
+use radarr_catalog::{Operation, View, names};
 use radarr_core::testing::{Canned, InMemory};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -59,24 +60,40 @@ fn delete_body(path: &str, body: Value) -> Request {
     request("DELETE", path, &[], Some(body))
 }
 
+/// One reply, and its body when that is JSON.
+#[derive(Clone)]
+struct Reply {
+    canned: Canned,
+    json: Option<Value>,
+}
+
+impl From<Canned> for Reply {
+    fn from(canned: Canned) -> Self {
+        Self { canned, json: None }
+    }
+}
+
 /// A 200 with the JSON `value`.
-fn reply(value: &Value) -> Canned {
-    Canned::json(value)
+fn reply(value: &Value) -> Reply {
+    Reply {
+        canned: Canned::json(value),
+        json: Some(value.clone()),
+    }
 }
 
 /// A 200 with the shared fixture `name`.
-fn shared(name: &str) -> Canned {
-    Canned::json(&fixture(name))
+fn shared(name: &str) -> Reply {
+    reply(&fixture(name))
 }
 
 /// A 200 with an empty JSON array.
-fn list() -> Canned {
-    Canned::json(&json!([]))
+fn list() -> Reply {
+    reply(&json!([]))
 }
 
 /// A 200 with an empty JSON object.
-fn object() -> Canned {
-    Canned::json(&json!({}))
+fn object() -> Reply {
+    reply(&json!({}))
 }
 
 /// A 200 with no body.
@@ -91,24 +108,92 @@ fn resource<T: DeserializeOwned>(body: Value) -> T {
 }
 
 /// Runs `O` with `params` against replies queued per method and route, and
-/// returns the server and the operation's failure.
+/// returns the server and the operation's output or failure.
 async fn run<O: Operation>(
     params: O::Params,
-    replies: Vec<(&str, &str, Canned)>,
-) -> (InMemory, Option<String>) {
+    replies: Vec<(&str, &str, Reply)>,
+) -> (InMemory, Result<Value, String>) {
     let (server, client) = common::start();
-    for (verb, route, canned) in replies {
-        server.respond(common::method(verb), route, canned);
+    for (verb, route, reply) in replies {
+        server.respond(common::method(verb), route, reply.canned);
     }
-    let failure = O::handle(&client, params).await.err();
-    (server, failure.map(|failure| failure.to_string()))
+    let output = O::handle(&client, params).await;
+    (server, output.map_err(|failure| failure.to_string()))
+}
+
+/// Whether the operation builds its output itself: a receipt, the text of a
+/// file, the outcome of a ping or a provider test, or, in its row, a page cut
+/// out of the library.
+fn composes_its_output(name: &str, view: View) -> bool {
+    matches!(view, View::Receipt | View::Text { .. })
+        || matches!(name, "ping_server" | "list_movies")
+        || name.starts_with("test_")
+}
+
+/// `body` with fields a typed resource cannot hold, or would write another
+/// way, in every object at its top: a null, a zero id, a time with an offset,
+/// an unknown field, and an order that is not alphabetical.
+fn unusual(body: &Value) -> Value {
+    let fields = |object: &serde_json::Map<String, Value>| {
+        let mut unusual = json!({
+            "zeta": null, "id": 0, "name": null, "added": "2026-01-02T03:04:05.60+02:00",
+            "futureField": { "z": [null, 0], "a": {} }
+        });
+        if let Some(all) = unusual.as_object_mut() {
+            all.extend(object.clone());
+        }
+        unusual
+    };
+    match body {
+        Value::Array(items) if items.is_empty() => json!([unusual(&json!({}))]),
+        Value::Array(items) => items.iter().map(unusual).collect(),
+        Value::Object(object) => match object.get("records") {
+            Some(records) => {
+                let mut page = object.clone();
+                page.insert("records".to_owned(), unusual(records));
+                page.insert("sortKey".to_owned(), Value::Null);
+                page.into()
+            }
+            None => fields(object),
+        },
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => body.clone(),
+    }
+}
+
+/// Runs `O` with an [`unusual`] last reply, and says how the output differs
+/// from it, or from the one item of it the operation picks.
+async fn changed_output<O: Operation>(
+    params: O::Params,
+    mut replies: Vec<(&str, &str, Reply)>,
+) -> Option<String> {
+    let name = O::SPEC.name;
+    if composes_its_output(name, O::SPEC.view) {
+        return None;
+    }
+    let (_, _, last) = replies.last_mut()?;
+    let Some(sent) = last.json.as_ref().map(unusual) else {
+        return Some(format!("{name}: the last reply is not JSON"));
+    };
+    *last = reply(&sent);
+    let output = match run::<O>(params, replies).await.1 {
+        Ok(output) => output.to_string(),
+        Err(failure) => failure,
+    };
+    let picked: Vec<String> = sent
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(Value::to_string)
+        .collect();
+    let sent = sent.to_string();
+    (output != sent && !picked.contains(&output)).then(|| format!("{name}: {sent} became {output}"))
 }
 
 /// Runs `O` and asserts it succeeds after sending exactly `expected`.
 async fn check<O: Operation>(
     name: &str,
     params: O::Params,
-    replies: Vec<(&str, &str, Canned)>,
+    replies: Vec<(&str, &str, Reply)>,
     expected: Vec<Request>,
 ) {
     assert_eq!(O::SPEC.name, name, "the row names another operation");
@@ -117,7 +202,7 @@ async fn check<O: Operation>(
         O::SPEC.policy.needs_confirmation() && size_of::<O::Params>() > 0,
         "{name}: an operation has a target exactly when it is confirmed and takes parameters"
     );
-    let (server, failure) = run::<O>(params, replies).await;
+    let (server, output) = run::<O>(params, replies).await;
     for spec in server.requests() {
         route_coverage::assert_reaches(name, spec.method().as_str(), spec.route());
     }
@@ -132,35 +217,45 @@ async fn check<O: Operation>(
         })
         .collect();
     assert_eq!(sent, expected, "{name} sent other requests");
-    assert_eq!(failure, None, "{name} failed");
+    assert_eq!(output.err(), None, "{name} failed");
+}
+
+/// What running every case showed.
+#[derive(Default)]
+struct Walk {
+    /// Every route a case sent.
+    routes: SentRoutes,
+    /// How each output that is not what Radarr sent differs from it.
+    changed: Vec<String>,
 }
 
 /// Runs `O`, asserts it succeeds and adds the route of each request to
-/// `sent`.
+/// `walk`.
 async fn collect<O: Operation>(
-    sent: &mut SentRoutes,
+    walk: &mut Walk,
     params: O::Params,
-    replies: Vec<(&str, &str, Canned)>,
+    replies: Vec<(&str, &str, Reply)>,
 ) {
-    let (server, failure) = run::<O>(params, replies).await;
-    assert_eq!(failure, None, "{} failed", O::SPEC.name);
-    sent.extend(server.requests().iter().map(|spec| {
+    let (server, output) = run::<O>(params, replies).await;
+    assert_eq!(output.err(), None, "{} failed", O::SPEC.name);
+    walk.routes.extend(server.requests().iter().map(|spec| {
         let (method, route) = (spec.method().to_string(), spec.route().to_owned());
         (method, route, O::SPEC.name)
     }));
 }
 
-/// Declares `send_all`, which runs every case and adds the routes it sends to
-/// `sent`.
+/// Declares `send_all`, which runs every case and adds what it shows to
+/// `walk`.
 macro_rules! send_all {
     ($(
         $op:ty = $params:expr;
         replies [$($verb:ident $route:expr => $reply:expr),* $(,)?];
     )*) => {
-        pub(super) async fn send_all(sent: &mut SentRoutes) {
+        pub(super) async fn send_all(walk: &mut Walk) {
             $(
-                let replies = vec![$((stringify!($verb), $route, $reply)),*];
-                Box::pin(collect::<$op>(sent, $params, replies)).await;
+                let replies = vec![$((stringify!($verb), $route, Reply::from($reply))),*];
+                Box::pin(collect::<$op>(walk, $params, replies.clone())).await;
+                walk.changed.extend(Box::pin(changed_output::<$op>($params, replies)).await);
             )*
         }
     };
@@ -183,7 +278,7 @@ macro_rules! table {
                 check::<$op>(
                     stringify!($name),
                     $params,
-                    vec![$((stringify!($verb), $route, $reply)),*],
+                    vec![$((stringify!($verb), $route, Reply::from($reply))),*],
                     vec![$($request),*],
                 )
                 .await;
@@ -197,21 +292,26 @@ macro_rules! table {
 /// Every route the operations send, over every row and every other choice an
 /// operation has.
 pub(crate) async fn sent_routes() -> SentRoutes {
-    let mut sent = SentRoutes::new();
-    library::send_all(&mut sent).await;
-    activity::send_all(&mut sent).await;
-    organizing::send_all(&mut sent).await;
-    profiles::send_all(&mut sent).await;
-    providers::send_all(&mut sent).await;
-    settings::send_all(&mut sent).await;
-    host_files::send_all(&mut sent).await;
-    system::send_all(&mut sent).await;
-    backup::send_all(&mut sent).await;
-    logs::send_all(&mut sent).await;
-    any_provider::send_all(&mut sent).await;
-    any_section::send_all(&mut sent).await;
-    any_source::send_all(&mut sent).await;
-    sent
+    walk().await.routes
+}
+
+/// Runs every row and every other choice an operation has.
+async fn walk() -> Walk {
+    let mut walk = Walk::default();
+    library::send_all(&mut walk).await;
+    activity::send_all(&mut walk).await;
+    organizing::send_all(&mut walk).await;
+    profiles::send_all(&mut walk).await;
+    providers::send_all(&mut walk).await;
+    settings::send_all(&mut walk).await;
+    host_files::send_all(&mut walk).await;
+    system::send_all(&mut walk).await;
+    backup::send_all(&mut walk).await;
+    logs::send_all(&mut walk).await;
+    any_provider::send_all(&mut walk).await;
+    any_section::send_all(&mut walk).await;
+    any_source::send_all(&mut walk).await;
+    walk
 }
 
 /// The rows of every area.
@@ -227,6 +327,12 @@ const AREAS: &[&[&str]] = &[
     backup::ROWS,
     logs::ROWS,
 ];
+
+#[tokio::test]
+async fn every_operation_returns_exactly_what_radarr_sent() {
+    let changed = walk().await.changed;
+    assert!(changed.is_empty(), "{}", changed.join("\n"));
+}
 
 #[test]
 fn every_operation_has_a_row() {
@@ -1393,7 +1499,7 @@ mod system {
     use super::*;
 
     /// The reply of a queued command.
-    fn queued() -> Canned {
+    fn queued() -> Reply {
         shared("command/queued")
     }
 
@@ -1638,15 +1744,15 @@ mod any_provider {
     );
     bulk_kind!(import_list_bulk, ImportList, "/api/v3/importlist/bulk");
 
-    pub(super) async fn send_all(sent: &mut SentRoutes) {
-        indexer::send_all(sent).await;
-        download_client::send_all(sent).await;
-        import_list::send_all(sent).await;
-        notification::send_all(sent).await;
-        metadata::send_all(sent).await;
-        indexer_bulk::send_all(sent).await;
-        download_client_bulk::send_all(sent).await;
-        import_list_bulk::send_all(sent).await;
+    pub(super) async fn send_all(walk: &mut Walk) {
+        indexer::send_all(walk).await;
+        download_client::send_all(walk).await;
+        import_list::send_all(walk).await;
+        notification::send_all(walk).await;
+        metadata::send_all(walk).await;
+        indexer_bulk::send_all(walk).await;
+        download_client_bulk::send_all(walk).await;
+        import_list_bulk::send_all(walk).await;
     }
 }
 
@@ -1702,7 +1808,7 @@ mod any_source {
     use super::*;
 
     /// A listing of one log file.
-    fn one_file() -> Canned {
+    fn one_file() -> Reply {
         reply(&json!([{ "filename": "radarr.txt" }]))
     }
 

@@ -1,10 +1,12 @@
 //! Application log entries and the application and update log files.
 
+use std::ops::Deref;
+
 use reqwest::Method;
 
 use super::handle::handle;
 use super::{Paging, paged};
-use crate::{Error, Result, models};
+use crate::{Error, Received, Result, models};
 
 handle! {
     /// Log reads, from [`RadarrClient::logs`](super::RadarrClient::logs).
@@ -34,18 +36,18 @@ impl Logs<'_> {
         &self,
         paging: Paging,
         query: LogQuery,
-    ) -> Result<models::Page<models::LogResource>> {
+    ) -> Result<Received<models::Page<models::LogResource>>> {
         paged(self.client.route(Method::GET, "/api/v3/log"), paging)
             .query_opt("level", query.level)
-            .send()
+            .receive()
             .await
     }
 
     /// `GET /api/v3/log/file`: lists the application log files.
-    pub async fn files(&self) -> Result<Vec<models::LogFileResource>> {
+    pub async fn files(&self) -> Result<Vec<Received<models::LogFileResource>>> {
         self.client
             .route(Method::GET, "/api/v3/log/file")
-            .send()
+            .receive_list()
             .await
     }
 
@@ -56,7 +58,8 @@ impl Logs<'_> {
     /// timestamp ranks below every timestamped file; ties keep the first file
     /// in list order. `None` when no file has a usable filename.
     pub async fn newest_file(&self) -> Result<Option<String>> {
-        Ok(newest(&self.files().await?).map(str::to_owned))
+        let files = self.files().await?;
+        Ok(newest(files.iter().map(Deref::deref)).map(str::to_owned))
     }
 
     /// `GET /api/v3/log/file/{filename}`: returns one application log file as
@@ -71,10 +74,10 @@ impl Logs<'_> {
     }
 
     /// `GET /api/v3/log/file/update`: lists the update log files.
-    pub async fn update_files(&self) -> Result<Vec<models::LogFileResource>> {
+    pub async fn update_files(&self) -> Result<Vec<Received<models::LogFileResource>>> {
         self.client
             .route(Method::GET, "/api/v3/log/file/update")
-            .send()
+            .receive_list()
             .await
     }
 
@@ -83,7 +86,8 @@ impl Logs<'_> {
     /// The file is chosen from [`update_files`](Self::update_files) as
     /// [`newest_file`](Self::newest_file) chooses.
     pub async fn newest_update_file(&self) -> Result<Option<String>> {
-        Ok(newest(&self.update_files().await?).map(str::to_owned))
+        let files = self.update_files().await?;
+        Ok(newest(files.iter().map(Deref::deref)).map(str::to_owned))
     }
 
     /// `GET /api/v3/log/file/update/{filename}`: returns one update log file as
@@ -113,9 +117,9 @@ impl Logs<'_> {
     }
 }
 
-fn newest(files: &[models::LogFileResource]) -> Option<&str> {
+fn newest<'a>(files: impl IntoIterator<Item = &'a models::LogFileResource>) -> Option<&'a str> {
     files
-        .iter()
+        .into_iter()
         .filter(|file| matches!(file.filename, Some(ref name) if !name.is_empty()))
         .fold(
             None,

@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::{Paging, Resources, paged};
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 /// Import-list exclusion operations, from
 /// [`RadarrClient::exclusions`](super::RadarrClient::exclusions).
@@ -33,12 +33,12 @@ impl Exclusions<'_> {
     pub async fn page(
         &self,
         paging: Paging,
-    ) -> Result<models::Page<models::ImportListExclusionResource>> {
+    ) -> Result<Received<models::Page<models::ImportListExclusionResource>>> {
         paged(
             self.client.route(Method::GET, "/api/v3/exclusions/paged"),
             paging,
         )
-        .send()
+        .receive()
         .await
     }
 
@@ -48,11 +48,11 @@ impl Exclusions<'_> {
     pub async fn bulk_create(
         &self,
         exclusions: Vec<models::ImportListExclusionResource>,
-    ) -> Result<Vec<models::ImportListExclusionResource>> {
+    ) -> Result<Vec<Received<models::ImportListExclusionResource>>> {
         self.client
             .route(Method::POST, "/api/v3/exclusions/bulk")
             .json(&exclusions)
-            .send()
+            .receive_list()
             .await
     }
 

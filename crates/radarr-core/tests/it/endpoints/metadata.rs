@@ -145,7 +145,7 @@ async fn metadata_testall_parses_per_provider_results() {
     assert!(results[1].is_valid);
 
     assert_eq!(
-        results,
+        common::values(results),
         vec![
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(8),

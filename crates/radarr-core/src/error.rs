@@ -256,6 +256,11 @@ impl DeserializationError {
         self.category
     }
 
+    /// The failure without its position.
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+
     /// Returns the one-based line where decoding failed, or zero when unknown.
     pub fn line(&self) -> usize {
         self.line

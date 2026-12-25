@@ -1,12 +1,11 @@
 ---
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
-assertion_line: 158
 expression: shown
 ---
 +----------+--------------------+----------+---------+
 | Property | Error              | Severity | Warning |
 +====================================================+
-| ApiKey   | Invalid API key    | error    | No      |
+| ApiKey   | Invalid API key    | error    |         |
 |----------+--------------------+----------+---------|
 |          | Connection is slow | warning  | Yes     |
 +----------+--------------------+----------+---------+

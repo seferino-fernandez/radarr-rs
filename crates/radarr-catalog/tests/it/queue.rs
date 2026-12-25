@@ -33,7 +33,7 @@ async fn list_queue_sends_the_page_and_filters() {
             &[("page", "1"), ("pageSize", "25"), ("movieIds", "7")]
         )]
     );
-    assert_eq!(output["total_records"], 1);
+    assert_eq!(output["totalRecords"], 1);
 }
 
 #[tokio::test]
@@ -49,19 +49,7 @@ async fn a_queue_page_keeps_its_sort_and_the_fields_the_client_does_not_model() 
 
     let output = queue::List::handle(&client, params).await.unwrap();
 
-    assert_eq!(
-        serde_json::to_value(output).unwrap(),
-        json!({
-            "items": [],
-            "count": 0,
-            "page": 1,
-            "page_size": 10,
-            "total_records": 0,
-            "sort_key": "timeleft",
-            "sort_direction": "ascending",
-            "extra": { "futureField": { "nested": [1, null] } },
-        })
-    );
+    assert_eq!(output, body);
 }
 
 fn removal() -> QueueRemoval {

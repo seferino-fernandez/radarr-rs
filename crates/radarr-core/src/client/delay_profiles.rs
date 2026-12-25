@@ -5,7 +5,7 @@ use reqwest::Method;
 use super::Resources;
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 /// Delay profile operations, from
 /// [`RadarrClient::delay_profiles`](super::RadarrClient::delay_profiles).
@@ -40,13 +40,13 @@ impl DelayProfiles<'_> {
         &self,
         id: models::DelayProfileId,
         after: Option<models::DelayProfileId>,
-    ) -> Result<Vec<models::DelayProfileResource>> {
+    ) -> Result<Vec<Received<models::DelayProfileResource>>> {
         self.client
             .route(Method::PUT, "/api/v3/delayprofile/reorder/{id}")
             .segment(id)
             .not_found("Delay profile", id)
             .query_opt("after", after)
-            .send()
+            .receive_list()
             .await
     }
 }

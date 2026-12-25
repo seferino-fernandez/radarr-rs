@@ -1,9 +1,9 @@
 //! TMDB collections and how their movies are added.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{CollectionId, CollectionResource, CollectionUpdateResource, TmdbId};
 #[cfg(any(feature = "cli", feature = "mcp"))]
 use radarr_core::models::{MovieStatusType, QualityProfileId};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -104,7 +104,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = Option<TmdbId>;
-    type Output = Vec<CollectionResource>;
+    type Output = Vec<Received<CollectionResource>>;
     const SPEC: Spec = Spec::new(
         "list_collections",
         "List collections",
@@ -121,7 +121,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         tmdb_id: Option<TmdbId>,
-    ) -> radarr_core::Result<Vec<CollectionResource>> {
+    ) -> radarr_core::Result<Vec<Received<CollectionResource>>> {
         client.collections().list(tmdb_id).await
     }
 }
@@ -139,7 +139,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = CollectionId;
-    type Output = CollectionResource;
+    type Output = Received<CollectionResource>;
     const SPEC: Spec = Spec::new(
         "get_collection",
         "Get collection",
@@ -156,7 +156,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: CollectionId,
-    ) -> radarr_core::Result<CollectionResource> {
+    ) -> radarr_core::Result<Received<CollectionResource>> {
         client.collections().get(id).await
     }
 }
@@ -174,7 +174,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (CollectionId, CollectionResource);
-    type Output = CollectionResource;
+    type Output = Received<CollectionResource>;
     const SPEC: Spec = Spec::new(
         "update_collection",
         "Update collection",
@@ -191,7 +191,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, collection): (CollectionId, CollectionResource),
-    ) -> radarr_core::Result<CollectionResource> {
+    ) -> radarr_core::Result<Received<CollectionResource>> {
         client.collections().update(id, collection).await
     }
 }
@@ -212,7 +212,7 @@ pub struct BulkEdit;
 
 impl Operation for BulkEdit {
     type Params = CollectionUpdateResource;
-    type Output = Vec<CollectionResource>;
+    type Output = Vec<Received<CollectionResource>>;
     const SPEC: Spec = Spec::new(
         "bulk_edit_collections",
         "Bulk edit collections",
@@ -245,7 +245,7 @@ impl Operation for BulkEdit {
     async fn call(
         client: &RadarrClient,
         update: CollectionUpdateResource,
-    ) -> radarr_core::Result<Vec<CollectionResource>> {
+    ) -> radarr_core::Result<Vec<Received<CollectionResource>>> {
         Self::check(&update)?;
         client.collections().bulk_edit(update).await
     }

@@ -1,8 +1,8 @@
 //! Quality profiles: which qualities and custom-format scores a movie may
 //! be grabbed and upgraded at.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{QualityProfileId, QualityProfileResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -69,7 +69,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<QualityProfileResource>;
+    type Output = Vec<Received<QualityProfileResource>>;
     const SPEC: Spec = Spec::new(
         "list_quality_profiles",
         "List quality profiles",
@@ -86,7 +86,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         (): (),
-    ) -> radarr_core::Result<Vec<QualityProfileResource>> {
+    ) -> radarr_core::Result<Vec<Received<QualityProfileResource>>> {
         client.quality_profiles().list().await
     }
 }
@@ -104,7 +104,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = QualityProfileId;
-    type Output = QualityProfileResource;
+    type Output = Received<QualityProfileResource>;
     const SPEC: Spec = Spec::new(
         "get_quality_profile",
         "Get quality profile",
@@ -121,7 +121,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: QualityProfileId,
-    ) -> radarr_core::Result<QualityProfileResource> {
+    ) -> radarr_core::Result<Received<QualityProfileResource>> {
         client.quality_profiles().get(id).await
     }
 }
@@ -139,7 +139,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = QualityProfileResource;
-    type Output = QualityProfileResource;
+    type Output = Received<QualityProfileResource>;
     const SPEC: Spec = Spec::new(
         "create_quality_profile",
         "Create quality profile",
@@ -156,7 +156,7 @@ impl Operation for Create {
     async fn call(
         client: &RadarrClient,
         profile: QualityProfileResource,
-    ) -> radarr_core::Result<QualityProfileResource> {
+    ) -> radarr_core::Result<Received<QualityProfileResource>> {
         client.quality_profiles().create(profile).await
     }
 }
@@ -178,7 +178,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (QualityProfileId, QualityProfileResource);
-    type Output = QualityProfileResource;
+    type Output = Received<QualityProfileResource>;
     const SPEC: Spec = Spec::new(
         "update_quality_profile",
         "Update quality profile",
@@ -195,7 +195,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, profile): (QualityProfileId, QualityProfileResource),
-    ) -> radarr_core::Result<QualityProfileResource> {
+    ) -> radarr_core::Result<Received<QualityProfileResource>> {
         client.quality_profiles().update(id, profile).await
     }
 }
@@ -253,7 +253,7 @@ pub struct Schema;
 
 impl Operation for Schema {
     type Params = ();
-    type Output = QualityProfileResource;
+    type Output = Received<QualityProfileResource>;
     const SPEC: Spec = Spec::new(
         "get_quality_profile_schema",
         "Get quality profile schema",
@@ -267,7 +267,10 @@ impl Operation for Schema {
         "Get a blank quality-profile template with every quality and custom format; edit it and pass it to radarr_create_quality_profile.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<QualityProfileResource> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Received<QualityProfileResource>> {
         client.quality_profiles().schema().await
     }
 }

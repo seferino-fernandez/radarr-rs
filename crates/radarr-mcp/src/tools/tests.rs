@@ -180,7 +180,7 @@ async fn an_omitted_page_size_sends_twenty_five() {
     assert!(query.contains("pageSize=25"), "{query}");
     assert_eq!(
         result.structured_content.unwrap(),
-        json!({"items": [], "count": 0, "page": 1, "page_size": 25, "total_records": 0})
+        fixture("history_page/empty_first_page")
     );
 }
 

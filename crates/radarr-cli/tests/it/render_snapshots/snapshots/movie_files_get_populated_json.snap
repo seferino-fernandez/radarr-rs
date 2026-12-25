@@ -9,14 +9,6 @@ expression: shown
   "path": "/movies/Dune Part Two (2024)/Dune.Part.Two.2024.mkv",
   "size": 8589934592,
   "dateAdded": "2024-05-01T12:30:00Z",
-  "releaseGroup": "GRP",
-  "edition": "Theatrical",
-  "languages": [
-    {
-      "id": 1,
-      "name": "English"
-    }
-  ],
   "quality": {
     "quality": {
       "id": 7,
@@ -31,12 +23,21 @@ expression: shown
       "isRepack": false
     }
   },
+  "languages": [
+    {
+      "id": 1,
+      "name": "English"
+    }
+  ],
+  "edition": "Theatrical",
+  "releaseGroup": "GRP",
+  "sceneName": null,
+  "qualityCutoffNotMet": false,
   "customFormatScore": 50,
   "mediaInfo": {
-    "audioChannels": 5.1,
+    "videoCodec": "x265",
     "audioCodec": "DTS",
-    "videoCodec": "x265"
-  },
-  "qualityCutoffNotMet": false
+    "audioChannels": 5.1
+  }
 }
 ␄

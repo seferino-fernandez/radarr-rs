@@ -4,14 +4,14 @@ expression: shown
 ---
 [
   {
-    "path": "/incoming/sub/z.mkv",
+    "name": "z.mkv",
     "relativePath": "sub/z.mkv",
-    "name": "z.mkv"
+    "path": "/incoming/sub/z.mkv"
   },
   {
-    "path": "/incoming/a.mp4",
+    "name": "a.mp4",
     "relativePath": "a.mp4",
-    "name": "a.mp4"
+    "path": "/incoming/a.mp4"
   }
 ]
 ␄

@@ -1,7 +1,7 @@
 //! Tags and what uses them.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{TagDetailsResource, TagId, TagResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -47,7 +47,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<TagResource>;
+    type Output = Vec<Received<TagResource>>;
     const SPEC: Spec = Spec::new(
         "list_tags",
         "List tags",
@@ -61,7 +61,10 @@ impl Operation for List {
         "List every tag as {id, label}. To see what uses a tag, call radarr_list_tag_details.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<TagResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<TagResource>>> {
         client.tags().list().await
     }
 }
@@ -79,7 +82,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = TagId;
-    type Output = TagResource;
+    type Output = Received<TagResource>;
     const SPEC: Spec = Spec::new(
         "get_tag",
         "Get tag",
@@ -93,7 +96,7 @@ impl Operation for Get {
         "Get one tag as {id, label}. To see what uses it, call radarr_get_tag_details.",
     );
 
-    async fn call(client: &RadarrClient, id: TagId) -> radarr_core::Result<TagResource> {
+    async fn call(client: &RadarrClient, id: TagId) -> radarr_core::Result<Received<TagResource>> {
         client.tags().get(id).await
     }
 }
@@ -111,7 +114,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = String;
-    type Output = TagResource;
+    type Output = Received<TagResource>;
     const SPEC: Spec = Spec::new(
         "create_tag",
         "Create tag",
@@ -125,7 +128,10 @@ impl Operation for Create {
         "Create a tag with the given label and return it with its id.",
     );
 
-    async fn call(client: &RadarrClient, label: String) -> radarr_core::Result<TagResource> {
+    async fn call(
+        client: &RadarrClient,
+        label: String,
+    ) -> radarr_core::Result<Received<TagResource>> {
         client
             .tags()
             .create(TagResource {
@@ -149,7 +155,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (TagId, String);
-    type Output = TagResource;
+    type Output = Received<TagResource>;
     const SPEC: Spec = Spec::new(
         "update_tag",
         "Update tag",
@@ -163,7 +169,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, label): (TagId, String),
-    ) -> radarr_core::Result<TagResource> {
+    ) -> radarr_core::Result<Received<TagResource>> {
         client
             .tags()
             .update(
@@ -227,7 +233,7 @@ pub struct ListDetails;
 
 impl Operation for ListDetails {
     type Params = ();
-    type Output = Vec<TagDetailsResource>;
+    type Output = Vec<Received<TagDetailsResource>>;
     const SPEC: Spec = Spec::new(
         "list_tag_details",
         "List tag details",
@@ -241,7 +247,10 @@ impl Operation for ListDetails {
         "List every tag with the ids of the movies, lists, profiles, indexers, download clients and notifications that use it.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<TagDetailsResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<TagDetailsResource>>> {
         client.tags().details().await
     }
 }
@@ -259,7 +268,7 @@ pub struct GetDetails;
 
 impl Operation for GetDetails {
     type Params = TagId;
-    type Output = TagDetailsResource;
+    type Output = Received<TagDetailsResource>;
     const SPEC: Spec = Spec::new(
         "get_tag_details",
         "Get tag details",
@@ -273,7 +282,10 @@ impl Operation for GetDetails {
         "Get one tag by id with the ids of the movies, lists, profiles, indexers, download clients and notifications that use it.",
     );
 
-    async fn call(client: &RadarrClient, id: TagId) -> radarr_core::Result<TagDetailsResource> {
+    async fn call(
+        client: &RadarrClient,
+        id: TagId,
+    ) -> radarr_core::Result<Received<TagDetailsResource>> {
         client.tags().detail(id).await
     }
 }

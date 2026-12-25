@@ -10,8 +10,8 @@ expression: shown
     "interval": 15,
     "lastExecution": "2024-05-01T12:30:00Z",
     "lastStartTime": "2024-05-01T12:29:53Z",
-    "nextExecution": "2024-05-01T12:45:00Z",
-    "lastDuration": "00:00:07"
+    "lastDuration": "00:00:07",
+    "nextExecution": "2024-05-01T12:45:00Z"
   }
 ]
 ␄

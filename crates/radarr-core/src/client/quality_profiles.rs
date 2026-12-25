@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::Resources;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 /// Quality profile operations, from
 /// [`RadarrClient::quality_profiles`](super::RadarrClient::quality_profiles).
@@ -27,10 +27,10 @@ pub type QualityProfiles<'a> = Resources<'a, models::QualityProfileResource>;
 impl QualityProfiles<'_> {
     /// `GET /api/v3/qualityprofile/schema`: returns a blank quality-profile
     /// template to author from.
-    pub async fn schema(&self) -> Result<models::QualityProfileResource> {
+    pub async fn schema(&self) -> Result<Received<models::QualityProfileResource>> {
         self.client
             .route(Method::GET, "/api/v3/qualityprofile/schema")
-            .send()
+            .receive()
             .await
     }
 }

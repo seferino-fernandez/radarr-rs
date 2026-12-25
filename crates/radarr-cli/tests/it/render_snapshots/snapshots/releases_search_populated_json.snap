@@ -5,6 +5,10 @@ expression: shown
 [
   {
     "guid": "https://nzb.example/details/abc123",
+    "title": "Dune.Part.Two.2024.1080p",
+    "indexerId": 7,
+    "indexer": "NZBgeek",
+    "protocol": "usenet",
     "quality": {
       "quality": {
         "id": 7,
@@ -19,18 +23,15 @@ expression: shown
         "isRepack": false
       }
     },
-    "customFormatScore": 50,
-    "age": 2,
     "size": 8589934592,
-    "indexerId": 7,
-    "indexer": "NZBgeek",
-    "title": "Dune.Part.Two.2024.1080p",
+    "age": 2,
+    "seeders": null,
     "approved": false,
     "rejected": true,
     "rejections": [
       "Quality is below cutoff"
     ],
-    "protocol": "usenet"
+    "customFormatScore": 50
   }
 ]
 ␄

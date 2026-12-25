@@ -6,7 +6,7 @@ use super::handle::handle;
 use super::{Paging, Request, paged};
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Download queue operations, from
@@ -65,7 +65,7 @@ impl Queue<'_> {
         &self,
         paging: Paging,
         query: QueueQuery,
-    ) -> Result<models::Page<models::QueueResource>> {
+    ) -> Result<Received<models::Page<models::QueueResource>>> {
         paged(self.client.route(Method::GET, "/api/v3/queue"), paging)
             .query_opt("includeMovie", query.include_movie)
             .query_each("movieIds", query.movie_ids)
@@ -77,16 +77,16 @@ impl Queue<'_> {
             .query_each("languages", query.languages)
             .query_each("quality", query.quality)
             .query_each("status", query.status)
-            .send()
+            .receive()
             .await
     }
 
     /// `GET /api/v3/queue/status`: returns aggregate queue counts and error
     /// and warning flags.
-    pub async fn status(&self) -> Result<models::QueueStatusResource> {
+    pub async fn status(&self) -> Result<Received<models::QueueStatusResource>> {
         self.client
             .route(Method::GET, "/api/v3/queue/status")
-            .send()
+            .receive()
             .await
     }
 

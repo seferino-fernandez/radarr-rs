@@ -5,7 +5,7 @@ use tokio::io::AsyncRead;
 use tokio_util::io::ReaderStream;
 
 use super::handle::handle;
-use crate::{Error, Result, models};
+use crate::{Error, Received, Result, models};
 
 handle! {
     /// Backup operations, from [`RadarrClient::backups`](super::RadarrClient::backups).
@@ -23,10 +23,10 @@ handle! {
 
 impl Backups<'_> {
     /// `GET /api/v3/system/backup`: lists the available backups.
-    pub async fn list(&self) -> Result<Vec<models::BackupResource>> {
+    pub async fn list(&self) -> Result<Vec<Received<models::BackupResource>>> {
         self.client
             .route(Method::GET, "/api/v3/system/backup")
-            .send()
+            .receive_list()
             .await
     }
 
@@ -53,12 +53,15 @@ impl Backups<'_> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn restore(&self, id: models::BackupId) -> Result<models::BackupRestoreResource> {
+    pub async fn restore(
+        &self,
+        id: models::BackupId,
+    ) -> Result<Received<models::BackupRestoreResource>> {
         self.client
             .route(Method::POST, "/api/v3/system/backup/restore/{id}")
             .segment(id)
             .not_found("Backup", id)
-            .send()
+            .receive()
             .await
     }
 
@@ -81,7 +84,7 @@ impl Backups<'_> {
         &self,
         file_name: impl Into<String>,
         archive: impl AsyncRead + Send + Unpin + 'static,
-    ) -> Result<models::BackupRestoreResource> {
+    ) -> Result<Received<models::BackupRestoreResource>> {
         let body = reqwest::Body::wrap_stream(ReaderStream::new(archive));
         let part = reqwest::multipart::Part::stream(body)
             .file_name(file_name.into())
@@ -91,7 +94,7 @@ impl Backups<'_> {
         self.client
             .route(Method::POST, "/api/v3/system/backup/restore/upload")
             .multipart(form)
-            .send()
+            .receive()
             .await
     }
 }

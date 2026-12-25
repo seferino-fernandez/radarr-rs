@@ -56,18 +56,13 @@ fn sent(server: &Radarr) -> Vec<String> {
 }
 
 #[test]
-fn list_json_prints_the_items_envelope() {
+fn list_json_prints_the_page_radarr_sent() {
     let server = Radarr::new();
-    let envelope = json!({"page": 1, "pageSize": 50, "totalRecords": 31, "records": [entry()]});
-    json_at(&server, "/api/v3/log", &envelope);
+    let page = json!({"page": 1, "pageSize": 50, "totalRecords": 31, "records": [entry()]});
+    json_at(&server, "/api/v3/log", &page);
     let run = server.run(["logs", "list", "--level", "warn", "--output", "json"]);
     let parsed: Value = serde_json::from_str(run.success()).expect("JSON output");
-    let mut expected = entry();
-    expected["time"] = json!("2026-09-26T19:34:56Z");
-    assert_eq!(
-        parsed,
-        json!({"items": [expected], "count": 1, "page": 1, "page_size": 50, "total_records": 31})
-    );
+    assert_eq!(parsed, page);
     assert_eq!(
         sent(&server),
         ["GET /api/v3/log?page=1&pageSize=50&level=warn"]
@@ -122,7 +117,7 @@ fn list_table_shows_full_message_and_paging_footer() {
 }
 
 #[test]
-fn list_csv_writes_the_view_columns_under_their_wire_keys_with_times_in_utc() {
+fn list_csv_writes_the_view_columns_under_their_wire_keys_as_radarr_sent_them() {
     let server = Radarr::new();
     json_at(&server, "/api/v3/log", &json!({"records": [entry()]}));
     let run = server.run(["logs", "list", "--output", "csv"]);
@@ -136,7 +131,7 @@ fn list_csv_writes_the_view_columns_under_their_wire_keys_with_times_in_utc() {
     assert!(
         lines
             .next()
-            .is_some_and(|row| row.contains("2026-09-26T19:34:56Z")),
+            .is_some_and(|row| row.contains("2026-09-26T12:34:56-07:00")),
         "{out}"
     );
     assert_eq!(sent(&server).len(), 1);

@@ -6,14 +6,14 @@ use radarr_core::models::{HistoryId, HistoryResource, MovieHistoryEventType, Mov
 
 #[cfg(feature = "cli")]
 use crate::cli::WholeListPageArgs;
-use crate::items::newest_first;
+use crate::listing::newest_first;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
-use crate::mcp::{PageNumber, PageSize, Shown, paging};
+use crate::mcp::{PageNumber, PageSize, ShownPage, paging};
 use crate::operation::refused;
 #[cfg(feature = "mcp")]
 use crate::views::HistorySummary;
-use crate::{Items, Operation, Policy, Receipt, Spec, views};
+use crate::{Listing, Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "history";
 
@@ -85,7 +85,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ListHistory;
-    type Output = Items<HistoryResource>;
+    type Output = Listing<HistoryResource>;
     const SPEC: Spec = Spec::new(
         "list_history",
         "List history",
@@ -124,7 +124,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         params: ListHistory,
-    ) -> radarr_core::Result<Items<HistoryResource>> {
+    ) -> radarr_core::Result<Listing<HistoryResource>> {
         Self::check(&params)?;
         let ListHistory {
             movie_id,
@@ -143,16 +143,15 @@ impl Operation for List {
                     },
                 )
                 .await?;
-            return Ok(Items::cut(records, &paging));
+            return Ok(Listing::cut(records, &paging));
         }
         let query = HistoryQuery {
             event_types: event_type.into_iter().collect(),
             download_id,
             ..HistoryQuery::default()
         };
-        Ok(Items::from_page(
-            client.history().list(newest_first(paging), query).await?,
-        ))
+        let page = client.history().list(newest_first(paging), query).await?;
+        Ok(page.into())
     }
 }
 
@@ -167,7 +166,7 @@ cli!(List, CliListHistoryArgs, |args| Ok(ListHistory {
     },
 }));
 mcp!(
-    List, McpListHistoryArgs => Items<Shown<HistorySummary, HistoryResource>>,
+    List, McpListHistoryArgs => ShownPage<HistorySummary, HistoryResource>,
     |args| Ok((
         ListHistory {
             movie_id: args.movie_id,
@@ -177,7 +176,7 @@ mcp!(
         },
         args.verbose,
     )),
-    |output, verbose: bool| output.map(|record| Shown::of(record, verbose)),
+    |output, verbose: bool| ShownPage::of(output, verbose),
 );
 
 /// Marks a grab failed so Radarr looks for another release.

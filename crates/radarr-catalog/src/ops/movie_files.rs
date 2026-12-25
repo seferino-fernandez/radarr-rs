@@ -1,10 +1,10 @@
 //! The files on disk that belong to library movies.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::MovieFileQuery;
 #[cfg(any(feature = "cli", feature = "mcp"))]
 use radarr_core::models::MovieId;
 use radarr_core::models::{MovieFileId, MovieFileResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -110,7 +110,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = MovieFileQuery;
-    type Output = Vec<MovieFileResource>;
+    type Output = Vec<Received<MovieFileResource>>;
     const SPEC: Spec = Spec::new(
         "list_movie_files",
         "List movie files",
@@ -141,7 +141,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         query: MovieFileQuery,
-    ) -> radarr_core::Result<Vec<MovieFileResource>> {
+    ) -> radarr_core::Result<Vec<Received<MovieFileResource>>> {
         Self::check(&query)?;
         client.movie_files().list(query).await
     }
@@ -173,7 +173,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = MovieFileId;
-    type Output = MovieFileResource;
+    type Output = Received<MovieFileResource>;
     const SPEC: Spec = Spec::new(
         "get_movie_file",
         "Get movie file",
@@ -187,7 +187,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: MovieFileId,
-    ) -> radarr_core::Result<MovieFileResource> {
+    ) -> radarr_core::Result<Received<MovieFileResource>> {
         client.movie_files().get(id).await
     }
 }
@@ -205,7 +205,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (MovieFileId, MovieFileResource);
-    type Output = MovieFileResource;
+    type Output = Received<MovieFileResource>;
     const SPEC: Spec = Spec::new(
         "update_movie_file",
         "Update movie file",
@@ -222,7 +222,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, file): (MovieFileId, MovieFileResource),
-    ) -> radarr_core::Result<MovieFileResource> {
+    ) -> radarr_core::Result<Received<MovieFileResource>> {
         client.movie_files().update(id, file).await
     }
 }
@@ -243,7 +243,7 @@ pub struct BulkEdit;
 
 impl Operation for BulkEdit {
     type Params = Vec<MovieFileResource>;
-    type Output = Vec<MovieFileResource>;
+    type Output = Vec<Received<MovieFileResource>>;
     const SPEC: Spec = Spec::new(
         "bulk_edit_movie_files",
         "Bulk edit movie files",
@@ -260,7 +260,7 @@ impl Operation for BulkEdit {
     async fn call(
         client: &RadarrClient,
         files: Vec<MovieFileResource>,
-    ) -> radarr_core::Result<Vec<MovieFileResource>> {
+    ) -> radarr_core::Result<Vec<Received<MovieFileResource>>> {
         client.movie_files().bulk_edit(files).await
     }
 }

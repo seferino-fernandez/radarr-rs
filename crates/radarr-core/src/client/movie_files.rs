@@ -6,7 +6,7 @@ use reqwest::Method;
 
 use super::group_ids_by_movie;
 use super::handle::handle;
-use crate::{Error, Result, models};
+use crate::{Error, Received, Result, models};
 
 handle! {
     /// Movie file operations, from
@@ -46,12 +46,15 @@ impl MovieFiles<'_> {
     ///
     /// Radarr needs at least one movie id or movie-file id. The request is sent
     /// regardless; Radarr's rejection is returned as [`Error::Api`].
-    pub async fn list(&self, query: MovieFileQuery) -> Result<Vec<models::MovieFileResource>> {
+    pub async fn list(
+        &self,
+        query: MovieFileQuery,
+    ) -> Result<Vec<Received<models::MovieFileResource>>> {
         self.client
             .route(Method::GET, "/api/v3/moviefile")
             .query_each("movieId", query.movie_ids)
             .query_each("movieFileIds", query.movie_file_ids)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -60,12 +63,15 @@ impl MovieFiles<'_> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn get(&self, id: models::MovieFileId) -> Result<models::MovieFileResource> {
+    pub async fn get(
+        &self,
+        id: models::MovieFileId,
+    ) -> Result<Received<models::MovieFileResource>> {
         self.client
             .route(Method::GET, "/api/v3/moviefile/{id}")
             .segment(id)
             .not_found("Movie file", id)
-            .send()
+            .receive()
             .await
     }
 
@@ -87,14 +93,14 @@ impl MovieFiles<'_> {
         &self,
         id: models::MovieFileId,
         mut file: models::MovieFileResource,
-    ) -> Result<models::MovieFileResource> {
+    ) -> Result<Received<models::MovieFileResource>> {
         file.id = Some(id);
         self.client
             .route(Method::PUT, "/api/v3/moviefile/{id}")
             .segment(id)
             .not_found("Movie file", id)
             .json(&file)
-            .send()
+            .receive()
             .await
     }
 
@@ -116,7 +122,7 @@ impl MovieFiles<'_> {
     pub async fn bulk_edit(
         &self,
         files: Vec<models::MovieFileResource>,
-    ) -> Result<Vec<models::MovieFileResource>> {
+    ) -> Result<Vec<Received<models::MovieFileResource>>> {
         if files.is_empty() {
             return Err(Error::InvalidInput {
                 field: "files",
@@ -126,7 +132,7 @@ impl MovieFiles<'_> {
         self.client
             .route(Method::PUT, "/api/v3/moviefile/bulk")
             .json(&files)
-            .send()
+            .receive_list()
             .await
     }
 

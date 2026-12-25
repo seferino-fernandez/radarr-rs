@@ -9,12 +9,12 @@
 
 use std::marker::PhantomData;
 
-use radarr_core::RadarrClient;
 use radarr_core::client::NamingExamplesQuery;
 use radarr_core::client::config::{
     ConfigSection, DownloadClient, Host, ImportList, Indexer, MediaManagement, Metadata, Naming, Ui,
 };
 use radarr_core::models::{HostConfigResource, NamingExampleResource};
+use radarr_core::{RadarrClient, Received};
 
 use crate::macros::{args, cli, mcp, one_of};
 use crate::operation::refused;
@@ -123,11 +123,11 @@ pub struct Get<C>(PhantomData<fn() -> C>);
 
 impl<C: Section> Operation for Get<C> {
     type Params = ();
-    type Output = C::Resource;
+    type Output = Received<C::Resource>;
     const SPEC: Spec = Spec::new(C::GET.0, C::GET.1, C::GET.2, Policy::READ, views::SETTINGS)
         .cli_section(GROUP, C::SECTION, "get");
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<C::Resource> {
+    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Received<C::Resource>> {
         client.config().get::<C>().await
     }
 }
@@ -138,7 +138,7 @@ pub struct Set<C>(PhantomData<fn() -> C>);
 
 impl<C: PlainSection> Operation for Set<C> {
     type Params = C::Resource;
-    type Output = C::Resource;
+    type Output = Received<C::Resource>;
     const SPEC: Spec = Spec::new(
         C::SET.0,
         C::SET.1,
@@ -148,7 +148,10 @@ impl<C: PlainSection> Operation for Set<C> {
     )
     .cli_section(GROUP, C::SECTION, "set");
 
-    async fn call(client: &RadarrClient, section: C::Resource) -> radarr_core::Result<C::Resource> {
+    async fn call(
+        client: &RadarrClient,
+        section: C::Resource,
+    ) -> radarr_core::Result<Received<C::Resource>> {
         client.config().set::<C>(section).await
     }
 }
@@ -159,7 +162,7 @@ pub struct SetHost;
 
 impl Operation for SetHost {
     type Params = HostConfigResource;
-    type Output = HostConfigResource;
+    type Output = Received<HostConfigResource>;
     const SPEC: Spec = Spec::new(
         "set_host_config",
         "Set host config",
@@ -194,7 +197,7 @@ impl Operation for SetHost {
     async fn call(
         client: &RadarrClient,
         host: HostConfigResource,
-    ) -> radarr_core::Result<HostConfigResource> {
+    ) -> radarr_core::Result<Received<HostConfigResource>> {
         client.config().set::<Host>(host).await
     }
 }
@@ -247,7 +250,7 @@ pub struct NamingExamples;
 
 impl Operation for NamingExamples {
     type Params = NamingExamplesQuery;
-    type Output = NamingExampleResource;
+    type Output = Received<NamingExampleResource>;
     const SPEC: Spec = Spec::new(
         "get_naming_config_examples",
         "Get naming config examples",
@@ -267,7 +270,7 @@ impl Operation for NamingExamples {
     async fn call(
         client: &RadarrClient,
         query: NamingExamplesQuery,
-    ) -> radarr_core::Result<NamingExampleResource> {
+    ) -> radarr_core::Result<Received<NamingExampleResource>> {
         client.config().naming_examples(query).await
     }
 }
@@ -303,7 +306,7 @@ one_of! {
 
 one_of! {
     /// One value per section an ordinary replacement writes: the merged
-    /// write's input and output.
+    /// write's input or output.
     pub enum ByPlainSection {
         /// File and folder naming.
         Naming(A),
@@ -322,6 +325,9 @@ one_of! {
     }
 }
 
+/// A configuration section as Radarr sent it.
+type Sent<C> = Received<<C as ConfigSection>::Resource>;
+
 /// Reads the configuration section the parameter names.
 #[derive(Debug)]
 pub struct GetConfig;
@@ -329,14 +335,14 @@ pub struct GetConfig;
 impl Operation for GetConfig {
     type Params = BySection<(), (), (), (), (), (), (), ()>;
     type Output = BySection<
-        <Naming as ConfigSection>::Resource,
-        <MediaManagement as ConfigSection>::Resource,
-        <Indexer as ConfigSection>::Resource,
-        <DownloadClient as ConfigSection>::Resource,
-        <ImportList as ConfigSection>::Resource,
-        <Metadata as ConfigSection>::Resource,
-        <Host as ConfigSection>::Resource,
-        <Ui as ConfigSection>::Resource,
+        Sent<Naming>,
+        Sent<MediaManagement>,
+        Sent<Indexer>,
+        Sent<DownloadClient>,
+        Sent<ImportList>,
+        Sent<Metadata>,
+        Sent<Host>,
+        Sent<Ui>,
     >;
     const SPEC: Spec = Spec::new(
         "get_config",
@@ -372,7 +378,7 @@ impl Operation for GetConfig {
     }
 }
 
-/// The merged write's input and output: each plain section's resource.
+/// The merged write's input: each plain section's resource.
 pub type PlainSections = ByPlainSection<
     <Naming as ConfigSection>::Resource,
     <MediaManagement as ConfigSection>::Resource,
@@ -389,7 +395,15 @@ pub struct SetConfig;
 
 impl Operation for SetConfig {
     type Params = PlainSections;
-    type Output = PlainSections;
+    type Output = ByPlainSection<
+        Sent<Naming>,
+        Sent<MediaManagement>,
+        Sent<Indexer>,
+        Sent<DownloadClient>,
+        Sent<ImportList>,
+        Sent<Metadata>,
+        Sent<Ui>,
+    >;
     const SPEC: Spec = Spec::new(
         "set_config",
         "Set config",
@@ -405,7 +419,7 @@ impl Operation for SetConfig {
     async fn call(
         client: &RadarrClient,
         section: PlainSections,
-    ) -> radarr_core::Result<PlainSections> {
+    ) -> radarr_core::Result<Self::Output> {
         let config = client.config();
         Ok(match section {
             ByPlainSection::Naming(c) => ByPlainSection::Naming(config.set::<Naming>(c).await?),

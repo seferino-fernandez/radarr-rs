@@ -5,7 +5,7 @@ use reqwest::Method;
 use super::Resources;
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 /// Tag operations, from [`RadarrClient::tags`](super::RadarrClient::tags).
 ///
@@ -28,10 +28,10 @@ pub type Tags<'a> = Resources<'a, models::TagResource>;
 impl Tags<'_> {
     /// `GET /api/v3/tag/detail`: lists every tag with the resources that
     /// reference it.
-    pub async fn details(&self) -> Result<Vec<models::TagDetailsResource>> {
+    pub async fn details(&self) -> Result<Vec<Received<models::TagDetailsResource>>> {
         self.client
             .route(Method::GET, "/api/v3/tag/detail")
-            .send()
+            .receive_list()
             .await
     }
 
@@ -41,12 +41,12 @@ impl Tags<'_> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn detail(&self, id: models::TagId) -> Result<models::TagDetailsResource> {
+    pub async fn detail(&self, id: models::TagId) -> Result<Received<models::TagDetailsResource>> {
         self.client
             .route(Method::GET, "/api/v3/tag/detail/{id}")
             .segment(id)
             .not_found("Tag", id)
-            .send()
+            .receive()
             .await
     }
 }

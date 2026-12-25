@@ -89,7 +89,7 @@ async fn a_body_that_is_not_a_whole_list_is_a_decode_error() {
         ("", "EOF while parsing a value"),
         ("[{\"id\": 1}, ", "EOF while parsing"),
         ("[] []", "trailing characters"),
-        ("{}", "invalid type: map, expected a list of movies"),
+        ("{}", "invalid type: map, expected a sequence"),
     ] {
         let err = list_range(Canned::ok().text(body), 0..1).await.unwrap_err();
         let Error::Deserialization { endpoint, source } = err else {

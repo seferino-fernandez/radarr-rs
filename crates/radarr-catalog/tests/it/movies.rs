@@ -1,5 +1,5 @@
-use radarr_catalog::Operation;
 use radarr_catalog::ops::movies::{self, DeleteMovies, ListMovies};
+use radarr_catalog::{Listing, Operation};
 use radarr_core::client::{AddImportExclusion, DeleteFiles, MovieListQuery, Paging};
 use radarr_core::models::{ApplyTags, MovieEditorResource};
 use serde_json::json;
@@ -19,7 +19,7 @@ async fn movies_without_paging_returns_every_record() {
 
     let output = movies::List::handle(&client, params).await.unwrap();
 
-    assert_eq!(output, json!({"items": records, "count": 3}));
+    assert_eq!(output, records);
 }
 
 #[tokio::test]
@@ -47,7 +47,7 @@ async fn list_movies_reads_the_library_and_cuts_the_page() {
     );
     assert_eq!(
         output,
-        json!({ "items": [{ "id": 3 }], "count": 1, "page": 2, "page_size": 2, "total_records": 3 })
+        json!({ "page": 2, "pageSize": 2, "totalRecords": 3, "records": [{ "id": 3 }] })
     );
 }
 
@@ -72,15 +72,17 @@ async fn list_movies_pages_when_only_a_page_or_a_size_is_given() {
 
         let listed = movies::List::call(&client, params).await.unwrap();
 
+        let Listing::Cut(listed) = listed else {
+            panic!("{page:?} {page_size:?}: {listed:?}");
+        };
         let listed_ids: Vec<i32> = listed
-            .items
+            .records
             .iter()
             .map(|movie| movie.id.unwrap().get())
             .collect();
         assert_eq!(listed_ids, ids, "{page:?} {page_size:?}");
-        assert_eq!(listed.count, ids.len());
         assert_eq!(listed.page, Some(shown_page));
-        assert_eq!(listed.page_size, page_size);
+        assert_eq!(listed.page_size, page_size.map(u32::cast_signed));
         assert_eq!(listed.total_records, Some(3));
     }
 }

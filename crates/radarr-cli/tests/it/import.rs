@@ -112,19 +112,14 @@ fn list_movies_csv_has_raw_flags_under_the_wire_keys() {
 }
 
 #[test]
-fn list_movies_json_keeps_every_field_but_the_unset_id() {
+fn list_movies_json_is_what_radarr_sent() {
     let server = suggesting();
     let run = server.run(["import-list-movies", "list", "--output", "json"]);
     let stdout = run.success();
     assert_listed(&server);
     assert!(stdout.contains("\"isExisting\""));
     let parsed: Value = serde_json::from_str(stdout).expect("JSON output");
-    let mut expected = suggestion();
-    expected
-        .as_object_mut()
-        .expect("suggestion is an object")
-        .remove("id");
-    assert_eq!(parsed, json!([expected]));
+    assert_eq!(parsed, json!([suggestion()]));
 }
 
 /// A manual-import candidate as `manual-import list -o json` prints it: the

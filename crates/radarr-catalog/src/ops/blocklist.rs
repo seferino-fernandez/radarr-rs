@@ -6,13 +6,13 @@ use radarr_core::models::{BlocklistId, BlocklistResource, MovieId};
 
 #[cfg(feature = "cli")]
 use crate::cli::{NoArgs as CliNoArgs, WholeListPageArgs};
-use crate::items::newest_first;
+use crate::listing::newest_first;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
-use crate::mcp::{NoArgs as McpNoArgs, PageNumber, PageSize, Shown, paging};
+use crate::mcp::{NoArgs as McpNoArgs, PageNumber, PageSize, ShownPage, paging};
 #[cfg(feature = "mcp")]
 use crate::views::BlocklistSummary;
-use crate::{Items, Operation, Policy, Receipt, Spec, views};
+use crate::{Listing, Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "blocklist";
 
@@ -70,7 +70,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ListBlocklist;
-    type Output = Items<BlocklistResource>;
+    type Output = Listing<BlocklistResource>;
     const SPEC: Spec = Spec::new(
         "list_blocklist",
         "List blocklist",
@@ -87,17 +87,17 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         params: ListBlocklist,
-    ) -> radarr_core::Result<Items<BlocklistResource>> {
+    ) -> radarr_core::Result<Listing<BlocklistResource>> {
         let ListBlocklist { movie_id, paging } = params;
         if let Some(movie_id) = movie_id {
             let entries = client.blocklist().for_movie(movie_id).await?;
-            return Ok(Items::cut(entries, &paging));
+            return Ok(Listing::cut(entries, &paging));
         }
         let page = client
             .blocklist()
             .list(newest_first(paging), BlocklistQuery::default())
             .await?;
-        Ok(Items::from_page(page))
+        Ok(page.into())
     }
 }
 
@@ -110,7 +110,7 @@ cli!(List, CliListBlocklistArgs, |args| Ok(ListBlocklist {
     },
 }));
 mcp!(
-    List, McpListBlocklistArgs => Items<Shown<BlocklistSummary, BlocklistResource>>,
+    List, McpListBlocklistArgs => ShownPage<BlocklistSummary, BlocklistResource>,
     |args| Ok((
         ListBlocklist {
             movie_id: args.movie_id,
@@ -118,7 +118,7 @@ mcp!(
         },
         args.verbose,
     )),
-    |output, verbose: bool| output.map(|entry| Shown::of(entry, verbose)),
+    |output, verbose: bool| ShownPage::of(output, verbose),
 );
 
 /// Removes one release from the blocklist.

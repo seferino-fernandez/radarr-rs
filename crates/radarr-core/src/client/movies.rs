@@ -1,17 +1,15 @@
 //! Movies in the library: listing, lookup, writes, bulk editing and the
 //! per-movie reads (renames, alternative titles, extra files, credits).
 
-use std::fmt;
 use std::ops::Range;
 
 use reqwest::Method;
-use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, SeqAccess, Visitor};
 
 use super::handle::{bool_flag, handle};
 use super::transport::Request;
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Movie operations, from [`RadarrClient::movies`](super::RadarrClient::movies).
@@ -42,55 +40,9 @@ pub struct MovieListQuery {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MovieRange {
     /// The movies at the requested positions.
-    pub records: Vec<models::MovieResource>,
+    pub records: Vec<Received<models::MovieResource>>,
     /// How many movies match the query in all.
     pub total_records: usize,
-}
-
-/// Decodes the movies at these positions of a JSON array and only counts the
-/// others.
-struct RangeSeed(Range<usize>);
-
-impl<'de> DeserializeSeed<'de> for RangeSeed {
-    type Value = MovieRange;
-
-    fn deserialize<D: Deserializer<'de>>(
-        self,
-        deserializer: D,
-    ) -> std::result::Result<MovieRange, D::Error> {
-        deserializer.deserialize_seq(self)
-    }
-}
-
-impl<'de> Visitor<'de> for RangeSeed {
-    type Value = MovieRange;
-
-    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a list of movies")
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(
-        self,
-        mut movies: A,
-    ) -> std::result::Result<MovieRange, A::Error> {
-        let mut records = Vec::new();
-        let mut total_records = 0_usize;
-        loop {
-            if self.0.contains(&total_records) {
-                let Some(movie) = movies.next_element()? else {
-                    break;
-                };
-                records.push(movie);
-            } else if movies.next_element::<IgnoredAny>()?.is_none() {
-                break;
-            }
-            total_records = total_records.saturating_add(1);
-        }
-        Ok(MovieRange {
-            records,
-            total_records,
-        })
-    }
 }
 
 /// Selects the movie whose alternative titles or credits are read.
@@ -151,8 +103,11 @@ bool_flag!(
 
 impl Movies<'_> {
     /// `GET /api/v3/movie`: lists the movies in the library that match `query`.
-    pub async fn list(&self, query: MovieListQuery) -> Result<Vec<models::MovieResource>> {
-        self.list_request(&query).send().await
+    pub async fn list(
+        &self,
+        query: MovieListQuery,
+    ) -> Result<Vec<Received<models::MovieResource>>> {
+        self.list_request(&query).receive_list().await
     }
 
     /// `GET /api/v3/movie`: lists the movies at the 0-based positions in
@@ -167,7 +122,11 @@ impl Movies<'_> {
         query: MovieListQuery,
         range: Range<usize>,
     ) -> Result<MovieRange> {
-        self.list_request(&query).send_seed(RangeSeed(range)).await
+        let (records, total_records) = self.list_request(&query).receive_range(range).await?;
+        Ok(MovieRange {
+            records,
+            total_records,
+        })
     }
 
     /// The request [`list`](Self::list) and [`list_range`](Self::list_range)
@@ -185,40 +144,46 @@ impl Movies<'_> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn get(&self, id: models::MovieId) -> Result<models::MovieResource> {
+    pub async fn get(&self, id: models::MovieId) -> Result<Received<models::MovieResource>> {
         self.client
             .route(Method::GET, "/api/v3/movie/{id}")
             .segment(id)
             .not_found("Movie", id)
-            .send()
+            .receive()
             .await
     }
 
     /// `GET /api/v3/movie/lookup?term=`: searches TMDB for movies to add.
-    pub async fn lookup(&self, term: &str) -> Result<Vec<models::MovieResource>> {
+    pub async fn lookup(&self, term: &str) -> Result<Vec<Received<models::MovieResource>>> {
         self.client
             .route(Method::GET, "/api/v3/movie/lookup")
             .query("term", term)
-            .send()
+            .receive_list()
             .await
     }
 
     /// `GET /api/v3/movie/lookup/tmdb?tmdbId=`: returns the movie TMDB knows by
     /// `tmdb_id`, shaped for adding to the library.
-    pub async fn lookup_tmdb(&self, tmdb_id: models::TmdbId) -> Result<models::MovieResource> {
+    pub async fn lookup_tmdb(
+        &self,
+        tmdb_id: models::TmdbId,
+    ) -> Result<Received<models::MovieResource>> {
         self.client
             .route(Method::GET, "/api/v3/movie/lookup/tmdb")
             .query("tmdbId", tmdb_id)
-            .send()
+            .receive()
             .await
     }
 
     /// `POST /api/v3/movie`: adds a movie to the library.
-    pub async fn create(&self, movie: models::MovieResource) -> Result<models::MovieResource> {
+    pub async fn create(
+        &self,
+        movie: models::MovieResource,
+    ) -> Result<Received<models::MovieResource>> {
         self.client
             .route(Method::POST, "/api/v3/movie")
             .json(&movie)
-            .send()
+            .receive()
             .await
     }
 
@@ -235,7 +200,7 @@ impl Movies<'_> {
         id: models::MovieId,
         mut movie: models::MovieResource,
         move_files: MoveFiles,
-    ) -> Result<models::MovieResource> {
+    ) -> Result<Received<models::MovieResource>> {
         movie.id = Some(id);
         self.client
             .route(Method::PUT, "/api/v3/movie/{id}")
@@ -243,7 +208,7 @@ impl Movies<'_> {
             .not_found("Movie", id)
             .query("moveFiles", bool::from(move_files))
             .json(&movie)
-            .send()
+            .receive()
             .await
     }
 
@@ -278,11 +243,11 @@ impl Movies<'_> {
     pub async fn bulk_edit(
         &self,
         editor: models::MovieEditorResource,
-    ) -> Result<Vec<models::MovieResource>> {
+    ) -> Result<Vec<Received<models::MovieResource>>> {
         self.client
             .route(Method::PUT, "/api/v3/movie/editor")
             .json(&editor)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -314,11 +279,11 @@ impl Movies<'_> {
     pub async fn rename_preview(
         &self,
         movie_ids: &[models::MovieId],
-    ) -> Result<Vec<models::RenameMovieResource>> {
+    ) -> Result<Vec<Received<models::RenameMovieResource>>> {
         self.client
             .route(Method::GET, "/api/v3/rename")
             .query_each("movieId", movie_ids)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -327,13 +292,13 @@ impl Movies<'_> {
     pub async fn alternative_titles(
         &self,
         movie: impl Into<MovieScope>,
-    ) -> Result<Vec<models::AlternativeTitleResource>> {
+    ) -> Result<Vec<Received<models::AlternativeTitleResource>>> {
         let scope = movie.into();
         self.client
             .route(Method::GET, "/api/v3/alttitle")
             .query_opt("movieId", scope.movie_id)
             .query_opt("movieMetadataId", scope.movie_metadata_id)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -342,11 +307,11 @@ impl Movies<'_> {
     pub async fn extra_files(
         &self,
         movie_id: models::MovieId,
-    ) -> Result<Vec<models::ExtraFileResource>> {
+    ) -> Result<Vec<Received<models::ExtraFileResource>>> {
         self.client
             .route(Method::GET, "/api/v3/extrafile")
             .query("movieId", movie_id)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -355,13 +320,13 @@ impl Movies<'_> {
     pub async fn credits(
         &self,
         movie: impl Into<MovieScope>,
-    ) -> Result<Vec<models::CreditResource>> {
+    ) -> Result<Vec<Received<models::CreditResource>>> {
         let scope = movie.into();
         self.client
             .route(Method::GET, "/api/v3/credit")
             .query_opt("movieId", scope.movie_id)
             .query_opt("movieMetadataId", scope.movie_metadata_id)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -370,11 +335,11 @@ impl Movies<'_> {
     pub async fn import(
         &self,
         movies: Vec<models::MovieResource>,
-    ) -> Result<Vec<models::MovieResource>> {
+    ) -> Result<Vec<Received<models::MovieResource>>> {
         self.client
             .route(Method::POST, "/api/v3/movie/import")
             .json(&movies)
-            .send()
+            .receive_list()
             .await
     }
 }

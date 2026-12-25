@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
 
+use radarr_core::Received;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -64,6 +65,11 @@ pub(crate) fn decoded_fields(decoded: &impl Debug) -> DecodedFields {
         }
     }
     read
+}
+
+/// The decoded values of `items`, without their JSON.
+pub(crate) fn values<T>(items: Vec<Received<T>>) -> Vec<T> {
+    items.into_iter().map(Received::into_inner).collect()
 }
 
 /// Asserts that `decoded` is `body` decoded, with every key in a field of its

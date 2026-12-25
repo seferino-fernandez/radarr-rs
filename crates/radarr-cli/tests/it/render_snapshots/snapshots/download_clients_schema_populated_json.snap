@@ -9,20 +9,20 @@ expression: shown
         "order": 0,
         "name": "host",
         "label": "Host",
-        "value": "sab.example",
-        "privacy": "normal"
+        "privacy": "normal",
+        "value": "sab.example"
       },
       {
         "order": 1,
         "name": "password",
         "label": "Password",
-        "value": "fixture-secret",
-        "privacy": "password"
+        "privacy": "password",
+        "value": "fixture-secret"
       }
     ],
+    "enable": true,
     "implementation": "Sabnzbd",
     "configContract": "SabnzbdSettings",
-    "enable": true,
     "protocol": "usenet",
     "priority": 1
   }

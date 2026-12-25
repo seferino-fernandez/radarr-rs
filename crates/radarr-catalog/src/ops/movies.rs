@@ -1,6 +1,5 @@
 //! Movies in the library: reads, lookups, adds, edits and deletes.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::{
     AddImportExclusion, DeleteFiles, MoveFiles, MovieListQuery, MovieScope, Paging,
 };
@@ -12,18 +11,23 @@ use radarr_core::models::{
     MovieEditorResource, MovieId, MovieResource, MovieStatusType, QualityProfileId,
     RenameMovieResource, TmdbId,
 };
+use radarr_core::{RadarrClient, Received};
 
+#[cfg(feature = "mcp")]
+use crate::Items;
 #[cfg(feature = "cli")]
 use crate::cli::{WholeListPageArgs, read_json, read_json_array};
-use crate::items::positions;
+use crate::listing::{part, positions};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
-use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
+use crate::mcp::{
+    Full, PageNumber, PageSize, Shown, ShownPage, decode_object, decode_objects, paging,
+};
 use crate::operation::{needs_change, needs_ids, needs_tag_pair};
 use crate::question::{named, quoted};
 #[cfg(feature = "mcp")]
 use crate::views::MovieSummary;
-use crate::{Items, Operation, Policy, Receipt, Spec, views};
+use crate::{Listing, Operation, Policy, Receipt, Spec, views};
 
 const GROUP: &str = "movies";
 
@@ -326,7 +330,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ListMovies;
-    type Output = Items<MovieResource>;
+    type Output = Listing<MovieResource>;
     const SPEC: Spec = Spec::new(
         "list_movies",
         "List movies",
@@ -343,17 +347,21 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         params: ListMovies,
-    ) -> radarr_core::Result<Items<MovieResource>> {
+    ) -> radarr_core::Result<Listing<MovieResource>> {
         let ListMovies { query, paging } = params;
         if paging.page.is_none() && paging.page_size.is_none() {
-            return client.movies().list(query).await.map(Items::from);
+            return client.movies().list(query).await.map(Listing::Whole);
         }
         // Decoding only the page keeps a large library cheap to page through.
         let range = client
             .movies()
             .list_range(query, positions(&paging))
             .await?;
-        Ok(Items::part(range.records, range.total_records, &paging))
+        Ok(Listing::Cut(part(
+            range.records,
+            range.total_records,
+            &paging,
+        )))
     }
 }
 
@@ -366,7 +374,7 @@ cli!(List, CliListMoviesArgs, |args| Ok(ListMovies {
     paging: args.page.paging(),
 }));
 mcp!(
-    List, McpListMoviesArgs => Items<Movie>,
+    List, McpListMoviesArgs => ShownPage<MovieSummary, MovieResource>,
     |args| Ok((
         ListMovies {
             query: MovieListQuery {
@@ -378,7 +386,7 @@ mcp!(
         },
         args.verbose,
     )),
-    |output, verbose: bool| output.map(|movie| Shown::of(movie, verbose)),
+    |output, verbose: bool| ShownPage::of(output, verbose),
 );
 
 /// Shows one movie.
@@ -387,7 +395,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = MovieId;
-    type Output = MovieResource;
+    type Output = Received<MovieResource>;
     const SPEC: Spec = Spec::new(
         "get_movie",
         "Get movie",
@@ -398,7 +406,10 @@ impl Operation for Get {
     .cli(GROUP, "get")
     .mcp("radarr_get_movie", "Get one library movie by id, whole.");
 
-    async fn call(client: &RadarrClient, id: MovieId) -> radarr_core::Result<MovieResource> {
+    async fn call(
+        client: &RadarrClient,
+        id: MovieId,
+    ) -> radarr_core::Result<Received<MovieResource>> {
         client.movies().get(id).await
     }
 }
@@ -416,7 +427,7 @@ pub struct Lookup;
 
 impl Operation for Lookup {
     type Params = String;
-    type Output = Vec<MovieResource>;
+    type Output = Vec<Received<MovieResource>>;
     const SPEC: Spec = Spec::new(
         "lookup_movie",
         "Look up movies",
@@ -430,7 +441,10 @@ impl Operation for Lookup {
         "Search TMDB for movies by title (or tmdb:<id>, imdb:<id>) without changing the library. Add one with radarr_add_movie and its tmdbId.",
     );
 
-    async fn call(client: &RadarrClient, term: String) -> radarr_core::Result<Vec<MovieResource>> {
+    async fn call(
+        client: &RadarrClient,
+        term: String,
+    ) -> radarr_core::Result<Vec<Received<MovieResource>>> {
         client.movies().lookup(&term).await
     }
 }
@@ -448,7 +462,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = AddMovie;
-    type Output = MovieResource;
+    type Output = Received<MovieResource>;
     const SPEC: Spec = Spec::new(
         "add_movie",
         "Add movie",
@@ -462,8 +476,11 @@ impl Operation for Create {
         "Add the movie with this TMDB id to the library (find the id with radarr_lookup_movie), with a quality profile and root folder.",
     );
 
-    async fn call(client: &RadarrClient, add: AddMovie) -> radarr_core::Result<MovieResource> {
-        let mut movie = client.movies().lookup_tmdb(add.tmdb_id).await?;
+    async fn call(
+        client: &RadarrClient,
+        add: AddMovie,
+    ) -> radarr_core::Result<Received<MovieResource>> {
+        let mut movie = client.movies().lookup_tmdb(add.tmdb_id).await?.into_inner();
         movie.quality_profile_id = Some(add.quality_profile_id);
         movie.root_folder_path = Some(add.root_folder_path);
         movie.monitored = Some(add.monitored);
@@ -505,7 +522,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = UpdateMovie;
-    type Output = MovieResource;
+    type Output = Received<MovieResource>;
     const SPEC: Spec = Spec::new(
         "update_movie",
         "Update movie",
@@ -522,7 +539,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         update: UpdateMovie,
-    ) -> radarr_core::Result<MovieResource> {
+    ) -> radarr_core::Result<Received<MovieResource>> {
         client
             .movies()
             .update(update.id, update.movie, update.move_files)
@@ -554,7 +571,7 @@ pub struct SetMonitored;
 
 impl Operation for SetMonitored {
     type Params = (MovieId, bool);
-    type Output = MovieResource;
+    type Output = Received<MovieResource>;
     const SPEC: Spec = Spec::new(
         "set_movie_monitored",
         "Set movie monitored",
@@ -571,8 +588,8 @@ impl Operation for SetMonitored {
     async fn call(
         client: &RadarrClient,
         (id, monitored): (MovieId, bool),
-    ) -> radarr_core::Result<MovieResource> {
-        let mut movie = client.movies().get(id).await?;
+    ) -> radarr_core::Result<Received<MovieResource>> {
+        let mut movie = client.movies().get(id).await?.into_inner();
         movie.monitored = Some(monitored);
         client.movies().update(id, movie, MoveFiles::No).await
     }
@@ -676,7 +693,7 @@ pub struct BulkEdit;
 
 impl Operation for BulkEdit {
     type Params = MovieEditorResource;
-    type Output = Vec<MovieResource>;
+    type Output = Vec<Received<MovieResource>>;
     const SPEC: Spec = Spec::new(
         "bulk_edit_movies",
         "Bulk edit movies",
@@ -710,7 +727,7 @@ impl Operation for BulkEdit {
     async fn call(
         client: &RadarrClient,
         editor: MovieEditorResource,
-    ) -> radarr_core::Result<Vec<MovieResource>> {
+    ) -> radarr_core::Result<Vec<Received<MovieResource>>> {
         Self::check(&editor)?;
         client.movies().bulk_edit(editor).await
     }
@@ -852,7 +869,7 @@ pub struct RenamePreview;
 
 impl Operation for RenamePreview {
     type Params = Vec<MovieId>;
-    type Output = Vec<RenameMovieResource>;
+    type Output = Vec<Received<RenameMovieResource>>;
     const SPEC: Spec = Spec::new(
         "preview_movie_rename",
         "Preview movie rename",
@@ -873,7 +890,7 @@ impl Operation for RenamePreview {
     async fn call(
         client: &RadarrClient,
         movie_ids: Vec<MovieId>,
-    ) -> radarr_core::Result<Vec<RenameMovieResource>> {
+    ) -> radarr_core::Result<Vec<Received<RenameMovieResource>>> {
         Self::check(&movie_ids)?;
         client.movies().rename_preview(&movie_ids).await
     }
@@ -902,7 +919,7 @@ pub struct AlternativeTitles;
 
 impl Operation for AlternativeTitles {
     type Params = MovieScope;
-    type Output = Vec<AlternativeTitleResource>;
+    type Output = Vec<Received<AlternativeTitleResource>>;
     const SPEC: Spec = Spec::new(
         "list_movie_alternative_titles",
         "List movie alternative titles",
@@ -919,7 +936,7 @@ impl Operation for AlternativeTitles {
     async fn call(
         client: &RadarrClient,
         scope: MovieScope,
-    ) -> radarr_core::Result<Vec<AlternativeTitleResource>> {
+    ) -> radarr_core::Result<Vec<Received<AlternativeTitleResource>>> {
         client.movies().alternative_titles(scope).await
     }
 }
@@ -937,7 +954,7 @@ pub struct ExtraFiles;
 
 impl Operation for ExtraFiles {
     type Params = MovieId;
-    type Output = Vec<ExtraFileResource>;
+    type Output = Vec<Received<ExtraFileResource>>;
     const SPEC: Spec = Spec::new(
         "list_movie_extra_files",
         "List movie extra files",
@@ -954,7 +971,7 @@ impl Operation for ExtraFiles {
     async fn call(
         client: &RadarrClient,
         movie_id: MovieId,
-    ) -> radarr_core::Result<Vec<ExtraFileResource>> {
+    ) -> radarr_core::Result<Vec<Received<ExtraFileResource>>> {
         client.movies().extra_files(movie_id).await
     }
 }
@@ -972,7 +989,7 @@ pub struct Credits;
 
 impl Operation for Credits {
     type Params = MovieScope;
-    type Output = Vec<CreditResource>;
+    type Output = Vec<Received<CreditResource>>;
     const SPEC: Spec = Spec::new(
         "list_movie_credits",
         "List movie credits",
@@ -989,7 +1006,7 @@ impl Operation for Credits {
     async fn call(
         client: &RadarrClient,
         scope: MovieScope,
-    ) -> radarr_core::Result<Vec<CreditResource>> {
+    ) -> radarr_core::Result<Vec<Received<CreditResource>>> {
         client.movies().credits(scope).await
     }
 }
@@ -1007,7 +1024,7 @@ pub struct Import;
 
 impl Operation for Import {
     type Params = Vec<MovieResource>;
-    type Output = Vec<MovieResource>;
+    type Output = Vec<Received<MovieResource>>;
     const SPEC: Spec = Spec::new(
         "import_movies",
         "Import movies",
@@ -1024,7 +1041,7 @@ impl Operation for Import {
     async fn call(
         client: &RadarrClient,
         movies: Vec<MovieResource>,
-    ) -> radarr_core::Result<Vec<MovieResource>> {
+    ) -> radarr_core::Result<Vec<Received<MovieResource>>> {
         client.movies().import(movies).await
     }
 }

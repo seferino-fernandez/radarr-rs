@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// The language catalogue, from
@@ -23,10 +23,10 @@ handle! {
 impl Languages<'_> {
     /// `GET /api/v3/language`: lists the languages whose ids appear in
     /// quality-profile, custom-format and movie-file JSON.
-    pub async fn list(&self) -> Result<Vec<models::LanguageResource>> {
+    pub async fn list(&self) -> Result<Vec<Received<models::LanguageResource>>> {
         self.client
             .route(Method::GET, "/api/v3/language")
-            .send()
+            .receive_list()
             .await
     }
 }

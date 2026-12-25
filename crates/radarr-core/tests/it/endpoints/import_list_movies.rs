@@ -20,6 +20,7 @@ async fn import_list_movies_sends_flags_and_parses_movies() {
         .await
         .unwrap();
     common::assert_decoded(&movies, &body);
+    let movies = common::values(movies);
     let written = serde_json::to_value(&movies).unwrap();
     for popularity in ["/0/popularity", "/0/collection/movies/0/popularity"] {
         assert_eq!(written.pointer(popularity), body.pointer(popularity));

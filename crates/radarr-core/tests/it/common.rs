@@ -6,7 +6,9 @@ mod fixtures;
 mod raw_http;
 mod requests;
 
-pub(crate) use decoded::{DecodedFields, assert_decoded, assert_decoded_except, decoded_fields};
+pub(crate) use decoded::{
+    DecodedFields, assert_decoded, assert_decoded_except, decoded_fields, values,
+};
 pub(crate) use fixtures::{fixture, fixture_root};
 pub(crate) use raw_http::{raw_server, stall_after};
 pub(crate) use requests::{

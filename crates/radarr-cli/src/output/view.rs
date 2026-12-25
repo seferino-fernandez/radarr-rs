@@ -44,16 +44,16 @@ pub(crate) fn write(
             };
             write_rows(w, format, width, columns, items)
         }
-        (View::Nested { key, columns }, _) => {
-            let items = value
-                .get(*key)
-                .and_then(Value::as_array)
-                .map_or(&[][..], Vec::as_slice);
-            write_rows(w, format, width, columns, items)?;
-            match (format, footer(value, items.len())) {
+        (View::Page { columns }, _) => {
+            let records = records(value);
+            write_rows(w, format, width, columns, records)?;
+            match (format, footer(value)) {
                 (OutputFormat::Table, Some(footer)) => print_line(w, &footer),
                 _ => Ok(()),
             }
+        }
+        (View::Nested { key, columns }, _) => {
+            write_rows(w, format, width, columns, array(value.get(*key)))
         }
         (View::Fields { fields }, _) => write_card(
             w,
@@ -140,12 +140,26 @@ fn write_card<'a>(
     }
 }
 
+/// The items of `value`, none when it is not an array.
+fn array(value: Option<&Value>) -> &[Value] {
+    value.and_then(Value::as_array).map_or(&[], Vec::as_slice)
+}
+
+/// The records of a listing: a plain array, or a page object's `records`.
+fn records(value: &Value) -> &[Value] {
+    array(Some(value.get("records").unwrap_or(value)))
+}
+
+/// The page, page size and total of a page object that has records.
 fn page_numbers(value: &Value) -> Option<(u64, u64, u64)> {
     let number = |key: &str| value.get(key).and_then(Value::as_u64);
+    if records(value).is_empty() {
+        return None;
+    }
     Some((
         number("page")?,
-        number("page_size")?,
-        number("total_records")?,
+        number("pageSize")?,
+        number("totalRecords")?,
     ))
 }
 
@@ -155,21 +169,17 @@ pub(super) fn paging_note(value: &Value, format: OutputFormat) -> Option<String>
         return None;
     }
     let (page, page_size, total) = page_numbers(value)?;
-    let items = value.get("items")?.as_array()?;
-    (!items.is_empty() && page.saturating_mul(page_size) < total).then(|| {
-        let (start, end) = super::print::shown_range(page, page_size, items.len());
+    (page.saturating_mul(page_size) < total).then(|| {
+        let (start, end) = super::print::shown_range(page, page_size, records(value).len());
         format!("Showing {start}-{end} of {total}; pass --page or --page-size for more.")
     })
 }
 
 /// The paging footer of a page read, when the value says which page it is
-/// and the page has items.
-fn footer(value: &Value, shown: usize) -> Option<String> {
-    if shown == 0 {
-        return None;
-    }
+/// and the page has records.
+fn footer(value: &Value) -> Option<String> {
     let (page, page_size, total) = page_numbers(value)?;
-    Some(paging_footer(page, page_size, total, shown))
+    Some(paging_footer(page, page_size, total, records(value).len()))
 }
 
 #[cfg(test)]
@@ -235,13 +245,10 @@ mod tests {
     }
 
     #[test]
-    fn nested_rows_come_from_the_key_with_a_footer_only_in_tables() {
-        let view = View::Nested {
-            key: "items",
-            columns: COLUMNS,
-        };
+    fn a_page_is_its_records_with_a_footer_only_in_tables() {
+        let view = View::Page { columns: COLUMNS };
         let value = json!({
-            "items": [{"id": 1}], "count": 1, "page": 2, "page_size": 1, "total_records": 3
+            "page": 2, "pageSize": 1, "totalRecords": 3, "records": [{"id": 1}]
         });
         let table = written(&view, OutputFormat::Table, &value);
         assert!(table.ends_with("Showing 2-2 of 3 · page 2/3\n"), "{table}");
@@ -252,17 +259,31 @@ mod tests {
     }
 
     #[test]
-    fn an_unpaged_nested_list_has_no_footer() {
+    fn a_whole_list_in_a_page_view_has_no_footer() {
+        let view = View::Page { columns: COLUMNS };
+        let table = written(&view, OutputFormat::Table, &json!([{"id": 1}]));
+        assert!(table.contains('1'), "{table}");
+        assert!(!table.contains("Showing"), "{table}");
+    }
+
+    #[test]
+    fn a_page_whose_records_are_null_is_empty() {
+        let view = View::Page { columns: COLUMNS };
+        let value = json!({"page": 1, "pageSize": 1, "totalRecords": 3, "records": null});
+        assert_eq!(written(&view, OutputFormat::Table, &value), "No results.\n");
+        assert_eq!(paging_note(&value, OutputFormat::Json), None);
+    }
+
+    #[test]
+    fn nested_rows_come_from_the_key() {
         let view = View::Nested {
-            key: "items",
+            key: "failures",
             columns: COLUMNS,
         };
-        let table = written(
-            &view,
-            OutputFormat::Table,
-            &json!({"items": [{"id": 1}], "count": 1}),
+        assert_eq!(
+            written(&view, OutputFormat::Csv, &json!({"failures": [{"id": 1}]})),
+            "id,monitored\n1,\n"
         );
-        assert!(!table.contains("Showing"), "{table}");
     }
 
     #[test]

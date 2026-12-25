@@ -18,7 +18,7 @@ use serde::de::DeserializeOwned;
 use super::RadarrClient;
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 mod sealed {
     /// Seals [`Resource`](super::Resource) to this crate.
@@ -170,8 +170,11 @@ impl<'a, R> Resources<'a, R> {
 
 impl<R: Resource> Resources<'_, R> {
     /// `GET {ROUTE}`: lists every persisted resource.
-    pub async fn list(&self) -> Result<Vec<R>> {
-        self.client.route(Method::GET, R::ROUTE).send().await
+    pub async fn list(&self) -> Result<Vec<Received<R>>> {
+        self.client
+            .route(Method::GET, R::ROUTE)
+            .receive_list()
+            .await
     }
 
     /// `GET {ROUTE}/{id}`: returns one persisted resource.
@@ -179,12 +182,12 @@ impl<R: Resource> Resources<'_, R> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn get(&self, id: R::Id) -> Result<R> {
+    pub async fn get(&self, id: R::Id) -> Result<Received<R>> {
         self.client
             .route(Method::GET, R::ID_ROUTE)
             .segment(id)
             .not_found(R::TITLE, id)
-            .send()
+            .receive()
             .await
     }
 
@@ -192,11 +195,11 @@ impl<R: Resource> Resources<'_, R> {
     /// server-assigned id.
     ///
     /// The body should carry no id; it is sent as given.
-    pub async fn create(&self, resource: R) -> Result<R> {
+    pub async fn create(&self, resource: R) -> Result<Received<R>> {
         self.client
             .route(Method::POST, R::ROUTE)
             .json(&resource)
-            .send()
+            .receive()
             .await
     }
 
@@ -224,14 +227,14 @@ impl<R: UpdatableResource> Resources<'_, R> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
-    pub async fn update(&self, id: R::Id, mut resource: R) -> Result<R> {
+    pub async fn update(&self, id: R::Id, mut resource: R) -> Result<Received<R>> {
         resource.set_id(id);
         self.client
             .route(Method::PUT, R::ID_ROUTE)
             .segment(id)
             .not_found(R::TITLE, id)
             .json(&resource)
-            .send()
+            .receive()
             .await
     }
 }

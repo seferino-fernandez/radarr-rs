@@ -1,7 +1,7 @@
 //! Rules that tag movies automatically.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{AutoTaggingId, AutoTaggingResource, AutoTaggingSpecificationSchema};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -68,7 +68,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<AutoTaggingResource>;
+    type Output = Vec<Received<AutoTaggingResource>>;
     const SPEC: Spec = Spec::new(
         "list_auto_tagging",
         "List auto-tagging rules",
@@ -82,7 +82,10 @@ impl Operation for List {
         "List auto-tagging rules: each applies its tags to the movies matching its specifications.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<AutoTaggingResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<AutoTaggingResource>>> {
         client.auto_tagging().list().await
     }
 }
@@ -100,7 +103,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = AutoTaggingId;
-    type Output = AutoTaggingResource;
+    type Output = Received<AutoTaggingResource>;
     const SPEC: Spec = Spec::new(
         "get_auto_tagging",
         "Get auto-tagging rule",
@@ -117,7 +120,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: AutoTaggingId,
-    ) -> radarr_core::Result<AutoTaggingResource> {
+    ) -> radarr_core::Result<Received<AutoTaggingResource>> {
         client.auto_tagging().get(id).await
     }
 }
@@ -135,7 +138,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = AutoTaggingResource;
-    type Output = AutoTaggingResource;
+    type Output = Received<AutoTaggingResource>;
     const SPEC: Spec = Spec::new(
         "create_auto_tagging",
         "Create auto-tagging rule",
@@ -152,7 +155,7 @@ impl Operation for Create {
     async fn call(
         client: &RadarrClient,
         rule: AutoTaggingResource,
-    ) -> radarr_core::Result<AutoTaggingResource> {
+    ) -> radarr_core::Result<Received<AutoTaggingResource>> {
         client.auto_tagging().create(rule).await
     }
 }
@@ -172,7 +175,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (AutoTaggingId, AutoTaggingResource);
-    type Output = AutoTaggingResource;
+    type Output = Received<AutoTaggingResource>;
     const SPEC: Spec = Spec::new(
         "update_auto_tagging",
         "Update auto-tagging rule",
@@ -189,7 +192,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, rule): (AutoTaggingId, AutoTaggingResource),
-    ) -> radarr_core::Result<AutoTaggingResource> {
+    ) -> radarr_core::Result<Received<AutoTaggingResource>> {
         client.auto_tagging().update(id, rule).await
     }
 }
@@ -247,7 +250,7 @@ pub struct Schema;
 
 impl Operation for Schema {
     type Params = ();
-    type Output = Vec<AutoTaggingSpecificationSchema>;
+    type Output = Vec<Received<AutoTaggingSpecificationSchema>>;
     const SPEC: Spec = Spec::new(
         "get_auto_tagging_schema",
         "Get auto-tagging schema",
@@ -264,7 +267,7 @@ impl Operation for Schema {
     async fn call(
         client: &RadarrClient,
         (): (),
-    ) -> radarr_core::Result<Vec<AutoTaggingSpecificationSchema>> {
+    ) -> radarr_core::Result<Vec<Received<AutoTaggingSpecificationSchema>>> {
         client.auto_tagging().schema().await
     }
 }

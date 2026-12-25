@@ -18,7 +18,7 @@ async fn history_without_paging_returns_every_record() {
 
     let output = history::List::handle(&client, params).await.unwrap();
 
-    assert_eq!(output, json!({"items": records, "count": 3}));
+    assert_eq!(output, records);
 }
 
 #[tokio::test]
@@ -42,8 +42,10 @@ async fn list_history_for_a_movie_reads_its_history_and_cuts_the_page() {
         common::received(&server),
         [sent("GET", "/api/v3/history/movie", &[("movieId", "7")])]
     );
-    assert_eq!(output["items"], json!([{ "id": 1 }]));
-    assert_eq!(output["total_records"], 2);
+    assert_eq!(
+        output,
+        json!({ "page": 1, "pageSize": 1, "totalRecords": 2, "records": [{ "id": 1 }] })
+    );
 }
 
 #[tokio::test]
