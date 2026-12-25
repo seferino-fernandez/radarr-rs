@@ -1,0 +1,14 @@
+---
+source: crates/radarr-mcp/src/tools/envelope_tests.rs
+expression: result
+---
+{
+  "content": [
+    {
+      "text": "API error (400): The label is \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé [cut]",
+      "type": "text"
+    }
+  ],
+  "isError": true,
+  "resultType": "complete"
+}

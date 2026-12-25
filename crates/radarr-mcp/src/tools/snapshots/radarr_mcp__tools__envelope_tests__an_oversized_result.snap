@@ -5,7 +5,7 @@ expression: result
 {
   "content": [
     {
-      "text": "response_too_large: the result is 396 bytes, over the 256-byte limit; narrow the call with a smaller page_size, a filter, or verbose: false",
+      "text": "response_too_large: the result is 396 bytes, over the 256-byte limit; narrow the call with a smaller page_size or verbose: false",
       "type": "text"
     }
   ],

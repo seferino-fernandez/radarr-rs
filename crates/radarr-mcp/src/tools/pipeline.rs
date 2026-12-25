@@ -96,16 +96,12 @@ impl AppTools {
         }
     }
 
-    /// Finishes a completed call to tool `name`: names the list tool in a
+    /// Finishes a completed call to the tool `entry`: names the list tool in a
     /// not-found error, points a queued command at its read tool, then
     /// replaces a result over the budget.
-    pub(super) fn finish(&self, name: &str, mut result: CallToolResult) -> CallToolResult {
+    pub(super) fn finish(&self, entry: &Entry, mut result: CallToolResult) -> CallToolResult {
         if result.is_error == Some(true) {
-            let list_tool = self
-                .catalog
-                .entries
-                .get(name)
-                .and_then(|entry| entry.list_tool);
+            let list_tool = entry.list_tool;
             if let Some(ContentBlock::Text(text)) = result.content.first_mut()
                 && text.text.starts_with(NOT_FOUND)
             {
@@ -122,7 +118,7 @@ impl AppTools {
         {
             result.content.push(ContentBlock::text(QUEUED_HINT));
         }
-        enforce_response_budget(result, self.settings.max_response_bytes)
+        enforce_response_budget(entry, result, self.settings.max_response_bytes)
     }
 }
 
@@ -506,14 +502,23 @@ mod tests {
         CallToolResult::error(vec![ContentBlock::text(text)])
     }
 
+    /// Finishes a `result` of tool `name`.
+    fn finish(tools: &AppTools, name: &str, result: CallToolResult) -> CallToolResult {
+        tools.finish(&tools.catalog.entries[name], result)
+    }
+
     #[test]
     fn a_not_found_error_names_the_list_tool() {
-        let finished = tools().finish("radarr_get_movie", error("not_found: Movie 7 not found."));
+        let finished = finish(
+            &tools(),
+            "radarr_get_movie",
+            error("not_found: Movie 7 not found."),
+        );
         assert_eq!(
             finished.content[0].as_text().unwrap().text,
             "not_found: Movie 7 not found.; find valid ids with radarr_list_movies"
         );
-        let other = tools().finish("radarr_get_movie", error("API error (500)"));
+        let other = finish(&tools(), "radarr_get_movie", error("API error (500)"));
         assert_eq!(other.content[0].as_text().unwrap().text, "API error (500)");
     }
 
@@ -521,7 +526,7 @@ mod tests {
     fn a_queued_result_points_at_the_command_tool() {
         let result =
             CallToolResult::structured(json!({"operation": "refresh", "count": 1, "queued": true}));
-        let finished = tools().finish("radarr_refresh_movie", result);
+        let finished = finish(&tools(), "radarr_refresh_movie", result);
         assert_eq!(finished.content.len(), 2);
         assert!(
             finished.content[1]
@@ -532,7 +537,9 @@ mod tests {
         );
         let plain = CallToolResult::structured(json!({"queued": false}));
         assert_eq!(
-            tools().finish("radarr_refresh_movie", plain).content.len(),
+            finish(&tools(), "radarr_refresh_movie", plain)
+                .content
+                .len(),
             1
         );
     }
@@ -545,7 +552,7 @@ mod tests {
         });
         let result = CallToolResult::structured(json!({"blob": "x".repeat(70 * 1024)}));
         assert_eq!(result.is_error, Some(false));
-        let finished = tools.finish("radarr_list_movies", result);
+        let finished = finish(&tools, "radarr_list_movies", result);
         assert_eq!(finished.is_error, Some(true));
         assert!(
             finished.content[0]
