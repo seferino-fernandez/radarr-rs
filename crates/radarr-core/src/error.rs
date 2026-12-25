@@ -97,8 +97,11 @@ fn json_message(status: u16, body: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The text of `value`, unless it is blank.
 fn text(value: Option<&serde_json::Value>) -> Option<&str> {
-    value.and_then(serde_json::Value::as_str)
+    value
+        .and_then(serde_json::Value::as_str)
+        .filter(|text| !text.trim().is_empty())
 }
 
 /// Formats the display message for an [`Error::Redirected`] variant.
@@ -144,8 +147,8 @@ impl fmt::Display for TimeoutKind {
 
 /// An invalid or conflicting configuration setting.
 ///
-/// No message quotes a configured value: a base URL or a TOML line can carry
-/// the API key.
+/// No message quotes a value that can carry the API key, such as a base URL or a
+/// TOML line. A file that cannot be read is named by its path.
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum ConfigError {
@@ -681,6 +684,16 @@ mod tests {
         let body = r#"{"title":"One or more validation errors occurred.","errors":{"name":["x"]}}"#;
         let err = api_error(400, body);
         assert_eq!(err.to_string(), format!("API error (400): {body}"));
+    }
+
+    #[test]
+    fn api_error_shows_the_whole_body_when_its_message_is_blank() {
+        for body in [r#"{"message":"","code":7}"#, r#"{"message":" "}"#] {
+            let err = api_error(500, body);
+            assert_eq!(err.to_string(), format!("API error (500): {body}"));
+        }
+        let err = api_error(500, r#"{"message":"","detail":"disk full"}"#);
+        assert_eq!(err.to_string(), "API error (500): disk full");
     }
 
     #[test]
