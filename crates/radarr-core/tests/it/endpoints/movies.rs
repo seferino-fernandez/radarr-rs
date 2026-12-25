@@ -106,7 +106,7 @@ async fn a_movie_read_and_written_back_keeps_every_value() {
 }
 
 #[tokio::test]
-async fn movie_delete_sends_true() {
+async fn movie_delete_sends_delete_files_true() {
     let (server, client) = common::server();
     server.respond(Method::DELETE, "/api/v3/movie/7", Canned::status(204));
 
@@ -129,7 +129,7 @@ async fn movie_delete_sends_true() {
 }
 
 #[tokio::test]
-async fn movie_delete_sends_false() {
+async fn movie_delete_sends_delete_files_false() {
     let (server, client) = common::server();
     server.respond(Method::DELETE, "/api/v3/movie/7", Canned::status(204));
 
@@ -405,7 +405,7 @@ async fn movie_extra_files_parses_rows() {
 }
 
 #[tokio::test]
-async fn movie_credits_parses_hand_rolled_body() {
+async fn movie_credits_parses_rows() {
     let server = radarr_core::testing::InMemory::new();
     let fixture = serde_json::json!([
         {"id": 1, "personName": "Edward Norton", "character": "The Narrator", "type": "cast"}

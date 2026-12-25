@@ -4,7 +4,7 @@ use radarr_core::testing::Canned;
 use radarr_core::{Method, models};
 
 #[tokio::test]
-async fn import_list_movies_parses_hand_rolled_body() {
+async fn import_list_movies_sends_flags_and_parses_movies() {
     let server = radarr_core::testing::InMemory::new();
     let body = common::fixture("import_list_movie_list/dark_knight");
     server.respond(Method::GET, "/api/v3/importlist/movie", Canned::json(&body));

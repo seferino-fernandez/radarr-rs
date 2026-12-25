@@ -552,7 +552,7 @@ async fn media_management_config_set_round_trips() {
 }
 
 #[tokio::test]
-async fn indexer_config_round_trips() {
+async fn indexer_config_get_parses() {
     let server = radarr_core::testing::InMemory::new();
     let fixture = common::fixture("indexer_config/minimal");
     server.respond(
@@ -597,7 +597,7 @@ async fn indexer_config_set_round_trips() {
 }
 
 #[tokio::test]
-async fn download_client_config_round_trips() {
+async fn download_client_config_get_parses() {
     let server = radarr_core::testing::InMemory::new();
     let fixture = common::fixture("download_client_config/minimal");
     server.respond(
@@ -642,7 +642,7 @@ async fn download_client_config_set_round_trips() {
 }
 
 #[tokio::test]
-async fn import_list_config_round_trips() {
+async fn import_list_config_get_parses() {
     let server = radarr_core::testing::InMemory::new();
     let fixture = common::fixture("import_list_config/minimal");
     server.respond(
