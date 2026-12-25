@@ -256,3 +256,22 @@ async fn a_refused_write_names_the_field_radarr_refused() {
         "API error (400): label: The label field is required."
     );
 }
+
+#[tokio::test]
+async fn an_unlistable_event_type_is_refused_without_echoing_it() {
+    let server = Radarr::expecting_no_requests();
+    let tools = tools_for(&server);
+
+    let result = call(
+        &tools,
+        "radarr_list_history",
+        json!({"event_type": "SENTINEL"}),
+    )
+    .await;
+
+    assert_eq!(result.is_error, Some(true));
+    assert_eq!(
+        text(&result),
+        "invalid_arguments: event_type: not an event type Radarr can filter by"
+    );
+}

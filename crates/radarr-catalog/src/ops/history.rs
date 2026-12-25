@@ -10,6 +10,7 @@ use crate::items::newest_first;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{PageNumber, PageSize, Shown, paging};
+use crate::operation::refused;
 #[cfg(feature = "mcp")]
 use crate::views::HistorySummary;
 use crate::{Items, Operation, Policy, Receipt, Spec, views};
@@ -97,6 +98,22 @@ impl Operation for List {
         "radarr_list_history",
         "List grab, import and delete history newest first, one page at a time; movie_id narrows to one movie. Compact unless verbose.",
     );
+
+    fn check(list: &ListHistory) -> radarr_core::Result<()> {
+        // Radarr filters the whole history by the type's code, and one movie's
+        // by its name.
+        let uncoded = list
+            .event_type
+            .as_ref()
+            .is_some_and(|event| event.code().is_none());
+        if uncoded && list.movie_id.is_none() {
+            return Err(refused(
+                "event_type",
+                "not an event type Radarr can filter by",
+            ));
+        }
+        Ok(())
+    }
 
     async fn call(
         client: &RadarrClient,

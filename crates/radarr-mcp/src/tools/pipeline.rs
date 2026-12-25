@@ -321,6 +321,16 @@ mod tests {
                 json!({"id": -41_276}),
                 "id: not a positive identifier",
             ),
+            (
+                "radarr_delete_provider",
+                json!({"kind": "indexer", "id": -41_276}),
+                "id: not a positive identifier",
+            ),
+            (
+                "radarr_bulk_delete_providers",
+                json!({"kind": "indexer", "ids": [-41_276]}),
+                "ids: not a positive identifier",
+            ),
         ]
     }
 

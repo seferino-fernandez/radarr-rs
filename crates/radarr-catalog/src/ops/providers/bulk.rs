@@ -2,11 +2,14 @@ use radarr_core::models::{
     ApplyTags, DownloadClientBulkResource, ImportListBulkResource, IndexerBulkResource,
     MovieStatusType, QualityProfileId, TagId,
 };
-use radarr_core::providers::{BulkProviderKind, DownloadClient, ImportList, Indexer, ProviderId};
+use radarr_core::providers::{
+    BulkProviderKind, DownloadClient, ImportList, Indexer, ProviderId, ProviderKind,
+};
 
 use super::{CatalogueKind, Verb};
 #[cfg(feature = "cli")]
 use super::{CliDownloadClientEditArgs, CliImportListEditArgs, CliIndexerEditArgs};
+use crate::operation::refused;
 
 /// The verbs only bulk-capable kinds have.
 #[derive(Clone, Copy, Debug)]
@@ -90,6 +93,19 @@ pub struct ProviderEdit {
     pub apply_tags: Option<ApplyTags>,
 }
 
+/// The typed id of a provider given by number in the argument `field`.
+///
+/// # Errors
+///
+/// Returns [`radarr_core::Error::InvalidInput`] naming `field`, without the
+/// number, when it is not positive.
+pub(super) fn provider_id<K: ProviderKind>(
+    field: &'static str,
+    id: i32,
+) -> radarr_core::Result<ProviderId<K>> {
+    ProviderId::<K>::try_from(id).map_err(|_error| refused(field, "not a positive identifier"))
+}
+
 impl ProviderEdit {
     /// Returns the typed ids, refusing a setting `K` does not have, `tags`
     /// without `apply_tags` or the reverse, and an empty or non-positive id.
@@ -122,7 +138,7 @@ impl ProviderEdit {
         }
         self.ids
             .iter()
-            .map(|&id| ProviderId::<K>::try_from(id))
+            .map(|&id| provider_id::<K>("ids", id))
             .collect()
     }
 }
