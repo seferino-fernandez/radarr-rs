@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 homepage = "https://github.com/seferino-fernandez/radarr-rs#readme"
@@ -30,8 +30,8 @@ dirs = "7.0.0"
 insta = { version = "1.49.0", features = ["json"] }
 jiff = { version = "1.1.1", default-features = false, features = ["serde", "std"] }
 predicates = "3.1.4"
-radarr-catalog = { path = "crates/radarr-catalog", version = "0.1.1" }
-radarr-core = { path = "crates/radarr-core", version = "0.1.1" }
+radarr-catalog = { path = "crates/radarr-catalog", version = "0.2.0" }
+radarr-core = { path = "crates/radarr-core", version = "0.2.0" }
 reqwest = { version = "0.13.5", features = ["brotli", "deflate", "gzip", "json", "multipart", "query", "stream"] }
 rmcp = { version = "3.16.0", default-features = false, features = ["base64", "elicitation", "macros", "request-state", "schemars", "server", "transport-io"] }
 schemars = { version = "1.2.3", features = ["uuid1"] }
