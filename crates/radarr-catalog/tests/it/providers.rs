@@ -279,6 +279,43 @@ async fn testing_a_provider_reports_validation_failures() {
 }
 
 #[tokio::test]
+async fn testing_a_provider_keeps_every_field_of_a_failure() {
+    let (server, client) = common::start();
+    let failures = fixture("provider_test/refused_with_details");
+    common::ok(&server, "GET", "/api/v3/indexer/2", &json!({ "id": 2 }));
+    common::reply(&server, "POST", "/api/v3/indexer/test", 400, &failures);
+
+    let output = TestProvider::handle(&client, ByKind::Indexer(id(2)))
+        .await
+        .unwrap();
+
+    assert_eq!(output["validationFailures"], failures);
+}
+
+#[tokio::test]
+async fn testing_every_provider_keeps_every_field_radarr_sends() {
+    let (server, client) = common::start();
+    let results = json!([{
+        "id": 2,
+        "name": "from Radarr",
+        "isValid": false,
+        "validationFailures": fixture("provider_test/refused_with_details"),
+        "futureField": "kept",
+    }]);
+    common::reply(&server, "POST", "/api/v3/indexer/testall", 400, &results);
+    common::ok(
+        &server,
+        "GET",
+        "/api/v3/indexer",
+        &json!([{ "id": 2, "name": "listed" }]),
+    );
+
+    let output = TestAll::<Indexer>::handle(&client, ()).await.unwrap();
+
+    assert_eq!(serde_json::to_value(output).unwrap(), results);
+}
+
+#[tokio::test]
 async fn bulk_delete_providers_deletes_from_the_kind_it_is_given() {
     let (server, client) = common::start();
     common::empty(&server, "DELETE", "/api/v3/importlist/bulk");

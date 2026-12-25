@@ -1,0 +1,15 @@
+[
+  {
+    "isWarning": false,
+    "infoLink": "https://wiki.servarr.com/radarr/settings#indexers",
+    "detailedDescription": "Connection refused (127.0.0.1:9)",
+    "propertyName": "BaseUrl",
+    "errorMessage": "Unable to connect to indexer",
+    "attemptedValue": "http://127.0.0.1:9",
+    "customState": {
+      "isWarning": false
+    },
+    "severity": "error",
+    "errorCode": "ConnectionValidator"
+  }
+]

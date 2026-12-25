@@ -43,7 +43,7 @@ use serde_json::{Map, Value};
 /// ```compile_fail
 /// let _ = radarr_core::models::UnknownFields::from(serde_json::Map::new());
 /// ```
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct UnknownFields(Map<String, Value>);
 

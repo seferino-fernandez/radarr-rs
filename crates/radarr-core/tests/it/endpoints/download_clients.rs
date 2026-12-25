@@ -59,13 +59,15 @@ async fn download_client_testall_parses_per_provider_results() {
                 id: common::id(1),
                 name: "SABnzbd".to_string(),
                 is_valid: true,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             },
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(2),
                 name: "qBittorrent".to_string(),
                 is_valid: true,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             }
         ]
     );
@@ -110,7 +112,8 @@ async fn download_client_testall_400_with_results_returns_per_provider_results()
                 id: common::id(1),
                 name: "SABnzbd".to_string(),
                 is_valid: true,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             },
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(2),
@@ -120,8 +123,10 @@ async fn download_client_testall_400_with_results_returns_per_provider_results()
                     property_name: "Host".to_string(),
                     error_message: "Unable to connect to qBittorrent".to_string(),
                     severity: "error".to_string(),
-                    is_warning: false
-                }]
+                    is_warning: false,
+                    extra: radarr_core::models::UnknownFields::default(),
+                }],
+                extra: radarr_core::models::UnknownFields::default(),
             }
         ]
     );

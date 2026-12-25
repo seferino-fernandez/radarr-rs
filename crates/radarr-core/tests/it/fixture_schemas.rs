@@ -24,6 +24,11 @@ fn decode<T: DeserializeOwned + Debug>(body: Value) -> DecodedFields {
     decoded_fields(&serde_json::from_value::<T>(body).expect("the fixture is its model"))
 }
 
+/// The fields of a `body` no model describes: none.
+fn unmodeled(_body: Value) -> DecodedFields {
+    DecodedFields::default()
+}
+
 /// The model each fixture directory holds.
 const RESOURCES: &[(&str, Decode)] = &[
     ("alternative_title", decode::<AlternativeTitleResource>),
@@ -144,9 +149,10 @@ const RESOURCES: &[(&str, Decode)] = &[
     ("update", decode::<UpdateResource>),
     // The templates of any provider kind, and the results of a provider test,
     // which no model describes.
-    ("provider_schema", decode::<Value>),
-    ("provider_test_all", decode::<Value>),
-    ("provider_test_all_list", decode::<Value>),
+    ("provider_schema", unmodeled),
+    ("provider_test", unmodeled),
+    ("provider_test_all", unmodeled),
+    ("provider_test_all_list", unmodeled),
 ];
 
 /// Models that are only sent to Radarr, so no response fixture holds them.

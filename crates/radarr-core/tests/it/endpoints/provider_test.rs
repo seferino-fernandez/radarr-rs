@@ -2,6 +2,7 @@ use std::assert_matches;
 
 use crate::common;
 
+use radarr_core::models::UnknownFields;
 use radarr_core::providers::{DownloadClient, Indexer};
 use radarr_core::testing::Canned;
 use radarr_core::{Error, Method};
@@ -154,7 +155,8 @@ async fn provider_testall_parses_null_failures_severity_and_is_warning() {
                 id: common::id(1),
                 name: "SABnzbd".to_string(),
                 is_valid: true,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: UnknownFields::default(),
             },
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(2),
@@ -165,15 +167,18 @@ async fn provider_testall_parses_null_failures_severity_and_is_warning() {
                         property_name: "Category".to_string(),
                         error_message: "Category does not exist".to_string(),
                         severity: "warning".to_string(),
-                        is_warning: true
+                        is_warning: true,
+                        extra: UnknownFields::default(),
                     },
                     radarr_core::client::ProviderValidationFailure {
                         property_name: "Host".to_string(),
                         error_message: "Unable to connect".to_string(),
                         severity: String::new(),
-                        is_warning: false
+                        is_warning: false,
+                        extra: UnknownFields::default(),
                     }
-                ]
+                ],
+                extra: UnknownFields::default(),
             }
         ]
     );
@@ -203,6 +208,7 @@ async fn provider_testall_results_survive_a_failed_name_lookup() {
             name: String::new(),
             is_valid: true,
             validation_failures: vec![],
+            extra: UnknownFields::default(),
         }]
     );
 }
@@ -226,6 +232,12 @@ async fn provider_testall_reads_is_warning_from_custom_state() {
                     "errorMessage": "Unable to connect",
                     "severity": "error",
                     "customState": null
+                },
+                {
+                    "propertyName": "Port",
+                    "errorMessage": "Unusual port",
+                    "isWarning": false,
+                    "customState": {"isWarning": true}
                 }
             ]}
         ])),
@@ -248,29 +260,12 @@ async fn provider_testall_reads_is_warning_from_custom_state() {
     assert!(failures[0].is_warning);
     assert_eq!(failures[1].severity, "error");
     assert!(!failures[1].is_warning);
+    assert!(!failures[2].is_warning, "the top-level flag wins");
 
-    assert_eq!(
-        results,
-        vec![radarr_core::client::ProviderTestAllResult {
-            id: common::id(2),
-            name: "qBittorrent".to_string(),
-            is_valid: false,
-            validation_failures: vec![
-                radarr_core::client::ProviderValidationFailure {
-                    property_name: "TvCategory".to_string(),
-                    error_message: "Category does not exist".to_string(),
-                    severity: "error".to_string(),
-                    is_warning: true
-                },
-                radarr_core::client::ProviderValidationFailure {
-                    property_name: "Host".to_string(),
-                    error_message: "Unable to connect".to_string(),
-                    severity: "error".to_string(),
-                    is_warning: false
-                }
-            ]
-        }]
-    );
+    let kept = |index: usize| failures[index].extra.get("customState");
+    assert_eq!(kept(0), Some(&serde_json::json!({"isWarning": true})));
+    assert_eq!(kept(1), Some(&serde_json::Value::Null));
+    assert_eq!(results[0].name, "qBittorrent");
     common::assert_query(&server, "POST", "/api/v3/downloadclient/testall", &[]);
     common::assert_query(&server, "GET", "/api/v3/downloadclient", &[]);
 }

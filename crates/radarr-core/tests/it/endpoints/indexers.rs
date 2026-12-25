@@ -151,13 +151,15 @@ async fn indexer_test_invalid_parses_validation_failures() {
                     property_name: "url".to_string(),
                     error_message: "Check URL".to_string(),
                     severity: "warning".to_string(),
-                    is_warning: true
+                    is_warning: true,
+                    extra: radarr_core::models::UnknownFields::default(),
                 },
                 radarr_core::client::ProviderValidationFailure {
                     property_name: "apiKey".to_string(),
                     error_message: "Unable to connect".to_string(),
                     severity: "error".to_string(),
-                    is_warning: false
+                    is_warning: false,
+                    extra: radarr_core::models::UnknownFields::default(),
                 }
             ]
         }
@@ -203,13 +205,15 @@ async fn indexer_testall_backfills_names_from_indexer_list() {
                 id: common::id(4),
                 name: "NZBgeek".to_string(),
                 is_valid: true,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             },
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(9),
                 name: String::new(),
                 is_valid: true,
-                validation_failures: vec![]
+                validation_failures: vec![],
+                extra: radarr_core::models::UnknownFields::default(),
             }
         ]
     );
