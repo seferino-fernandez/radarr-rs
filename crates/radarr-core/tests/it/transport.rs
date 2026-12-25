@@ -235,7 +235,7 @@ async fn an_unsuccessful_response_keeps_its_status_and_its_body() {
 }
 
 #[tokio::test]
-async fn a_status_with_its_own_error_needs_no_readable_body() {
+async fn a_status_with_its_own_error_keeps_what_arrived_of_its_body() {
     for (status, expected) in [
         ("302 Found", "Radarr redirected the request (HTTP 302)"),
         ("401 Unauthorized", "authentication failed"),
@@ -243,18 +243,22 @@ async fn a_status_with_its_own_error_needs_no_readable_body() {
         ("404 Not Found", "Tag 5 not found."),
         ("429 Too Many Requests", "rate limited"),
     ] {
-        let url = common::raw_server(move |mut stream| {
+        let cut_short = common::raw_server(move |mut stream| {
             stream
                 .write_all(unfinished(status).as_bytes())
                 .expect("send the start of the answer");
         });
-        let err = client_at(&url)
-            .tags()
-            .get(5.try_into().unwrap())
-            .await
-            .unwrap_err();
-        assert!(err.to_string().starts_with(expected), "{status}: {err:?}");
-        assert_eq!(err.response().expect("a response").message(), "");
+        let stalled =
+            common::raw_server(move |stream| common::stall_after(stream, &unfinished(status)));
+        for url in [cut_short, stalled] {
+            let err = client_with(&url, Duration::from_millis(200), Duration::from_secs(300))
+                .tags()
+                .get(5.try_into().unwrap())
+                .await
+                .unwrap_err();
+            assert!(err.to_string().starts_with(expected), "{status}: {err:?}");
+            assert_eq!(err.response().expect("a response").message(), "[");
+        }
     }
 }
 

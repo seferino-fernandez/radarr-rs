@@ -86,7 +86,8 @@ impl<T: PartialEq> PartialEq for Received<T> {
 
 impl<T: Eq> Eq for Received<T> {}
 
-/// Serializes the JSON Radarr sent.
+/// Serializes the JSON Radarr sent. Only `serde_json` can write it as such;
+/// for another format, serialize the value itself.
 impl<T> Serialize for Received<T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.json.serialize(serializer)
@@ -94,7 +95,8 @@ impl<T> Serialize for Received<T> {
 }
 
 /// Decodes a `T` and keeps its JSON, so that a raw
-/// [`Request`](super::Request) can also ask for one.
+/// [`Request`](super::Request) can also ask for one. Only `serde_json` can
+/// decode it.
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Received<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let json = Box::<RawValue>::deserialize(deserializer)?;
@@ -134,40 +136,42 @@ pub(super) fn receive_range<T: DeserializeOwned>(
     endpoint: &'static str,
     range: Range<usize>,
 ) -> crate::Result<(Vec<Received<T>>, usize)> {
-    let start = range.start;
-    let values = decode_seed(body, endpoint, RangeSeed(range, PhantomData))?;
-    let texts: Vec<&RawValue> = decode_seed(body, endpoint, PhantomData)?;
-    let total = texts.len();
+    let (values, total) =
+        decode_seed::<RangeSeed<T>>(body, endpoint, RangeSeed(range.clone(), PhantomData))?;
+    let (texts, _total) =
+        decode_seed::<RangeSeed<&RawValue>>(body, endpoint, RangeSeed(range, PhantomData))?;
     let items = values
         .into_iter()
-        .zip(texts.into_iter().skip(start))
+        .zip(texts)
         .map(|(value, json)| Received::new(value, json.to_owned()))
         .collect();
     Ok((items, total))
 }
 
-/// Decodes the items at these positions of a JSON array and skips the others.
+/// Decodes the items at these positions of a JSON array, skips the others and
+/// counts them all.
 struct RangeSeed<T>(Range<usize>, PhantomData<T>);
 
-impl<'de, T: DeserializeOwned> DeserializeSeed<'de> for RangeSeed<T> {
-    type Value = Vec<T>;
+impl<'de, T: Deserialize<'de>> DeserializeSeed<'de> for RangeSeed<T> {
+    type Value = (Vec<T>, usize);
 
-    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Vec<T>, D::Error> {
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
         deserializer.deserialize_seq(self)
     }
 }
 
-impl<'de, T: DeserializeOwned> Visitor<'de> for RangeSeed<T> {
-    type Value = Vec<T>;
+impl<'de, T: Deserialize<'de>> Visitor<'de> for RangeSeed<T> {
+    type Value = (Vec<T>, usize);
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a sequence")
     }
 
-    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<Vec<T>, A::Error> {
+    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<Self::Value, A::Error> {
         let mut values = Vec::new();
-        for position in 0_usize.. {
-            if self.0.contains(&position) {
+        let mut total = 0_usize;
+        loop {
+            if self.0.contains(&total) {
                 let Some(value) = items.next_element()? else {
                     break;
                 };
@@ -175,7 +179,8 @@ impl<'de, T: DeserializeOwned> Visitor<'de> for RangeSeed<T> {
             } else if items.next_element::<IgnoredAny>()?.is_none() {
                 break;
             }
+            total = total.saturating_add(1);
         }
-        Ok(values)
+        Ok((values, total))
     }
 }
