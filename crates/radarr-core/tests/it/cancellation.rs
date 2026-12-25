@@ -14,6 +14,7 @@ use crate::common;
 ///
 /// Its two movie files, 101 and 205, belong to two movies, so deleting both
 /// takes one lookup and two deletes.
+#[expect(clippy::expect_used, reason = "the server's address and key are valid")]
 async fn cancelling_on(verb: &str) -> (MockServer, RadarrClient) {
     let server = MockServer::start().await;
     let token = CancellationToken::new();
@@ -35,7 +36,7 @@ async fn cancelling_on(verb: &str) -> (MockServer, RadarrClient) {
         .base_url(server.uri())
         .api_key(SecretString::from("cancellation-test-key"))
         .build()
-        .unwrap()
+        .expect("the test key builds a client")
         .with_cancellation(token);
     (server, client)
 }

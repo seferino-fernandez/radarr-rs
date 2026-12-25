@@ -349,7 +349,7 @@ pub enum Error {
     #[error("HTTP transport error")]
     Http(#[source] reqwest::Error),
 
-    /// A configured timeout elapsed.
+    /// A time limit ran out.
     #[error("{kind}")]
     Timeout {
         /// The limit that was hit.
@@ -415,12 +415,13 @@ pub enum Error {
         message: String,
     },
 
-    /// A response body, or a local JSON conversion of a resource, did not
-    /// have the expected shape.
+    /// A response body did not have the expected shape.
     #[error("could not decode the response from {endpoint}")]
     Deserialization {
         /// The route of the typed method (`"/api/v3/tag"`), or
         /// `"raw request"` for [`RadarrClient::request`](crate::RadarrClient::request).
+        /// A caller that reports a JSON conversion of its own with this variant
+        /// names that conversion here.
         endpoint: &'static str,
         /// What failed and where, without values from the body.
         #[source]

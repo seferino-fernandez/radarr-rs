@@ -27,8 +27,8 @@
 ///   echoes these values in responses, but caller input is closed: `FromStr`
 ///   rejects an unknown string and the JSON schema of an input lists only
 ///   known values. The schema of an output allows any string.
-/// - `closed`: a value only this client produces. There is no `Other`
-///   variant; decoding and `FromStr` reject an unknown string.
+/// - `closed`: a value the caller sends that no response holds. There is no
+///   `Other` variant; decoding and `FromStr` reject an unknown string.
 ///
 /// Every form generates `as_str`, `Display`, `FromStr`, `Serialize` and
 /// `Deserialize`; `open` and `request` also generate a canonicalizing

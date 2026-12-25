@@ -16,10 +16,7 @@ async fn indexers_list_parses_collection() {
     let indexers = client.providers::<Indexer>().list().await.unwrap();
     common::assert_decoded(
         &indexers,
-        &serde_json::json!([
-            {"id": 1, "name": "Newznab", "implementation": "Newznab", "protocol": "usenet"},
-            {"id": 2, "name": "Rarbg", "implementation": "Torznab", "protocol": "torrent"}
-        ]),
+        &common::fixture("indexer_list/newznab_and_rarbg"),
     );
     assert_eq!(indexers.len(), 2);
     assert_eq!(indexers[0].name, Some("Newznab".to_string()));
@@ -40,14 +37,7 @@ async fn indexer_get_stays_faithful_to_raw_secret() {
         .get(common::id(1))
         .await
         .unwrap();
-    common::assert_decoded(
-        &indexer,
-        &serde_json::json!({
-            "id": 1,
-            "name": "Newznab",
-            "fields": [{"name": "apiKey", "value": "secret", "privacy": "apiKey"}]
-        }),
-    );
+    common::assert_decoded(&indexer, &common::fixture("indexer/raw_secret"));
     let fields = indexer.fields.unwrap();
     assert_eq!(fields[0].value, Some(serde_json::json!("secret")));
     common::assert_query(&server, "GET", "/api/v3/indexer/1", &[]);
@@ -65,10 +55,7 @@ async fn indexer_schema_parses_templates() {
     let templates = client.providers::<Indexer>().schema().await.unwrap();
     common::assert_decoded(
         &templates,
-        &serde_json::json!([
-            {"implementation": "Newznab", "configContract": "NewznabSettings", "protocol": "usenet"},
-            {"implementation": "Torznab", "configContract": "TorznabSettings", "protocol": "torrent"}
-        ]),
+        &common::fixture("indexer_list/schema_templates"),
     );
     assert_eq!(templates.len(), 2);
     assert_eq!(templates[0].implementation, Some("Newznab".to_string()));

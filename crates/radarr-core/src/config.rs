@@ -329,16 +329,6 @@ impl Config {
             (None, None) => Ok(None),
         }
     }
-
-    /// Selects a configuration path using argument, environment, and platform precedence.
-    ///
-    /// The order is explicit argument, `RADARR_CONFIG`, then
-    /// [`default_config_path`] for this platform.
-    pub fn resolve_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
-        explicit_config_path(path, env).or_else(|| {
-            default_config_path(dirs::config_dir().as_deref(), dirs::home_dir().as_deref())
-        })
-    }
 }
 
 /// The configuration file the caller names: `path`, else `RADARR_CONFIG`.

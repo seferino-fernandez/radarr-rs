@@ -18,10 +18,7 @@ async fn download_clients_list_parses_collection() {
     let clients = client.providers::<DownloadClient>().list().await.unwrap();
     common::assert_decoded(
         &clients,
-        &serde_json::json!([
-            {"id": 8, "name": "z-client", "implementation": "Transmission", "protocol": "torrent"},
-            {"id": 1, "name": "sab", "implementation": "Sabnzbd", "protocol": "usenet"}
-        ]),
+        &common::fixture("download_client_list/transmission_and_sabnzbd"),
     );
     assert_eq!(clients.len(), 2);
     assert_eq!(clients[1].name, Some("sab".to_string()));

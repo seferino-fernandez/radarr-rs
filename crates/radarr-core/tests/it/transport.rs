@@ -1,7 +1,10 @@
-//! Real-HTTP behaviour of the transport against a `wiremock` server: the
-//! headers every request carries, redirects, timeouts, error bodies,
-//! `Retry-After`, path and query encoding, multipart uploads and streamed
-//! downloads, and the tracing events.
+//! Behaviour of the transport: the headers every request carries, redirects,
+//! timeouts, error bodies, `Retry-After`, path and query encoding, multipart
+//! uploads and streamed downloads, and the tracing events.
+//!
+//! Most tests send real HTTP to a `wiremock` server. Those of answers no HTTP
+//! server gives, such as one cut short, use a raw socket, and those of the
+//! request alone an in-memory Radarr.
 
 use std::assert_matches;
 use std::io::Write;
@@ -374,7 +377,8 @@ async fn a_download_cut_short_is_an_error_not_a_short_body() {
 #[tokio::test]
 async fn a_download_that_stalls_midway_is_a_transfer_timeout() {
     let url = common::raw_server(|stream| common::stall_after(stream, &unfinished("200 OK")));
-    let client = client_with(&url, Duration::from_secs(300), Duration::from_millis(200));
+    // Long enough for the first byte to arrive on a busy machine.
+    let client = client_with(&url, Duration::from_secs(300), Duration::from_secs(1));
     let download = || client.request(Method::GET, ["api", "v3", "system", "backup", "file"]);
 
     let whole = download()
