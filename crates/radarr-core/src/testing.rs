@@ -310,6 +310,6 @@ mod tests {
             Canned::status(429).header("Retry-After", "17"),
         );
         let err = client(&server).tags().list().await.expect_err("a 429");
-        assert_matches!(err, Error::RateLimited { retry_after } if retry_after.as_secs() == 17);
+        assert_matches!(err, Error::RateLimited { retry_after, .. } if retry_after.as_secs() == 17);
     }
 }

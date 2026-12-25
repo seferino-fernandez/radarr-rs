@@ -7,36 +7,43 @@ use super::reply::Reply;
 use crate::error::{ApiError, Error};
 
 /// The error for an unsuccessful `reply`: [`Error::Authentication`] for a
-/// 401, [`Error::Forbidden`] for a 403, and otherwise an [`Error::Api`] with
-/// the whole body; a failure reading it is [`Error::Http`] or
-/// [`Error::Timeout`].
+/// 401, [`Error::Forbidden`] for a 403, and otherwise an [`Error::Api`], each
+/// with the whole body.
+///
+/// A failure reading the body is [`Error::Http`] or [`Error::Timeout`],
+/// except on a 401 or 403, which are what they are without it.
 pub(crate) async fn reply_error(reply: Reply) -> Error {
     let status = reply.status();
-    if let Some(error) = access_error(status) {
-        return error;
+    if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+        return response_error(answer(reply).await);
     }
     match reply.bytes().await {
-        Ok(body) => api_error(status, &body),
+        Ok(body) => body_error(status, &body),
         Err(error) => error,
     }
 }
 
 /// The error for `status` and its `body`, mapped as [`reply_error`] maps it.
 pub(crate) fn body_error(status: StatusCode, body: &[u8]) -> Error {
-    access_error(status).unwrap_or_else(|| api_error(status, body))
+    response_error(response(status, body))
 }
 
-/// [`Error::Authentication`] for a 401 and [`Error::Forbidden`] for a 403.
-fn access_error(status: StatusCode) -> Option<Error> {
-    match status {
-        StatusCode::UNAUTHORIZED => Some(Error::Authentication),
-        StatusCode::FORBIDDEN => Some(Error::Forbidden),
-        _ => None,
+/// `reply` as the [`ApiError`] of an error that says enough without its
+/// body: the body is empty when it cannot be read.
+pub(super) async fn answer(reply: Reply) -> ApiError {
+    let status = reply.status();
+    let body = reply.bytes().await.unwrap_or_default();
+    response(status, &body)
+}
+
+fn response(status: StatusCode, body: &[u8]) -> ApiError {
+    ApiError::new(status.as_u16(), String::from_utf8_lossy(body))
+}
+
+fn response_error(response: ApiError) -> Error {
+    match response.status() {
+        401 => Error::Authentication(response),
+        403 => Error::Forbidden(response),
+        _ => Error::Api(response),
     }
-}
-
-/// The [`Error::Api`] carrying `body`.
-fn api_error(status: StatusCode, body: &[u8]) -> Error {
-    let body = String::from_utf8_lossy(body).into_owned();
-    Error::Api(ApiError::new(status.as_u16(), body))
 }

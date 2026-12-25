@@ -92,6 +92,6 @@ async fn quality_profile_delete_404_maps_to_not_found() {
         .delete(common::id(999))
         .await
         .unwrap_err();
-    assert_matches!(&err, Error::NotFound { kind: "Quality profile", id } if id == "999");
+    assert_matches!(&err, Error::NotFound { kind: "Quality profile", id, .. } if id == "999");
     common::assert_query(&server, "DELETE", "/api/v3/qualityprofile/999", &[]);
 }

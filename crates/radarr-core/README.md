@@ -47,17 +47,13 @@ A caller that already has a `reqwest::Client` passes it with
   that was opening the connection, an ordinary request or a transfer (a
   download, an upload or a log-file read).
 - [`Error::Redirected`]: a 3xx response, which is never followed so the API
-  key stays with the configured origin. Carries the status and the
-  `Location` target without its userinfo, query string or fragment; point
-  `base_url` at the final URL.
+  key stays with the configured origin. Carries the `Location` target without
+  its userinfo, query string or fragment; point `base_url` at the final URL.
 - [`Error::Authentication`]: HTTP 401; check the API key.
 - [`Error::Forbidden`]: HTTP 403.
 - [`Error::NotFound`]: a typed by-id request returned HTTP 404, naming the
   resource kind and requested id.
-- [`Error::Api`]: any other non-success HTTP status,
-  carrying an [`ApiError`]. Its `status()` and `message()` accessors return
-  the status and the response body as Radarr sent it, which can echo submitted
-  secrets. Only this crate can build one.
+- [`Error::Api`]: any other non-success HTTP status, carrying its response.
 - [`Error::RateLimited`]: HTTP 429, with a `Duration` in `retry_after`, read from
   `Retry-After` as delta-seconds or an HTTP date (a past date gives zero),
   falling back to 60 seconds when the header is missing or unreadable.
@@ -76,6 +72,11 @@ A caller that already has a `reqwest::Client` passes it with
   No method of this crate returns it; it is for callers that need one item from
   an answer.
 
+[`Error::response`] is the unsuccessful response behind any of these, an
+[`ApiError`]: `status()` and `message()` return its status and its body as
+Radarr sent them. A body can echo submitted secrets, and a redirect's its
+whole target.
+
 Method-specific errors, such as [`Error::PartialBulkDelete`], are documented
 on the method. [`RadarrClientBuilder::build`] documents
 [`Error::MissingApiKey`] and [`Error::Config`] (a [`ConfigError`]) from
@@ -87,7 +88,8 @@ A variant's `Display` either includes its inner error or exposes it as
 names a transport failure's cause when it is a known one ("connection
 refused", "connection closed early") and never holds the request URL or serde
 text. For an [`Error::Api`] it holds Radarr's own message, or the whole body
-when that has none. [`Error::outcome_unknown`] is true when a failed request
+when that has none; the other errors with a response keep it as their
+`source()`. [`Error::outcome_unknown`] is true when a failed request
 may still have reached Radarr (a request or transfer timeout, or a transport
 failure after connecting).
 
@@ -240,6 +242,7 @@ Set the API key via `RADARR_API_KEY`, `RADARR_API_KEY_FILE`, or `api_key` in
 [`Error::MissingApiKey`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.MissingApiKey
 [`Error::Config`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#variant.Config
 [`ConfigError`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.ConfigError.html
+[`Error::response`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#method.response
 [`Error::public_message`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#method.public_message
 [`Error::outcome_unknown`]: https://docs.rs/radarr-core/latest/radarr_core/error/enum.Error.html#method.outcome_unknown
 [`client`]: https://docs.rs/radarr-core/latest/radarr_core/client/index.html

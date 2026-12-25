@@ -54,9 +54,12 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    /// Wraps the error body `message` of a response with `status`.
-    pub(crate) fn new(status: u16, message: String) -> Self {
-        Self { status, message }
+    /// Creates the response with `status` and the error body `message`.
+    pub fn new(status: u16, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            message: message.into(),
+        }
     }
 
     /// Returns the HTTP status code of the response.
@@ -82,6 +85,8 @@ impl fmt::Display for ApiError {
         write!(f, "API error ({status}): {}", self.message)
     }
 }
+
+impl std::error::Error for ApiError {}
 
 /// Radarr's own message in a JSON error `body`: `message`, `detail`,
 /// `error.message`, or (on 404 only) `title`.
@@ -369,13 +374,14 @@ pub enum Error {
     /// Not following it keeps the API key from being sent to another origin.
     /// The base URL usually points at a reverse proxy path or scheme that
     /// Radarr does not serve directly.
-    #[error("{}", display_redirected(*status, location.as_deref()))]
+    #[error("{}", display_redirected(response.status(), location.as_deref()))]
     Redirected {
-        /// HTTP redirect status code.
-        status: u16,
         /// Redirect target from the `Location` header, resolved against the
         /// request URL, with its userinfo, query string and fragment removed.
         location: Option<String>,
+        /// The redirect itself. Its body can repeat the whole target.
+        #[source]
+        response: ApiError,
     },
 
     /// Radarr rejected the API key with HTTP 401.
@@ -383,11 +389,11 @@ pub enum Error {
         "authentication failed; check RADARR_API_KEY, RADARR_API_KEY_FILE, \
          --api-key, or api_key in config.toml"
     )]
-    Authentication,
+    Authentication(#[source] ApiError),
 
     /// Radarr refused the request with HTTP 403.
     #[error("Radarr refused access to this resource (HTTP 403)")]
-    Forbidden,
+    Forbidden(#[source] ApiError),
 
     /// A typed by-id request found no resource.
     #[error("{kind} {id} not found.")]
@@ -396,6 +402,9 @@ pub enum Error {
         kind: &'static str,
         /// Requested resource id.
         id: String,
+        /// Radarr's answer.
+        #[source]
+        response: ApiError,
     },
 
     /// The API returned a non-success status not covered by another variant.
@@ -409,6 +418,9 @@ pub enum Error {
     RateLimited {
         /// Duration to wait before retrying.
         retry_after: Duration,
+        /// Radarr's answer.
+        #[source]
+        response: ApiError,
     },
 
     /// A caller-provided argument was rejected before the request it guards was sent.
@@ -526,6 +538,33 @@ impl Error {
             || matches!(self, Error::Api(api) if api.status() == 404)
     }
 
+    /// Returns the unsuccessful response behind this error: its status and its
+    /// body, as Radarr sent it.
+    ///
+    /// `None` when no such response arrived. An [`Error::PartialBulkDelete`]
+    /// returns the one that stopped it.
+    pub fn response(&self) -> Option<&ApiError> {
+        match self {
+            Self::Redirected { response, .. }
+            | Self::Authentication(response)
+            | Self::Forbidden(response)
+            | Self::NotFound { response, .. }
+            | Self::Api(response)
+            | Self::RateLimited { response, .. } => Some(response),
+            Self::PartialBulkDelete { source, .. } => source.response(),
+            Self::Http(_)
+            | Self::Timeout { .. }
+            | Self::InvalidInput { .. }
+            | Self::Deserialization { .. }
+            | Self::Cancelled
+            | Self::Config(_)
+            | Self::Io(_)
+            | Self::MissingApiKey
+            | Self::Refused { .. }
+            | Self::Unmatched { .. } => None,
+        }
+    }
+
     /// Returns true when a failed request may still have reached Radarr.
     ///
     /// That is a request or transfer timeout, or a transport failure after
@@ -539,8 +578,8 @@ impl Error {
             Self::Http(error) => !error.is_connect() && !error.is_builder(),
             Self::PartialBulkDelete { source, .. } => source.outcome_unknown(),
             Self::Redirected { .. }
-            | Self::Authentication
-            | Self::Forbidden
+            | Self::Authentication(_)
+            | Self::Forbidden(_)
             | Self::NotFound { .. }
             | Self::Api(_)
             | Self::RateLimited { .. }
@@ -560,7 +599,8 @@ impl Error {
     /// It never holds the request URL or serde text, and it leaves out the
     /// error's [`source()`](std::error::Error::source). An [`Error::Api`] shows
     /// Radarr's own message, or the whole response body when that holds none; a
-    /// validation body can echo submitted secrets. A transport failure names its
+    /// validation body can echo submitted secrets. The response of any other
+    /// error is left to [`response()`](Self::response). A transport failure names its
     /// cause when it is a known one, such as "connection refused", "connection
     /// closed early", "TLS handshake failed" or "DNS lookup failed".
     pub fn public_message(&self) -> Cow<'_, str> {
@@ -569,11 +609,13 @@ impl Error {
                 Some(cause) => Cow::Owned(format!("HTTP transport error: {cause}")),
                 None => Cow::Borrowed("HTTP transport error"),
             },
-            Self::Redirected { status, .. } => Cow::Owned(redirected_without_location(*status)),
+            Self::Redirected { response, .. } => {
+                Cow::Owned(redirected_without_location(response.status()))
+            }
             Self::Io(error) => Cow::Owned(format!("I/O error ({})", error.kind())),
             Self::Timeout { .. }
-            | Self::Authentication
-            | Self::Forbidden
+            | Self::Authentication(_)
+            | Self::Forbidden(_)
             | Self::NotFound { .. }
             | Self::Api(_)
             | Self::RateLimited { .. }
@@ -632,7 +674,7 @@ mod tests {
 
     use reqwest::StatusCode;
 
-    use super::{ConfigError, DeserializationError, Error, TimeoutKind, cause_name};
+    use super::{ApiError, ConfigError, DeserializationError, Error, TimeoutKind, cause_name};
     use crate::client::error_body::body_error;
     use crate::models::MovieFileId;
 
@@ -840,7 +882,7 @@ mod tests {
         assert!(timeout(TimeoutKind::Request).outcome_unknown());
         assert!(timeout(TimeoutKind::Transfer).outcome_unknown());
         assert!(!timeout(TimeoutKind::Connect).outcome_unknown());
-        assert!(!Error::Authentication.outcome_unknown());
+        assert!(!Error::Authentication(ApiError::new(401, "")).outcome_unknown());
         assert!(!Error::Cancelled.outcome_unknown());
         assert!(!api_error(500, "boom").outcome_unknown());
     }
@@ -859,8 +901,8 @@ mod tests {
     #[test]
     fn public_message_drops_the_redirect_location_and_serde_text() {
         let redirected = Error::Redirected {
-            status: 301,
             location: Some("https://proxy.example/radarr/".into()),
+            response: ApiError::new(301, "Moved to https://proxy.example/radarr/?apikey=x"),
         };
         assert_eq!(
             redirected.public_message(),

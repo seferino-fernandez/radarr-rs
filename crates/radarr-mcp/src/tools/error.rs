@@ -54,12 +54,14 @@ pub(super) fn render(error: &Error) -> String {
     if matches!(error, Error::Cancelled) {
         return CANCELLED.to_owned();
     }
-    let message = if let Error::Api(api) = error {
-        api_message(api)
-    } else if let Error::Http(_) = error {
-        transport_message(error)
-    } else {
-        error.public_message().into_owned()
+    let message = match (error, error.response()) {
+        (Error::Api(api), _) => api_message(api),
+        (Error::Http(_), _) => transport_message(error),
+        // Radarr's words come last, so that a cut leaves out them and not ours.
+        (_, Some(response)) if !response.message().trim().is_empty() => {
+            format!("{}; {}", error.public_message(), api_message(response))
+        }
+        _ => error.public_message().into_owned(),
     };
     if error.is_not_found() {
         format!("{NOT_FOUND}{message}")
@@ -163,7 +165,7 @@ fn joined(messages: impl Iterator<Item = Option<String>>) -> Option<String> {
 mod tests {
     use radarr_catalog::Failure;
     use radarr_core::testing::Canned;
-    use radarr_core::{Error, Method, RadarrClient, SecretString};
+    use radarr_core::{ApiError, Error, Method, RadarrClient, SecretString};
     use serde_json::json;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
@@ -309,13 +311,46 @@ mod tests {
 
     #[tokio::test]
     async fn not_found_is_marked_for_the_list_tool_hint() {
-        let typed = render(&Error::NotFound {
-            kind: "Tag",
-            id: "5".into(),
-        });
-        assert_eq!(typed, "not_found: Tag 5 not found.");
+        let typed = |body: &str| {
+            render(&Error::NotFound {
+                kind: "Tag",
+                id: "5".into(),
+                response: ApiError::new(404, body),
+            })
+        };
+        assert_eq!(typed(""), "not_found: Tag 5 not found.");
+        assert_eq!(
+            typed(r#"{"message":"NotFound"}"#),
+            "not_found: Tag 5 not found.; API error (404): NotFound"
+        );
         let api = render(&api_error(404, "").await);
         assert_eq!(api, "not_found: API error (404)");
+    }
+
+    #[tokio::test]
+    async fn an_error_with_advice_of_our_own_ends_with_what_radarr_said() {
+        for (status, body, expected) in [
+            (
+                401,
+                r#"{"error":"Unauthorized"}"#,
+                "API error (401): Unauthorized",
+            ),
+            (
+                403,
+                "blocked by the proxy",
+                "API error (403): blocked by the proxy",
+            ),
+            (
+                429,
+                r#"{"message":"slow down"}"#,
+                "API error (429): slow down",
+            ),
+            (302, "Found: /login", "API error (302): Found: /login"),
+        ] {
+            let error = api_error(status, body).await;
+            let message = render(&error);
+            assert_eq!(message, format!("{}; {expected}", error.public_message()));
+        }
     }
 
     #[test]
@@ -408,8 +443,8 @@ mod tests {
     #[test]
     fn a_redirect_names_the_setting_to_change_but_not_its_target() {
         let message = render(&Error::Redirected {
-            status: 302,
             location: Some("https://proxy.example/radarr/".to_owned()),
+            response: ApiError::new(302, ""),
         });
         assert_eq!(
             message,

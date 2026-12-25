@@ -179,8 +179,8 @@ covers every flag.
 
 An error prints `radarr: <message>`, then each cause once on its own line as
 `  caused by: <cause>`. Messages never carry the request URL. For an error
-response they show Radarr's own message or, when it gives none, the whole response
-body.
+response the message or its cause shows what Radarr said: its own message or, when
+it gives none, the whole response body.
 
 ### Receipts
 
