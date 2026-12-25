@@ -149,6 +149,32 @@ async fn provider_testall_parses_null_failures_severity_and_is_warning() {
 }
 
 #[tokio::test]
+async fn provider_testall_results_survive_a_failed_name_lookup() {
+    let (server, client) = common::server();
+    server.respond(
+        Method::POST,
+        "/api/v3/downloadclient/testall",
+        Canned::json(&serde_json::json!([{"id": 1, "isValid": true}])),
+    );
+    server.respond(Method::GET, "/api/v3/downloadclient", Canned::status(503));
+
+    let results = client
+        .providers::<DownloadClient>()
+        .test_all()
+        .await
+        .unwrap();
+    assert_eq!(
+        results,
+        [radarr_core::client::ProviderTestAllResult {
+            id: common::id(1),
+            name: String::new(),
+            is_valid: true,
+            validation_failures: vec![],
+        }]
+    );
+}
+
+#[tokio::test]
 async fn provider_testall_reads_is_warning_from_custom_state() {
     let (server, client) = common::server();
     server.respond(
