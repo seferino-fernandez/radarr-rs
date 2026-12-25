@@ -4,7 +4,7 @@ use radarr_core::testing::Canned;
 use radarr_core::{Error, Method, models};
 
 #[tokio::test]
-async fn system_status_sends_api_key_and_parses() {
+async fn system_status_get_parses() {
     let (server, client) = common::server();
     server.respond(
         Method::GET,
