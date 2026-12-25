@@ -48,9 +48,28 @@ pub(crate) struct Entry {
     pub(crate) read_only: bool,
     /// Decodes its arguments and builds the call.
     pub(crate) prepare: Prepare,
-    /// The tool that lists what this tool reads or changes, named in a
-    /// not-found error and in an oversized change.
+    /// The tool that lists what this tool reads or changes.
     pub(crate) list_tool: Option<&'static str>,
+}
+
+impl Entry {
+    /// The other tool that lists the ids this tool takes, if it takes any.
+    pub(super) fn id_source(&self) -> Option<&'static str> {
+        let name = self.tool.name.as_ref();
+        let noun = noun(name)?;
+        let ids = [
+            "id".to_owned(),
+            "ids".to_owned(),
+            format!("{noun}_id"),
+            format!("{noun}_ids"),
+        ];
+        let takes_id = self
+            .declared_keys
+            .iter()
+            .any(|key| ids.iter().any(|id| **id == **key));
+        self.list_tool
+            .filter(|list_tool| takes_id && *list_tool != name)
+    }
 }
 
 /// The entry table and the advertised tool lists.
@@ -180,16 +199,26 @@ fn prepare<'a, O: McpOperation>(
     Ok(Prepared { call, question })
 }
 
-/// The list tool for the noun of tool `name` (`radarr_<verb>_<noun>` or
-/// `radarr_bulk_<verb>_<noun>`), when one is registered: `radarr_get_movie_file` lists with
-/// `radarr_list_movie_files`, `radarr_delete_delay_profile` with
-/// `radarr_list_delay_profiles`.
-fn list_tool(name: &str, names: &[&'static str]) -> Option<&'static str> {
+/// What tool `name` acts on: the noun of `radarr_<verb>_<noun>` or
+/// `radarr_bulk_<verb>_<noun>`, without the `_item` or `_items` that names an
+/// entry of the queue, the history or the blocklist.
+fn noun(name: &str) -> Option<&str> {
     let action = name.strip_prefix("radarr_")?;
     let (_verb, noun) = action
         .strip_prefix("bulk_")
         .unwrap_or(action)
         .split_once('_')?;
+    let entries = noun
+        .strip_suffix("_items")
+        .or_else(|| noun.strip_suffix("_item"));
+    Some(entries.unwrap_or(noun))
+}
+
+/// The list tool for the noun of tool `name`, when one is registered:
+/// `radarr_get_movie_file` lists with `radarr_list_movie_files`,
+/// `radarr_delete_delay_profile` with `radarr_list_delay_profiles`.
+fn list_tool(name: &str, names: &[&'static str]) -> Option<&'static str> {
+    let noun = noun(name)?;
     let candidates = [
         format!("radarr_list_{noun}s"),
         noun.strip_suffix('y')
@@ -275,7 +304,7 @@ mod tests {
                 "radarr_get_quality_definition",
                 Some("radarr_list_quality_definitions"),
             ),
-            ("radarr_retry_history", Some("radarr_list_history")),
+            ("radarr_retry_history_item", Some("radarr_list_history")),
             ("radarr_bulk_edit_movies", Some("radarr_list_movies")),
             (
                 "radarr_bulk_delete_movie_files",

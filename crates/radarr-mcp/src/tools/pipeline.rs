@@ -101,13 +101,12 @@ impl AppTools {
     /// replaces a result over the budget.
     pub(super) fn finish(&self, entry: &Entry, mut result: CallToolResult) -> CallToolResult {
         if result.is_error == Some(true) {
-            let list_tool = entry.list_tool;
             if let Some(ContentBlock::Text(text)) = result.content.first_mut()
                 && text.text.starts_with(NOT_FOUND)
+                && let Some(list_tool) = entry.id_source()
             {
                 text.text.push_str("; find valid ids with ");
-                text.text
-                    .push_str(list_tool.unwrap_or("the matching list tool"));
+                text.text.push_str(list_tool);
             }
         } else if result
             .structured_content
@@ -503,18 +502,43 @@ mod tests {
     }
 
     #[test]
-    fn a_not_found_error_names_the_list_tool() {
-        let finished = finish(
-            &tools(),
-            "radarr_get_movie",
-            error("not_found: Movie 7 not found."),
-        );
+    fn a_not_found_error_names_the_tool_that_lists_the_ids_it_takes() {
+        let hinted = |name| {
+            let finished = finish(&tools(), name, error("not_found: gone"));
+            finished.content[0].as_text().unwrap().text.clone()
+        };
+        for (name, list_tool) in [
+            ("radarr_get_movie", "radarr_list_movies"),
+            ("radarr_refresh_movie", "radarr_list_movies"),
+            ("radarr_search_movie", "radarr_list_movies"),
+            ("radarr_bulk_delete_movie_files", "radarr_list_movie_files"),
+            ("radarr_remove_queue_items", "radarr_list_queue"),
+            ("radarr_remove_blocklist_item", "radarr_list_blocklist"),
+        ] {
+            assert_eq!(
+                hinted(name),
+                format!("not_found: gone; find valid ids with {list_tool}")
+            );
+        }
+        for name in [
+            "radarr_list_movies",
+            "radarr_list_movie_files",
+            "radarr_add_movie",
+            "radarr_create_tag",
+            "radarr_get_naming_config_examples",
+            "radarr_ping_server",
+        ] {
+            assert_eq!(hinted(name), "not_found: gone", "{name}");
+        }
+    }
+
+    #[test]
+    fn another_error_gets_no_hint() {
+        let finished = finish(&tools(), "radarr_get_movie", error("API error (500)"));
         assert_eq!(
             finished.content[0].as_text().unwrap().text,
-            "not_found: Movie 7 not found.; find valid ids with radarr_list_movies"
+            "API error (500)"
         );
-        let other = finish(&tools(), "radarr_get_movie", error("API error (500)"));
-        assert_eq!(other.content[0].as_text().unwrap().text, "API error (500)");
     }
 
     #[test]
