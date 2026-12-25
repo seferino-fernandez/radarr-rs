@@ -322,7 +322,8 @@ impl Movies<'_> {
             .await
     }
 
-    /// `GET /api/v3/alttitle`: lists the alternative titles of one movie.
+    /// `GET /api/v3/alttitle`: lists the alternative titles of one movie,
+    /// or of every movie when the scope names none.
     pub async fn alternative_titles(
         &self,
         movie: impl Into<MovieScope>,
@@ -349,7 +350,8 @@ impl Movies<'_> {
             .await
     }
 
-    /// `GET /api/v3/credit`: lists the cast and crew of one movie.
+    /// `GET /api/v3/credit`: lists the cast and crew of one movie, or of
+    /// every movie when the scope names none.
     pub async fn credits(
         &self,
         movie: impl Into<MovieScope>,

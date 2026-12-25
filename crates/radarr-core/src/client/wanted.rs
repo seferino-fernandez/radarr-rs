@@ -25,13 +25,14 @@ handle! {
 /// Filters for [`Wanted::missing`] and [`Wanted::cutoff`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct WantedQuery {
-    /// `monitored` filter; Radarr's default applies when `None`.
+    /// Only monitored (`true`) or unmonitored (`false`) movies; with `None`,
+    /// Radarr lists only monitored ones.
     pub monitored: Option<bool>,
 }
 
 impl Wanted<'_> {
-    /// `GET /api/v3/wanted/missing`: returns one page of monitored movies with
-    /// no file.
+    /// `GET /api/v3/wanted/missing`: returns one page of movies without a
+    /// file.
     pub async fn missing(
         &self,
         paging: Paging,

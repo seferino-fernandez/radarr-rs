@@ -25,13 +25,17 @@ handle! {
 /// Filters candidates returned by [`ManualImport::list`].
 #[derive(Clone, Debug, Default)]
 pub struct ManualImportQuery {
-    /// Folder to scan for importable files.
+    /// Folder to scan for importable files. Radarr ignores it next to a
+    /// `download_id` or a `movie_id`.
     pub folder: Option<String>,
-    /// Download-client download id to scope candidates to.
+    /// The download's id in its download client; Radarr scans the download's
+    /// output folder.
     pub download_id: Option<String>,
-    /// Movie id to scope candidates to.
+    /// Movie to list candidates for. Without a `download_id`, Radarr scans
+    /// the movie's own folder.
     pub movie_id: Option<models::MovieId>,
-    /// Whether to filter out files already imported.
+    /// Whether to filter out files already imported. Radarr ignores it when
+    /// it scans a movie's own folder.
     pub filter_existing_files: Option<bool>,
 }
 
