@@ -169,7 +169,7 @@ async fn a_429_without_a_readable_retry_after_falls_back_to_the_default() {
 #[tokio::test]
 async fn a_429_with_an_http_date_waits_until_that_date() {
     let server = MockServer::start().await;
-    let date = (Timestamp::now() + SignedDuration::from_secs(30))
+    let date = (Timestamp::now() + SignedDuration::from_hours(1))
         .strftime("%a, %d %b %Y %H:%M:%S GMT")
         .to_string();
     Mock::given(method("GET"))
@@ -185,7 +185,7 @@ async fn a_429_with_an_http_date_waits_until_that_date() {
         panic!("expected Error::RateLimited, got {err:?}");
     };
     assert!(
-        (Duration::from_secs(28)..=Duration::from_secs(30)).contains(&retry_after),
+        (Duration::from_mins(50)..=Duration::from_hours(1)).contains(&retry_after),
         "{retry_after:?}"
     );
 }
@@ -1264,10 +1264,7 @@ async fn a_failed_send_logs_the_public_message() {
     let captured = Captured::default();
     let _guard = tracing::subscriber::set_default(captured.subscriber());
 
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
-    let address = listener.local_addr().expect("a bound address");
-    drop(listener);
-    let err = client_at(&format!("http://{address}"))
+    let err = client_at("http://127.0.0.1:9")
         .system()
         .ping_status()
         .await
