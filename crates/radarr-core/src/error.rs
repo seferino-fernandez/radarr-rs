@@ -12,8 +12,8 @@ use std::time::Duration;
 use serde_json::error::Category;
 use thiserror::Error;
 
-/// Retry-after used for a 429 whose `Retry-After` header is missing or is not
-/// delta-seconds.
+/// Retry-after used for a 429 whose `Retry-After` header is missing or is
+/// neither delta-seconds nor an HTTP date.
 pub(crate) const DEFAULT_RETRY_AFTER_SECS: u64 = 60;
 
 /// Kept text for a serde data error whose wording could carry body values.
@@ -118,7 +118,9 @@ fn redirected_without_location(status: u16) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TimeoutKind {
-    /// Opening the connection took longer than 10 seconds.
+    /// Opening the connection, from the name lookup to the TLS handshake, took
+    /// longer than 10 seconds, or than the connect timeout of a client passed to
+    /// [`http_client`](crate::client::RadarrClientBuilder::http_client).
     Connect,
     /// An ordinary request ran past
     /// [`HttpConfig::timeout`](crate::config::HttpConfig::timeout).
@@ -522,9 +524,10 @@ impl Error {
 
     /// Returns text safe to show a CLI user or an MCP client.
     ///
-    /// It never holds a URL, a response body beyond the [`ApiError`]
-    /// message, or serde text, and it leaves out the error's
-    /// [`source()`](std::error::Error::source). A transport failure names its
+    /// It never holds the request URL or serde text, and it leaves out the
+    /// error's [`source()`](std::error::Error::source). An [`Error::Api`] shows
+    /// Radarr's own message, or the whole response body when that holds none; a
+    /// validation body can echo submitted secrets. A transport failure names its
     /// cause when it is a known one, such as "connection refused", "connection
     /// closed early", "TLS handshake failed" or "DNS lookup failed".
     pub fn public_message(&self) -> Cow<'_, str> {

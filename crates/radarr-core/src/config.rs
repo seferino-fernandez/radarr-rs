@@ -92,7 +92,10 @@ pub struct LogConfig {
 
 /// Time limits the HTTP transport applies to each request.
 ///
-/// Opening a connection is always limited to 10 seconds.
+/// Opening a connection, from the name lookup to the TLS handshake, has its
+/// own limit of 10 seconds. A client passed to
+/// [`http_client`](crate::client::RadarrClientBuilder::http_client) uses its
+/// own connect timeout instead.
 #[derive(Debug, Clone)]
 pub struct HttpConfig {
     /// Limit for an ordinary request, from sending it to reading its body.

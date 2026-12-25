@@ -6,7 +6,8 @@
 //!
 //! [`env_non_empty`] treats an empty value as unset, and
 //! [`env_non_empty_u64`] also parses it as a `u64`. Every `RADARR_*` variable
-//! is read this way.
+//! is read this way except `RADARR_API_KEY` and `RADARR_API_KEY_FILE`: a blank
+//! value there is an error, so it cannot fall back to another key.
 
 use std::collections::HashMap;
 
