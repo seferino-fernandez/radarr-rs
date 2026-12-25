@@ -49,8 +49,9 @@ impl ConfirmDestructive {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct McpConfig {
-    /// Maximum serialized size (bytes) of a tool result. Results exceeding this
-    /// are replaced with a bounded `response_too_large` error.
+    /// Maximum serialized size (bytes) of a tool result. A larger result is
+    /// replaced with a `response_too_large` error, and a larger error is cut to
+    /// fit.
     pub max_response_bytes: usize,
     /// Whether destructive tools ask the client for confirmation first.
     pub confirm_destructive: ConfirmDestructive,

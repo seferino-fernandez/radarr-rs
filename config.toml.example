@@ -36,7 +36,8 @@ base_url = "http://localhost:7878"
 # read_only = false
 
 # Largest serialized tool result in bytes; a larger one is replaced with a
-# response_too_large tool error. Env: RADARR_MCP_MAX_RESPONSE_BYTES
+# response_too_large tool error, and a larger error is cut to fit.
+# Env: RADARR_MCP_MAX_RESPONSE_BYTES
 # max_response_bytes = 65536
 
 # Confirmation before destructive tools: auto (ask clients that support form

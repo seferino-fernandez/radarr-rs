@@ -71,18 +71,20 @@ its end. A cancelled call gets no reply, so list to see what it changed.
 A failed call is a tool error with the error's public message and, for an error
 response from Radarr, what Radarr said: `field: reason` for each field it
 refused, else its `message`, `detail`, `error` or `title` text, else the whole
-response body. It never carries a cause chain. A 404 on a tool that takes an id
+response body. A failed connection names its cause. It never carries a whole
+cause chain. A 404 on a tool that takes an id
 starts with `not_found:` and names the tool that lists valid ids, if there is
 one.
 
 A result larger than `max_response_bytes` (default 65536, measured over the whole
 result) becomes a tool error that fits the limit:
 
-- A read becomes `response_too_large` with both sizes, and suggests a smaller
-  `page_size` or `verbose: false` when the tool takes them.
+- A read becomes `response_too_large` with both sizes, and names the arguments
+  that narrow it, if the tool takes any: a smaller `page_size` or `tail`,
+  `verbose: false`, or a filter such as `movie_id`.
 - A change that succeeded becomes `response_too_large` and says that the change
-  was applied and must not be repeated, with both sizes and the list tool that
-  shows the result, if there is one.
+  was applied and must not be repeated, with both sizes and the tool that shows
+  the result, if there is one. A provider test says instead that the test ran.
 - An error keeps the start of its text and ends with `[cut]`.
 
 A very small limit gets a shorter message, and one near the smallest possible
@@ -127,8 +129,8 @@ Use `radarr_browse_filesystem` to find a path on the Radarr host before adding a
 Every tool comes from the shared operation catalogue. Titles are sentence case,
 annotations come from each operation's safety policy, and every tool advertises
 an output schema. Tools with a `verbose` argument return compact summaries unless
-it is true; other lists return whole records. Paged lists take `page` (from 1)
-and `page_size` (1 to 100, default 25).
+it is true, and `radarr_bulk_edit_providers` always does; other lists return whole
+records. Paged lists take `page` (from 1) and `page_size` (1 to 100, default 25).
 
 ### Movies
 
@@ -465,7 +467,7 @@ can configure host-side execution.
 The server logs at `info` by default. `-v`/`--verbose` logs at debug, `-vv` or
 more at trace, and `-q`/`--quiet` silences the log. Level precedence, highest first:
 
-`RUST_LOG` (unless blank), then `-v`/`-q` (when passed), then `RADARR_LOG_LEVEL` / config `log.level`, then the default (`info`)
+`RUST_LOG` (unless it is blank or does not parse), then `-v`/`-q` (when passed), then `RADARR_LOG_LEVEL` / config `log.level`, then the default (`info`)
 
 At any of these levels the MCP protocol library, `rmcp`, logs at debug or quieter,
 because its trace events hold whole requests and results, secrets included. Only

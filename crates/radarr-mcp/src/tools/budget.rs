@@ -1,6 +1,7 @@
 //! Bounds the serialized size of a whole tool result.
 
 use rmcp::model::CallToolResult;
+use serde_json::Value;
 
 use super::catalog::Entry;
 use super::error::tool_error;
@@ -31,6 +32,9 @@ impl std::io::Write for ByteCount {
 /// Starts the text of a successful result replaced for its size.
 const TOO_LARGE: &str = "response_too_large";
 
+/// The tool that tests one provider.
+const TEST_ONE: &str = "radarr_test_provider";
+
 /// Ends an error text cut to fit.
 const CUT: &str = " [cut]";
 
@@ -44,9 +48,10 @@ pub(super) fn serialized_len(value: &impl serde::Serialize) -> Option<usize> {
 /// Replaces a `result` of tool `entry` larger than `max_bytes` with a tool
 /// error that fits, so the agent never mistakes the diagnostic for data.
 ///
-/// The error of a read says how to narrow the call, and the error of a change
-/// that the change was applied. An error keeps the start of its text. A limit
-/// too small for a message gets a shorter one, then an error without content.
+/// The error of a read says how to narrow the call, the error of a change that
+/// the change was applied, and the error of a provider test that the test ran.
+/// An error keeps the start of its text. A limit too small for a message gets a
+/// shorter one, then an error without content.
 pub(super) fn enforce_response_budget(
     entry: &Entry,
     result: CallToolResult,
@@ -62,6 +67,8 @@ pub(super) fn enforce_response_budget(
         cut_error(&result, max_bytes).into_iter().collect()
     } else if entry.read_only {
         too_large_read(entry, size, max_bytes)
+    } else if entry.tool.name.starts_with("radarr_test_") {
+        too_large_test(entry, size, max_bytes)
     } else {
         too_large_change(entry, size, max_bytes)
     };
@@ -72,18 +79,92 @@ pub(super) fn enforce_response_budget(
         .unwrap_or_else(|| CallToolResult::error(Vec::new()))
 }
 
-/// What to say, the longest message first, when a read is `size` bytes. It
-/// names only the narrowing arguments the tool declares.
+/// What to say, the longest message first, when a read is `size` bytes.
 fn too_large_read(entry: &Entry, size: usize, max_bytes: usize) -> Vec<String> {
-    let declares = |name: &str| entry.declared_keys.iter().any(|key| **key == *name);
-    let advice = match (declares("page_size"), declares("verbose")) {
-        (true, true) => "; narrow the call with a smaller page_size or verbose: false",
-        (true, false) => "; narrow the call with a smaller page_size",
-        (false, true) => "; narrow the call with verbose: false",
-        (false, false) => "",
-    };
+    let advice =
+        narrowing(entry).map_or_default(|arguments| format!("; narrow the call with {arguments}"));
     vec![
         format!("{TOO_LARGE}: the result is {size} bytes, over the {max_bytes}-byte limit{advice}"),
+        format!("{TOO_LARGE}{advice}"),
+        TOO_LARGE.to_owned(),
+    ]
+}
+
+/// The optional arguments of a read that leave records out of its result.
+const FILTERS: [&str; 19] = [
+    "download_id",
+    "end",
+    "event_type",
+    "folder",
+    "implementation",
+    "level",
+    "monitored",
+    "movie_file_ids",
+    "movie_id",
+    "movie_ids",
+    "movie_metadata_id",
+    "name",
+    "path",
+    "protocol",
+    "start",
+    "status",
+    "tags",
+    "tmdb_id",
+    "trigger",
+];
+
+/// The arguments of the read `entry` that make its result smaller, or `None`
+/// when it takes none.
+fn narrowing(entry: &Entry) -> Option<String> {
+    let required: Vec<&str> = entry
+        .tool
+        .input_schema
+        .get("required")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let filters: Vec<&str> = entry
+        .declared_keys
+        .iter()
+        .map(AsRef::as_ref)
+        .filter(|key| FILTERS.contains(key) && !required.contains(key))
+        .collect();
+    let declares = |name: &str| entry.declared_keys.iter().any(|key| **key == *name);
+    let ways: Vec<String> = [
+        declares("page_size").then(|| "a smaller page_size".to_owned()),
+        declares("tail").then(|| "a smaller tail".to_owned()),
+        declares("verbose").then(|| "verbose: false".to_owned()),
+        required
+            .contains(&"movie_ids")
+            .then(|| "fewer movie_ids".to_owned()),
+        (!filters.is_empty()).then(|| format!("a filter ({})", filters.join(", "))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let (last, others) = ways.split_last()?;
+    if others.is_empty() {
+        return Some(last.clone());
+    }
+    Some(format!("{} or {last}", others.join(", ")))
+}
+
+/// What to say, the longest message first, when the result of a provider test
+/// is `size` bytes. The test ran, and it changed nothing.
+fn too_large_test(entry: &Entry, size: usize, max_bytes: usize) -> Vec<String> {
+    let advice = if entry.tool.name == TEST_ONE {
+        String::new()
+    } else {
+        format!("; test one provider at a time with {TEST_ONE}")
+    };
+    vec![
+        format!(
+            "{TOO_LARGE}: the test ran; its result is {size} bytes, over the {max_bytes}-byte \
+             limit{advice}"
+        ),
+        format!("{TOO_LARGE}: the test ran"),
         TOO_LARGE.to_owned(),
     ]
 }
@@ -176,7 +257,7 @@ mod tests {
         let replacing_allocated = replacing.change().bytes_allocated;
         assert!(text(&replaced).starts_with("response_too_large"));
         assert!(
-            replacing_allocated < 1024,
+            replacing_allocated < 4096,
             "replacing a {size}-byte result allocated {replacing_allocated} bytes"
         );
     }
@@ -203,15 +284,31 @@ mod tests {
         for (tool, advice) in [
             (
                 "radarr_list_movies",
-                "; narrow the call with a smaller page_size or verbose: false",
+                "; narrow the call with a smaller page_size, verbose: false or a filter (tmdb_id)",
             ),
             (
                 "radarr_list_logs",
-                "; narrow the call with a smaller page_size",
+                "; narrow the call with a smaller page_size or a filter (level)",
             ),
             (
-                "radarr_list_collections",
+                "radarr_list_providers",
                 "; narrow the call with verbose: false",
+            ),
+            (
+                "radarr_list_movie_credits",
+                "; narrow the call with a filter (movie_id, movie_metadata_id)",
+            ),
+            (
+                "radarr_preview_movie_rename",
+                "; narrow the call with fewer movie_ids",
+            ),
+            (
+                "radarr_list_movie_files",
+                "; narrow the call with verbose: false or a filter (movie_file_ids, movie_ids)",
+            ),
+            (
+                "radarr_get_log_file",
+                "; narrow the call with a smaller tail",
             ),
             ("radarr_get_movie", ""),
         ] {
@@ -235,7 +332,23 @@ mod tests {
                 "radarr_update_tag",
                 "; check the change with radarr_list_tags",
             ),
-            ("radarr_set_host_config", ""),
+            (
+                "radarr_create_import_list_movies",
+                "; check the change with radarr_list_movies",
+            ),
+            (
+                "radarr_set_movie_monitored",
+                "; check the change with radarr_list_movies",
+            ),
+            (
+                "radarr_set_config",
+                "; check the change with radarr_get_config",
+            ),
+            (
+                "radarr_set_host_config",
+                "; check the change with radarr_get_config",
+            ),
+            ("radarr_restart_server", ""),
         ] {
             assert_eq!(
                 oversized(tool),
@@ -244,6 +357,22 @@ mod tests {
                      result is 300 bytes, over the 299-byte limit{check}"
                 )
             );
+        }
+    }
+
+    #[test]
+    fn an_oversized_test_says_that_it_ran_and_not_that_it_changed_anything() {
+        assert_eq!(
+            oversized("radarr_test_all_providers"),
+            "response_too_large: the test ran; its result is 300 bytes, over the 299-byte limit; \
+             test one provider at a time with radarr_test_provider"
+        );
+        let original = CallToolResult::structured(serde_json::json!({ "blob": "x".repeat(400) }));
+        let results = under_every_limit("radarr_test_all_providers", &original);
+        let texts = texts(&results);
+        assert_eq!(texts.first(), Some(&"response_too_large"));
+        for text in texts {
+            assert!(!text.contains("applied"), "{text}");
         }
     }
 

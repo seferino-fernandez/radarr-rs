@@ -83,7 +83,8 @@ what a call will do from its parameters.
   paged lists, and a tool result with an output schema. Lists are
   `Items { items, count, page, page_size, total_records }`. Operations with a
   `verbose` argument return compact views (`views::MovieSummary` and the like)
-  unless it is true; other lists hold whole records.
+  unless it is true, and the bulk edit of providers always does; other lists hold
+  whole records.
 
 Without either feature the crate depends on neither clap nor schemars.
 

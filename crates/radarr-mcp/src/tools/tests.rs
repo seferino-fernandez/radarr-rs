@@ -318,6 +318,26 @@ async fn an_unknown_implementation_names_the_ones_radarr_has() {
 }
 
 #[tokio::test]
+async fn an_implementation_with_several_templates_is_an_error_naming_them() {
+    let server = Radarr::new();
+    server.respond(
+        Method::GET,
+        "/api/v3/indexer/schema",
+        Canned::json(&json!([{"implementation": "Newznab"}, {"implementation": "newznab"}])),
+    );
+    let tools = tools_for(&server);
+
+    let arguments = json!({"kind": "indexer", "implementation": "Newznab"});
+    let result = call(&tools, "radarr_get_provider_schema", arguments).await;
+
+    assert_eq!(result.is_error, Some(true));
+    assert_eq!(
+        text(&result),
+        "2 indexer templates match \"Newznab\": Newznab, newznab"
+    );
+}
+
+#[tokio::test]
 async fn a_ping_answered_with_an_error_is_a_result() {
     let server = Radarr::new();
     server.respond(Method::GET, "/ping", Canned::status(503));

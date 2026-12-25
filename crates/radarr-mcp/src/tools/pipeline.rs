@@ -569,13 +569,22 @@ mod tests {
 
     #[test]
     fn out_of_range_paging_is_refused_before_anything_runs() {
-        for arguments in [json!({"page": 0}), json!({"page_size": 101})] {
+        for (arguments, expected) in [
+            (
+                json!({"page": 0}),
+                "invalid_arguments: page: page starts at 1",
+            ),
+            (
+                json!({"page_size": 101}),
+                "invalid_arguments: page_size: page_size must be between 1 and 100",
+            ),
+        ] {
             let message = refusal(admit(
                 &tools(),
                 &call("radarr_list_history", arguments),
                 ConfirmationChannel::Mrtr,
             ));
-            assert!(message.starts_with("invalid_arguments: page"), "{message}");
+            assert_eq!(message, expected);
         }
     }
 
@@ -598,6 +607,7 @@ mod tests {
             ("radarr_get_movie", "radarr_list_movies"),
             ("radarr_refresh_movie", "radarr_list_movies"),
             ("radarr_search_movie", "radarr_list_movies"),
+            ("radarr_set_movie_monitored", "radarr_list_movies"),
             ("radarr_bulk_delete_movie_files", "radarr_list_movie_files"),
             ("radarr_remove_queue_items", "radarr_list_queue"),
             ("radarr_remove_blocklist_item", "radarr_list_blocklist"),
@@ -614,6 +624,7 @@ mod tests {
             "radarr_create_tag",
             "radarr_get_naming_config_examples",
             "radarr_ping_server",
+            "radarr_set_config",
         ] {
             assert_eq!(hinted(name), "not_found: gone", "{name}");
         }

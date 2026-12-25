@@ -1,5 +1,8 @@
 //! The text of a failed tool call: the core error's public message, what
-//! Radarr said, and a next step, never a cause chain or serde text.
+//! Radarr said or why the connection failed, and a next step, never a whole
+//! cause chain or serde text.
+
+use std::error::Error as _;
 
 use radarr_catalog::Failure;
 use radarr_core::{ApiError, Error};
@@ -41,19 +44,20 @@ pub(super) fn render(error: &Error) -> String {
         source,
     } = error
     {
+        // The reason comes first, so that a cut leaves out ids and not the reason.
         return format!(
-            "bulk delete failed after deleting ids {:?}: {}",
-            deleted_ids.iter().map(|id| id.get()).collect::<Vec<_>>(),
-            render(source)
+            "bulk delete failed: {}; it had already deleted ids {:?}",
+            render(source),
+            deleted_ids.iter().map(|id| id.get()).collect::<Vec<_>>()
         );
     }
     if matches!(error, Error::Cancelled) {
         return CANCELLED.to_owned();
     }
-    let message = if let Error::Api(api) = error {
-        api_message(api)
-    } else {
-        error.public_message().into_owned()
+    let message = match error {
+        Error::Api(api) => api_message(api),
+        Error::Http(_) => transport_message(error),
+        _ => error.public_message().into_owned(),
     };
     if error.is_not_found() {
         format!("{NOT_FOUND}{message}")
@@ -61,6 +65,19 @@ pub(super) fn render(error: &Error) -> String {
         format!("{message}; the request may have reached Radarr, so list before retrying")
     } else {
         message
+    }
+}
+
+/// The public message of a transport failure, which names its cause; for a
+/// cause core has no name for, the innermost one in the HTTP library's words.
+/// Core has already removed the URL from it.
+fn transport_message(error: &Error) -> String {
+    let message = error.public_message();
+    let unnamed = message == error.to_string();
+    let innermost = std::iter::successors(error.source(), |&cause| cause.source()).last();
+    match innermost {
+        Some(cause) if unnamed => format!("{message}: {cause}"),
+        _ => message.into_owned(),
     }
 }
 
@@ -136,8 +153,10 @@ fn joined(messages: impl Iterator<Item = String>) -> Option<String> {
 mod tests {
     use radarr_catalog::Failure;
     use radarr_core::testing::Canned;
-    use radarr_core::{Error, Method};
+    use radarr_core::{Error, Method, RadarrClient, SecretString};
     use serde_json::json;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
 
     use crate::tools::test_support::Radarr;
 
@@ -297,7 +316,7 @@ mod tests {
         };
         assert_eq!(
             render(&error),
-            "bulk delete failed after deleting ids [101, 102]: API error (500): boom"
+            "bulk delete failed: API error (500): boom; it had already deleted ids [101, 102]"
         );
     }
 
@@ -309,6 +328,50 @@ mod tests {
         let error = Error::from(client.get(url).send().await.unwrap_err());
         let message = render(&error);
         assert_eq!(message, "HTTP transport error: connection refused");
+    }
+
+    /// The error of a request to `scheme` on a port that answers with `reply`.
+    async fn answered_with(scheme: &str, reply: &'static [u8]) -> Error {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut socket, _peer) = listener.accept().await.unwrap();
+            let mut request = [0; 16];
+            let _read = socket.read(&mut request).await.unwrap();
+            socket.write_all(reply).await.unwrap();
+        });
+        let client = RadarrClient::builder()
+            .base_url(format!("{scheme}://{address}"))
+            .api_key(SecretString::from("hunter2"))
+            .build()
+            .unwrap();
+        client.tags().list().await.unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn a_transport_error_without_a_known_name_shows_the_librarys_words() {
+        // The two ways to mix up a plain and a TLS port.
+        for (scheme, reply, cause) in [
+            (
+                "https",
+                &b"HTTP/1.1 400 Bad Request\r\n\r\n"[..],
+                "received corrupt message of type InvalidContentType",
+            ),
+            (
+                "http",
+                &b"\x15\x03\x01\x00\x02\x02\x46"[..],
+                "invalid HTTP version parsed",
+            ),
+        ] {
+            let message = render(&answered_with(scheme, reply).await);
+            assert!(
+                message.starts_with(&format!("HTTP transport error: {cause}")),
+                "{scheme}: {message}"
+            );
+            for hidden in ["127.0.0.1", "hunter2"] {
+                assert!(!message.contains(hidden), "{scheme}: {message}");
+            }
+        }
     }
 
     #[test]

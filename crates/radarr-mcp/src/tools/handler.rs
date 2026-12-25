@@ -30,8 +30,9 @@ pub(crate) struct Inner {
 /// The MCP settings a handler applies to every call.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Settings {
-    /// Maximum serialized size (bytes) of a whole tool result before it is
-    /// replaced with a `response_too_large` tool error.
+    /// Maximum serialized size (bytes) of a whole tool result. A larger result
+    /// is replaced with a `response_too_large` tool error, and a larger error is
+    /// cut to fit.
     pub(crate) max_response_bytes: usize,
     /// When destructive tools ask the client for confirmation.
     pub(crate) confirm_destructive: ConfirmDestructive,
