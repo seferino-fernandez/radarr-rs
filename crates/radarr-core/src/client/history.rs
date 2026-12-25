@@ -100,6 +100,10 @@ impl History<'_> {
 
     /// `POST /api/v3/history/failed/{id}`: marks a grab failed so Radarr
     /// searches for an alternative.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn retry(&self, id: models::HistoryId) -> Result<()> {
         self.client
             .route(Method::POST, "/api/v3/history/failed/{id}")

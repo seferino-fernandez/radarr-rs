@@ -4,6 +4,8 @@ use reqwest::Method;
 
 use super::handle::handle;
 use super::{Paging, Request, paged};
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, models};
 
 handle! {
@@ -89,6 +91,10 @@ impl Queue<'_> {
     }
 
     /// `DELETE /api/v3/queue/{id}`: removes one queue item.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn delete(&self, id: models::QueueItemId, removal: QueueRemoval) -> Result<()> {
         removal_query(
             self.client
@@ -121,6 +127,10 @@ impl Queue<'_> {
 
     /// `POST /api/v3/queue/grab/{id}`: force-grabs a pending or delayed queue
     /// item.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn grab(&self, id: models::QueueItemId) -> Result<()> {
         self.client
             .route(Method::POST, "/api/v3/queue/grab/{id}")

@@ -3,6 +3,8 @@
 use reqwest::Method;
 
 use super::Resources;
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, models};
 
 /// Delay profile operations, from
@@ -30,6 +32,10 @@ impl DelayProfiles<'_> {
     /// is `None`.
     ///
     /// Returns the full reordered list the server sends back.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn reorder(
         &self,
         id: models::DelayProfileId,

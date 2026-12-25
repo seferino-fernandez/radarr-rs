@@ -31,6 +31,10 @@ impl Backups<'_> {
     }
 
     /// `DELETE /api/v3/system/backup/{id}`: deletes one backup.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn delete(&self, id: models::BackupId) -> Result<()> {
         self.client
             .route(Method::DELETE, "/api/v3/system/backup/{id}")

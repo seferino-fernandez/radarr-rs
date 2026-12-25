@@ -3,6 +3,8 @@
 use reqwest::Method;
 
 use super::handle::handle;
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, models};
 
 handle! {
@@ -35,6 +37,10 @@ impl QualityDefinitions<'_> {
     }
 
     /// `GET /api/v3/qualitydefinition/{id}`: returns one quality definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn get(
         &self,
         id: models::QualityDefinitionId,
@@ -60,6 +66,10 @@ impl QualityDefinitions<'_> {
     /// and returns Radarr's updated copy.
     ///
     /// The body's own id is set to `id` before sending.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn update(
         &self,
         id: models::QualityDefinitionId,

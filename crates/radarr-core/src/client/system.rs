@@ -65,6 +65,10 @@ impl System<'_> {
     }
 
     /// `GET /api/v3/system/task/{id}`: returns one scheduled task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn task(&self, id: models::TaskId) -> Result<models::TaskResource> {
         self.client
             .route(Method::GET, "/api/v3/system/task/{id}")

@@ -421,6 +421,10 @@ impl<K: ProviderKind> Providers<'_, K> {
     }
 
     /// `GET /api/v3/{kind}/{id}`: Fetches one configured provider by its id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn get(&self, id: ProviderId<K>) -> Result<K::Resource> {
         self.client
             .route(Method::GET, K::ID_ROUTE)
@@ -437,6 +441,10 @@ impl<K: ProviderKind> Providers<'_, K> {
     }
 
     /// `DELETE /api/v3/{kind}/{id}`: Deletes a provider by id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn delete(&self, id: ProviderId<K>) -> Result<()> {
         self.client
             .route(Method::DELETE, K::ID_ROUTE)
@@ -486,7 +494,8 @@ impl<K: ProviderKind> Providers<'_, K> {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] without sending a request when the
-    /// resource has no required `id`.
+    /// resource has no required `id`, and [`Error::NotFound`] when Radarr
+    /// answers HTTP 404 for it.
     ///
     /// Radarr's HTTP 400 validation-failure array arrives as [`Error::Api`]
     /// with the body.

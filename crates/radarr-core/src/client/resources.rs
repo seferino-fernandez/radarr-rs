@@ -16,6 +16,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::RadarrClient;
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, models};
 
 mod sealed {
@@ -173,6 +175,10 @@ impl<R: Resource> Resources<'_, R> {
     }
 
     /// `GET {ROUTE}/{id}`: returns one persisted resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn get(&self, id: R::Id) -> Result<R> {
         self.client
             .route(Method::GET, R::ID_ROUTE)
@@ -195,6 +201,10 @@ impl<R: Resource> Resources<'_, R> {
     }
 
     /// `DELETE {ROUTE}/{id}`: deletes one resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn delete(&self, id: R::Id) -> Result<()> {
         self.client
             .route(Method::DELETE, R::ID_ROUTE)
@@ -210,6 +220,10 @@ impl<R: UpdatableResource> Resources<'_, R> {
     /// updated copy.
     ///
     /// The body's own id is set to `id` before sending.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn update(&self, id: R::Id, mut resource: R) -> Result<R> {
         resource.set_id(id);
         self.client

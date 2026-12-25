@@ -9,6 +9,8 @@ use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, SeqAccess, Visitor};
 
 use super::handle::{bool_flag, handle};
 use super::transport::Request;
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, models};
 
 handle! {
@@ -180,6 +182,10 @@ impl Movies<'_> {
     }
 
     /// `GET /api/v3/movie/{id}`: returns one movie.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] for an unknown id.
     pub async fn get(&self, id: models::MovieId) -> Result<models::MovieResource> {
         self.client
             .route(Method::GET, "/api/v3/movie/{id}")
@@ -221,6 +227,10 @@ impl Movies<'_> {
     /// monitoring.
     ///
     /// The body's own id is set to `id` before sending.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn update(
         &self,
         id: models::MovieId,
@@ -240,6 +250,10 @@ impl Movies<'_> {
 
     /// `DELETE /api/v3/movie/{id}?deleteFiles=&addImportExclusion=`: removes
     /// a movie from the library.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] when Radarr answers HTTP 404 for `id`.
     pub async fn delete(
         &self,
         id: models::MovieId,
