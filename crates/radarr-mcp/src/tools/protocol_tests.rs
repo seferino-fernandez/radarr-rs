@@ -218,6 +218,7 @@ fn accepted(name: &str, schema: &Value) -> Value {
         }),
         "radarr_create_import_list_movies" | "radarr_import_movies" => json!({"movies": [{}]}),
         "radarr_get_log_file" => json!({"filename": "radarr.txt"}),
+        "radarr_list_movie_files" => json!({"movie_ids": [1]}),
         "radarr_reprocess_manual_import" => json!({"files": [{}]}),
         "radarr_set_config" => json!({"section": "naming", "config": {"id": 1}}),
         "radarr_set_host_config" => json!({"config": {"id": 1}}),

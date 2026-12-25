@@ -13,7 +13,7 @@ use crate::cli::read_json;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, Shown, decode_object, decode_objects};
-use crate::operation::needs_ids;
+use crate::operation::{needs_ids, refused};
 use crate::question::named;
 #[cfg(feature = "mcp")]
 use crate::views::MovieFileSummary;
@@ -26,20 +26,14 @@ const GROUP: &str = "movie-files";
 type MovieFile = Shown<MovieFileSummary, MovieFileResource>;
 
 args! {
-    /// Arguments selecting movie files by movie, by id, or both.
+    /// Arguments selecting movie files by movie or by id; give one of the two.
     pub struct ListMovieFilesArgs {
-        /// Files of these movies.
-        #[cfg_attr(
-            feature = "cli",
-            arg(long, value_delimiter = ',', required_unless_present = "movie_file_ids")
-        )]
+        /// Files of these movies; not with movie file ids.
+        #[cfg_attr(feature = "cli", arg(long, value_delimiter = ','))]
         #[cfg_attr(feature = "mcp", serde(default))]
         pub movie_ids: Vec<MovieId>,
-        /// Files with these ids.
-        #[cfg_attr(
-            feature = "cli",
-            arg(long, value_delimiter = ',', required_unless_present = "movie_ids")
-        )]
+        /// Files with these ids; not with movie ids.
+        #[cfg_attr(feature = "cli", arg(long, value_delimiter = ','))]
         #[cfg_attr(feature = "mcp", serde(default))]
         pub movie_file_ids: Vec<MovieFileId>,
         /// Return whole movie files instead of the compact view.
@@ -127,13 +121,28 @@ impl Operation for List {
     .cli(GROUP, "list")
     .mcp(
         "radarr_list_movie_files",
-        "List movie files by movie_ids, by movie_file_ids, or both, as compact summaries unless verbose.",
+        "List movie files by movie_ids or by movie_file_ids, one of the two, as compact summaries unless verbose.",
     );
+
+    fn check(query: &MovieFileQuery) -> radarr_core::Result<()> {
+        match (query.movie_ids.is_empty(), query.movie_file_ids.is_empty()) {
+            (true, true) => Err(refused(
+                "movie_ids",
+                "name at least one movie or movie file",
+            )),
+            (false, false) => Err(refused(
+                "movie_file_ids",
+                "Radarr ignores them next to movie ids; give one or the other",
+            )),
+            _ => Ok(()),
+        }
+    }
 
     async fn call(
         client: &RadarrClient,
         query: MovieFileQuery,
     ) -> radarr_core::Result<Vec<MovieFileResource>> {
+        Self::check(&query)?;
         client.movie_files().list(query).await
     }
 }

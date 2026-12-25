@@ -262,8 +262,8 @@ mod tests {
         }
     }
 
-    /// Destructive calls whose arguments have the right types but that the
-    /// operation refuses, with the refusal of each.
+    /// Calls whose arguments have the right types but that the operation
+    /// refuses, with the refusal of each.
     fn malformed_calls() -> Vec<(&'static str, Value, &'static str)> {
         vec![
             (
@@ -331,6 +331,16 @@ mod tests {
                 json!({"kind": "indexer", "ids": [-41_276]}),
                 "ids: not a positive identifier",
             ),
+            (
+                "radarr_list_movie_files",
+                json!({}),
+                "movie_ids: name at least one movie or movie file",
+            ),
+            (
+                "radarr_list_movie_files",
+                json!({"movie_ids": [1], "movie_file_ids": [9]}),
+                "movie_file_ids: Radarr ignores them next to movie ids; give one or the other",
+            ),
         ]
     }
 
@@ -348,7 +358,7 @@ mod tests {
     ];
 
     #[test]
-    fn a_call_its_operation_refuses_is_never_confirmed() {
+    fn a_call_its_operation_refuses_neither_asks_nor_runs() {
         let tools = tools();
         let without_ids = NEEDS_IDS.map(|(name, target)| {
             let arguments = if name == "radarr_bulk_delete_providers" {

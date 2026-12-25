@@ -268,7 +268,7 @@ mcp!(
     |output, _shape: ()| Full(output),
 );
 
-/// Cancels a queued or running command.
+/// Cancels a command that has not started.
 #[derive(Debug)]
 pub struct Cancel;
 
@@ -278,14 +278,14 @@ impl Operation for Cancel {
     const SPEC: Spec = Spec::new(
         "cancel_command",
         "Cancel command",
-        "Cancel a queued or running command",
+        "Cancel a queued command that has not started",
         Policy::CLOSED_UPDATE,
         views::RECEIPT,
     )
     .cli(GROUP, "cancel")
     .mcp(
         "radarr_cancel_command",
-        "Cancel a queued or running command by id; call radarr_get_command to see it end.",
+        "Cancel a queued command by id. Radarr refuses once the command has started; follow that one with radarr_get_command.",
     );
 
     async fn call(client: &RadarrClient, id: CommandId) -> radarr_core::Result<Receipt> {

@@ -194,8 +194,8 @@ default 25).
 
 | Tool | Description | Destructive |
 | ---- | ----------- | ----------- |
-| `radarr_list_wanted_missing` | List movies without a file |  |
-| `radarr_list_wanted_cutoff` | List movies whose file is below the quality profile's cutoff |  |
+| `radarr_list_wanted_missing` | List monitored movies without a file, or unmonitored ones on request |  |
+| `radarr_list_wanted_cutoff` | List monitored movies whose file is below the quality cutoff, or unmonitored ones on request |  |
 
 ### Calendar
 
@@ -220,7 +220,7 @@ default 25).
 
 | Tool | Description | Destructive |
 | ---- | ----------- | ----------- |
-| `radarr_list_manual_import` | List the files a folder or download would import, with Radarr's match for each |  |
+| `radarr_list_manual_import` | List the files a folder, download or movie's own folder would import, with Radarr's match for each |  |
 | `radarr_reprocess_manual_import` | Re-evaluate candidates after editing their movie, quality or languages |  |
 | `radarr_commit_manual_import` | Queue the import of manual-import candidates, moving or copying their files | yes |
 
@@ -232,7 +232,7 @@ default 25).
 | `radarr_get_tag` | Show one tag |  |
 | `radarr_create_tag` | Create a tag with a label |  |
 | `radarr_update_tag` | Relabel a tag |  |
-| `radarr_delete_tag` | Delete a tag | yes |
+| `radarr_delete_tag` | Delete a tag nothing uses | yes |
 | `radarr_list_tag_details` | List every tag with the ids of the movies, profiles and providers that use it |  |
 | `radarr_get_tag_details` | Show one tag with the ids of the movies, profiles and providers that use it |  |
 
@@ -405,7 +405,7 @@ default 25).
 | ---- | ----------- | ----------- |
 | `radarr_list_commands` | List active and recently finished commands |  |
 | `radarr_get_command` | Show one command with its status and result |  |
-| `radarr_cancel_command` | Cancel a queued or running command |  |
+| `radarr_cancel_command` | Cancel a queued command that has not started |  |
 | `radarr_search_movie` | Queue an indexer search for the given movies |  |
 | `radarr_search_missing` | Queue a search for every missing monitored movie |  |
 | `radarr_search_cutoff_unmet` | Queue a search for every monitored movie below its quality cutoff |  |
@@ -533,8 +533,8 @@ movie's history), `event_type` and `download_id`; `radarr_list_blocklist` takes
 `radarr_list_calendar` accepts `start`, `end`, `unmonitored` and `tags` (labels).
 `radarr_list_movies` accepts `tmdb_id` and `language_id` alongside its
 client-side paging. `radarr_delete_movie` accepts `delete_files` and
-`add_import_exclusion`. `radarr_list_movie_files` takes `movie_ids` or
-`movie_file_ids`. `radarr_list_movie_alternative_titles` and
+`add_import_exclusion`. `radarr_list_movie_files` takes either
+`movie_ids` or `movie_file_ids`. `radarr_list_movie_alternative_titles` and
 `radarr_list_movie_credits` accept `movie_id` and `movie_metadata_id`; without
 either they answer for every movie in the library.
 
