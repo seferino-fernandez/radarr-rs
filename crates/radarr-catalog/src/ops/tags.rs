@@ -184,7 +184,7 @@ mcp!(
     |output, _shape: ()| Full(output),
 );
 
-/// Deletes a tag.
+/// Deletes a tag nothing uses.
 #[derive(Debug)]
 pub struct Delete;
 
@@ -194,14 +194,14 @@ impl Operation for Delete {
     const SPEC: Spec = Spec::new(
         "delete_tag",
         "Delete tag",
-        "Delete a tag",
+        "Delete a tag nothing uses",
         Policy::DELETE,
         views::RECEIPT,
     )
     .cli(GROUP, "delete")
     .mcp(
         "radarr_delete_tag",
-        "Delete a tag by id. Movies, profiles and providers that used it lose the tag.",
+        "Delete a tag by id. Radarr refuses while a movie, profile, provider or list still uses the tag; radarr_get_tag_details shows what does.",
     );
 
     fn target(id: &TagId) -> Option<String> {

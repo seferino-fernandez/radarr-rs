@@ -368,14 +368,11 @@ mod library {
         sends [post("/api/v3/movie/import", &[], json!([{}]))];
 
         list_movie_files: movie_files::List = MovieFileQuery {
-            movie_ids: vec![id(1)],
-            movie_file_ids: vec![id(5), id(6)],
+            movie_ids: vec![id(1), id(2)],
+            ..MovieFileQuery::default()
         };
         replies [GET "/api/v3/moviefile" => list()];
-        sends [get(
-            "/api/v3/moviefile",
-            &[("movieId", "1"), ("movieFileIds", "5"), ("movieFileIds", "6")],
-        )];
+        sends [get("/api/v3/moviefile", &[("movieId", "1"), ("movieId", "2")])];
 
         get_movie_file: movie_files::Get = id(5);
         replies [GET "/api/v3/moviefile/{id}" => object()];

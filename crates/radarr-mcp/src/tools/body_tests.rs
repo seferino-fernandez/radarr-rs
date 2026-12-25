@@ -411,9 +411,9 @@ body_tests! {
     radarr_list_movie_extra_files {"movie_id": 1}
         replies [GET "/api/v3/extrafile" => list()]
         sends ["GET /api/v3/extrafile?movieId=1"];
-    radarr_list_movie_files {}
+    radarr_list_movie_files {"movie_ids": [1]}
         replies [GET "/api/v3/moviefile" => list()]
-        sends ["GET /api/v3/moviefile"];
+        sends ["GET /api/v3/moviefile?movieId=1"];
     radarr_list_movies {}
         replies [GET "/api/v3/movie" => list()]
         sends ["GET /api/v3/movie"];

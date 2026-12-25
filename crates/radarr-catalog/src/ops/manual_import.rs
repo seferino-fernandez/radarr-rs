@@ -18,18 +18,18 @@ use crate::{Operation, Policy, Spec, views};
 const GROUP: &str = "manual-import";
 
 args! {
-    /// Arguments naming where the candidate files are; give a folder or a download id.
+    /// Arguments naming where the candidate files are: a folder, a finished download or a movie's own folder.
     pub struct ListManualImportArgs {
-        /// Folder on the Radarr host.
+        /// Folder on the Radarr host to scan; ignored with a download id or a movie id.
         #[cfg_attr(feature = "cli", arg(long))]
         pub folder: Option<String>,
-        /// Download client id of a finished download.
+        /// The download's id in the download client; scans the folder that download was saved to.
         #[cfg_attr(feature = "cli", arg(long))]
         pub download_id: Option<String>,
-        /// Match the files against this movie.
+        /// Without a download id, scans this movie's own folder; with one, matches the download's files against this movie.
         #[cfg_attr(feature = "cli", arg(long))]
         pub movie_id: Option<MovieId>,
-        /// Leave out files Radarr already imported.
+        /// Leave out files Radarr already imported; ignored when a movie's own folder is scanned.
         #[cfg_attr(feature = "cli", arg(long))]
         pub filter_existing_files: Option<bool>,
     }
@@ -53,7 +53,7 @@ pub struct McpReprocessArgs {
     pub files: serde_json::Value,
 }
 
-/// Lists the files a folder or download would import.
+/// Lists the files a folder, a download or a movie's own folder would import.
 #[derive(Debug)]
 pub struct List;
 
@@ -63,14 +63,14 @@ impl Operation for List {
     const SPEC: Spec = Spec::new(
         "list_manual_import",
         "List manual import",
-        "List the files a folder or download would import, with Radarr's match for each",
+        "List the files a folder, download or movie's own folder would import, with Radarr's match for each",
         Policy::READ,
         views::MANUAL_IMPORT,
     )
     .cli(GROUP, "list")
     .mcp(
         "radarr_list_manual_import",
-        "List the candidate files in a folder or finished download, each with the movie, quality and rejections Radarr matched.",
+        "List the candidate files of a folder, a finished download or a movie's own folder, each with the movie, quality and rejections Radarr matched.",
     );
 
     async fn call(

@@ -120,20 +120,13 @@ fn calendar_tags() {
 }
 
 #[test]
-fn movie_file_filters() {
+fn movie_file_movie_ids_only() {
     check(
         "GET",
         "/api/v3/moviefile",
         &serde_json::json!([]),
-        &[
-            "movie-files",
-            "list",
-            "--movie-ids",
-            "1,2",
-            "--movie-file-ids",
-            "9",
-        ],
-        &[("movieId", "1"), ("movieId", "2"), ("movieFileIds", "9")],
+        &["movie-files", "list", "--movie-ids", "1,2"],
+        &[("movieId", "1"), ("movieId", "2")],
     );
 }
 
@@ -310,4 +303,20 @@ fn titles_and_credits_without_an_id_are_those_of_every_movie() {
             &[],
         );
     }
+}
+
+#[test]
+fn a_movie_file_list_takes_movies_or_files_and_not_both() {
+    let server = Radarr::new();
+    for (flags, reason) in [
+        (&[][..], "name at least one movie or movie file"),
+        (
+            &["--movie-ids", "1", "--movie-file-ids", "9"],
+            "Radarr ignores them next to movie ids",
+        ),
+    ] {
+        let run = server.run([&["movie-files", "list"][..], flags].concat());
+        assert!(run.failure(2).contains(reason), "{run:?}");
+    }
+    assert_eq!(server.requests(), []);
 }

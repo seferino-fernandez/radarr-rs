@@ -18,7 +18,8 @@ const GROUP: &str = "wanted";
 /// What [`Missing`] and [`Cutoff`] read.
 #[derive(Clone, Debug, Default)]
 pub struct ListWanted {
-    /// Only monitored (`true`) or unmonitored (`false`) movies.
+    /// Only monitored (`true`) or unmonitored (`false`) movies; without it,
+    /// Radarr lists only monitored ones.
     pub monitored: Option<bool>,
     /// The page.
     pub paging: Paging,
@@ -28,7 +29,7 @@ pub struct ListWanted {
 #[cfg(feature = "cli")]
 #[derive(Clone, Debug, clap::Args)]
 pub struct CliWantedArgs {
-    /// Only monitored (`true`) or unmonitored (`false`) movies.
+    /// Only monitored (`true`) or unmonitored (`false`) movies; without it, only monitored ones.
     #[arg(long)]
     pub monitored: Option<bool>,
     /// The page.
@@ -41,7 +42,7 @@ pub struct CliWantedArgs {
 #[derive(Clone, Debug, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct McpWantedArgs {
-    /// Only monitored (`true`) or unmonitored (`false`) movies.
+    /// Only monitored (`true`) or unmonitored (`false`) movies; without it, only monitored ones.
     pub monitored: Option<bool>,
     /// Page to return.
     #[serde(default)]
@@ -84,14 +85,14 @@ impl Operation for Missing {
     const SPEC: Spec = Spec::new(
         "list_wanted_missing",
         "List wanted missing",
-        "List movies without a file",
+        "List monitored movies without a file, or unmonitored ones on request",
         Policy::READ,
         views::MOVIE_PAGE,
     )
     .cli(GROUP, "missing")
     .mcp(
         "radarr_list_wanted_missing",
-        "List movies without a file, one page at a time, as compact summaries unless verbose.",
+        "List movies without a file, one page at a time, as compact summaries unless verbose. Only monitored movies are listed unless monitored is false.",
     );
 
     async fn call(
@@ -126,14 +127,14 @@ impl Operation for Cutoff {
     const SPEC: Spec = Spec::new(
         "list_wanted_cutoff",
         "List wanted cutoff",
-        "List movies whose file is below the quality profile's cutoff",
+        "List monitored movies whose file is below the quality cutoff, or unmonitored ones on request",
         Policy::READ,
         views::MOVIE_PAGE,
     )
     .cli(GROUP, "cutoff")
     .mcp(
         "radarr_list_wanted_cutoff",
-        "List movies whose file is below the quality profile's cutoff, one page at a time, as compact summaries unless verbose.",
+        "List movies whose file is below the quality profile's cutoff, one page at a time, as compact summaries unless verbose. Only monitored movies are listed unless monitored is false.",
     );
 
     async fn call(
