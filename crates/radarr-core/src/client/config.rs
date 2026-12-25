@@ -14,7 +14,7 @@
 //! use radarr_core::{RadarrClient, Result};
 //!
 //! async fn rename_on(client: &RadarrClient) -> Result<()> {
-//!     let mut naming = client.config().get::<Naming>().await?;
+//!     let mut naming = client.config().get::<Naming>().await?.into_inner();
 //!     naming.rename_movies = Some(true);
 //!     client.config().set::<Naming>(naming).await?;
 //!     Ok(())

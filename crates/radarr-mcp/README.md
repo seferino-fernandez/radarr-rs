@@ -133,8 +133,10 @@ an output schema. Tools with a `verbose` argument return compact summaries unles
 it is true. `radarr_bulk_edit_providers` always does, and
 `radarr_get_provider_schema` with an `implementation` returns the whole template;
 other lists return whole records. Paged lists take `page` (from 1) and `page_size`
-(1 to 100, default 25), and return the `sort_key` and `sort_direction` Radarr
-sends and, in `extra`, the page fields this server does not model.
+(1 to 100, default 25), and return Radarr's page object: `records`, `page`,
+`pageSize`, `totalRecords` and whatever else it sends. `radarr_list_exclusions`
+with `all: true` returns `records` and `totalRecords`. Any other list is
+`{"items": [...], "count": n}`.
 
 ### Movies
 
@@ -445,9 +447,9 @@ sends and, in `extra`, the page fields this server does not model.
 The provider tools take a `kind`: `indexer`, `download_client`, `import_list`,
 `notification` or `metadata` (the bulk tools take only the first three).
 
-Results mask nothing Radarr returns. They are not a byte copy of its JSON: a
-field that is `null` and an id of `0` are left out, some whole numbers gain a
-`.0`, and dates are written in UTC. Radarr returns `********` in place of a stored
+Results mask nothing Radarr returns, and a whole record is the JSON it sent, with
+its nulls, `0` ids and key order. A test of every provider adds each one's `name`.
+Radarr returns `********` in place of a stored
 value in the fields it marks `password` or `apiKey`. It returns other
 secrets in full, such as OAuth tokens and Discord, Slack and Webhook notification
 URLs. `radarr_get_config` with `section: host` returns Radarr's API key and

@@ -84,10 +84,9 @@ what a call will do from its parameters.
   return every record.
 - `mcp`: each operation's `mcp::McpOperation` face: closed JSON parameters
   with validated ids, `page` and `page_size` (25 by default, at most 100) on
-  paged lists, and a tool result with an output schema. Lists are
-  `Items { items, count, page, page_size, total_records, sort_key,
-  sort_direction, extra }`, where `extra` holds the page fields this client does
-  not model. Operations with a `verbose` argument return compact views
+  paged lists, and a tool result with an output schema. Paged lists are
+  Radarr's page object (`ShownPage`), other lists `Items { items, count }`.
+  Operations with a `verbose` argument return compact views
   (`views::MovieSummary` and the like) unless it is true. The bulk edit of
   providers always does, and the schema of one `implementation` never does; other
   lists hold whole records.
@@ -105,7 +104,8 @@ Without either feature the crate depends on neither clap nor schemars.
 2. Add its row to the request table in `tests/it/request_table.rs`: run
    `handle` against an in-memory Radarr and list every request it sends
    (method, path, query pairs in order and JSON body). The table test fails
-   for an operation without a row.
+   for an operation without a row, and for one that changes what Radarr sent;
+   `composes_its_output` there names those that build their own output.
 3. When its parameters choose between routes, add the other choices to a
    `send_all!` block in `tests/it/request_table.rs`: `any_provider` for a
    provider operation, `any_section` for a settings one, else `any_source`.
