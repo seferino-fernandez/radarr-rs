@@ -25,10 +25,10 @@ fn queue() -> Vec<Case> {
         ),
         Case::new("queue delete", "ok")
             .args(&["--ids", "2"])
-            .ok(Method::DELETE, "/api/v3/queue/bulk"),
+            .ok(Method::DELETE, "/api/v3/queue/{id}"),
         Case::new("queue grab", "ok")
             .args(&["--ids", "2"])
-            .ok(Method::POST, "/api/v3/queue/grab/bulk"),
+            .ok(Method::POST, "/api/v3/queue/grab/{id}"),
     ]);
     cases
 }
