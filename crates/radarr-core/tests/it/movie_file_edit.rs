@@ -622,7 +622,7 @@ async fn bulk_delete_later_group_failure_names_the_ids_already_deleted() {
     else {
         panic!("expected Error::PartialBulkDelete, got {error:?}");
     };
-    assert_eq!(deleted_ids, [101, 102]);
+    assert_eq!(deleted_ids, [common::id(101), common::id(102)]);
     assert!(
         matches!(*source, Error::Api(ref api) if api.status() == 500),
         "{source:?}"
@@ -679,7 +679,7 @@ async fn bulk_delete_failure_after_two_groups_accumulates_both_and_sends_no_late
     };
     assert_eq!(
         deleted_ids,
-        [101, 102, 205],
+        [common::id(101), common::id(102), common::id(205)],
         "every succeeded group, in send order"
     );
     assert!(
