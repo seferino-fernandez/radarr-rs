@@ -9,6 +9,7 @@ use crate::cli::{PageArgs, read_json};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
+use crate::operation::needs_ids;
 #[cfg(feature = "mcp")]
 use crate::views::ExclusionSummary;
 use crate::{Items, Operation, Policy, Receipt, Spec, views};
@@ -387,16 +388,15 @@ impl Operation for BulkDelete {
         "Delete many import-list exclusions by id.",
     );
 
+    fn check(ids: &Vec<ImportListExclusionId>) -> radarr_core::Result<()> {
+        needs_ids(ids, "exclusion to delete")
+    }
+
     async fn call(
         client: &RadarrClient,
         ids: Vec<ImportListExclusionId>,
     ) -> radarr_core::Result<Receipt> {
-        if ids.is_empty() {
-            return Err(radarr_core::Error::InvalidInput {
-                field: "ids",
-                message: "name at least one exclusion to delete".to_owned(),
-            });
-        }
+        Self::check(&ids)?;
         client.exclusions().bulk_delete(ids.clone()).await?;
         Ok(Receipt::ids("bulk-delete", "exclusionIds", ids))
     }

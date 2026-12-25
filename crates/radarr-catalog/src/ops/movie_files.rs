@@ -13,6 +13,7 @@ use crate::cli::read_json;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, Shown, decode_object, decode_objects};
+use crate::operation::needs_ids;
 #[cfg(feature = "mcp")]
 use crate::views::MovieFileSummary;
 use crate::{Operation, Policy, Receipt, Spec, views};
@@ -317,6 +318,10 @@ impl Operation for BulkDelete {
         "radarr_bulk_delete_movie_files",
         "Delete several movie files from disk by id, one request per movie; duplicate ids count once.",
     );
+
+    fn check(ids: &Vec<MovieFileId>) -> radarr_core::Result<()> {
+        needs_ids(ids, "movie file to delete")
+    }
 
     async fn call(client: &RadarrClient, ids: Vec<MovieFileId>) -> radarr_core::Result<Receipt> {
         let deleted = client.movie_files().bulk_delete(ids).await?;

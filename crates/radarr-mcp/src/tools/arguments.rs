@@ -16,6 +16,18 @@ const VALUE_QUOTING_KINDS: [&str; 5] = [
     "unknown field",
 ];
 
+/// The starts of the other messages that hold no submitted value: serde's
+/// own, and those of the paging arguments.
+const VALUE_FREE_STARTS: [&str; 4] = [
+    "missing field ",
+    "duplicate field ",
+    "page starts ",
+    "page_size must ",
+];
+
+/// How the message of an id that is not positive ends, after the id.
+const NOT_AN_ID: &str = "not a positive identifier";
+
 /// The refusal of the argument keys `declared` does not name, listing them
 /// and the accepted ones.
 pub(super) fn undeclared_keys(arguments: &JsonObject, declared: &[Box<str>]) -> Option<String> {
@@ -61,7 +73,8 @@ fn located(error: &serde_path_to_error::Error<serde_json::Error>) -> Option<Stri
     (path != ".").then_some(path)
 }
 
-/// `error`'s message with any quoted submitted value dropped.
+/// `error`'s message without any submitted value: a message that may quote one
+/// is cut to its kind, or replaced.
 pub(super) fn reason(error: &serde_json::Error) -> String {
     let message = error.to_string();
     let kind = VALUE_QUOTING_KINDS
@@ -70,7 +83,15 @@ pub(super) fn reason(error: &serde_json::Error) -> String {
     match (kind, message.split_once(", expected ")) {
         (Some(kind), Some((_value, expected))) => format!("{kind}; expected {expected}"),
         (Some(kind), None) => kind.to_owned(),
-        (None, _) => message,
+        (None, _)
+            if VALUE_FREE_STARTS
+                .iter()
+                .any(|start| message.starts_with(start)) =>
+        {
+            message
+        }
+        (None, _) if message.ends_with(NOT_AN_ID) => NOT_AN_ID.to_owned(),
+        (None, _) => "invalid value".to_owned(),
     }
 }
 
@@ -123,6 +144,34 @@ mod tests {
                 .unwrap()
                 .id,
             1
+        );
+    }
+
+    /// A type whose error quotes the value outside serde's own wording, as a
+    /// timestamp's does.
+    #[derive(Debug, Deserialize)]
+    #[serde(try_from = "String")]
+    struct Picky;
+
+    impl TryFrom<String> for Picky {
+        type Error = String;
+
+        fn try_from(value: String) -> Result<Self, String> {
+            Err(format!("failed to parse {value:?}"))
+        }
+    }
+
+    #[derive(Debug, Deserialize)]
+    struct Holder {
+        #[expect(dead_code, reason = "decoding it always fails")]
+        when: Picky,
+    }
+
+    #[test]
+    fn a_custom_decode_error_never_quotes_the_value() {
+        assert_eq!(
+            decode::<Holder>(&object(json!({"when": "SENTINEL"}))).unwrap_err(),
+            "invalid_arguments: when: invalid value"
         );
     }
 

@@ -264,6 +264,123 @@ mod tests {
         }
     }
 
+    /// Destructive calls whose arguments have the right types but that the
+    /// operation refuses, with the refusal of each.
+    fn malformed_calls() -> Vec<(&'static str, Value, &'static str)> {
+        vec![
+            (
+                "radarr_commit_manual_import",
+                json!({"import_mode": "move", "files": []}),
+                "files: must be a non-empty JSON array of objects",
+            ),
+            (
+                "radarr_commit_manual_import",
+                json!({"import_mode": "move", "files": [{"path": 5}]}),
+                "files: invalid type; expected a string",
+            ),
+            (
+                "radarr_commit_manual_import",
+                json!({"import_mode": "move", "files": [{"path": "/SENTINEL"}]}),
+                "files: file 0 has no movie id",
+            ),
+            (
+                "radarr_commit_manual_import",
+                json!({"import_mode": "move", "files": [{"path": "/SENTINEL", "movie": {"id": 7}}, {"movie": {"id": 7}}]}),
+                "files: file 1 has no path",
+            ),
+            (
+                "radarr_set_host_config",
+                json!({"config": "SENTINEL"}),
+                "config: must be a JSON object",
+            ),
+            (
+                "radarr_set_host_config",
+                json!({"config": {"id": 1, "port": "SENTINEL"}}),
+                "config: invalid type; expected i32",
+            ),
+            (
+                "radarr_set_host_config",
+                json!({"config": {"apiKey": "SENTINEL"}}),
+                "id: the settings have no id; edit the ones Radarr returns",
+            ),
+            (
+                "radarr_run_command",
+                json!({"name": " "}),
+                "name: the command name must not be blank",
+            ),
+            (
+                "radarr_run_command",
+                json!({"name": "Backup", "body": "SENTINEL"}),
+                "body: must be a JSON object",
+            ),
+            (
+                "radarr_run_command",
+                json!({"name": "Backup", "body": {"name": "SENTINEL"}}),
+                "body: its name differs from the command name",
+            ),
+            (
+                "radarr_delete_tag",
+                json!({"id": -41_276}),
+                "id: not a positive identifier",
+            ),
+        ]
+    }
+
+    /// The destructive tools that refuse an empty `ids` list, and what each
+    /// says it needs one of.
+    const NEEDS_IDS: [(&str, &str); 5] = [
+        ("radarr_remove_queue_items", "queue item to remove"),
+        ("radarr_bulk_delete_exclusions", "exclusion to delete"),
+        (
+            "radarr_bulk_delete_custom_formats",
+            "custom format to delete",
+        ),
+        ("radarr_bulk_delete_movie_files", "movie file to delete"),
+        ("radarr_bulk_delete_providers", "provider to delete"),
+    ];
+
+    #[test]
+    fn a_call_its_operation_refuses_is_never_confirmed() {
+        let tools = tools();
+        let without_ids = NEEDS_IDS.map(|(name, target)| {
+            let arguments = if name == "radarr_bulk_delete_providers" {
+                json!({"kind": "indexer", "ids": []})
+            } else {
+                json!({"ids": []})
+            };
+            (name, arguments, format!("ids: name at least one {target}"))
+        });
+        let calls = malformed_calls()
+            .into_iter()
+            .map(|(name, arguments, expected)| (name, arguments, expected.to_owned()))
+            .chain(without_ids);
+        for (name, arguments, expected) in calls {
+            for channel in [
+                ConfirmationChannel::Mrtr,
+                ConfirmationChannel::LegacyElicitation,
+            ] {
+                let message = refusal(admit(&tools, &call(name, arguments.clone()), channel));
+                assert_eq!(message, format!("invalid_arguments: {expected}"), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_malformed_retry_does_not_spend_the_confirmation() {
+        let tools = tools();
+        let host = |config: Value| call("radarr_set_host_config", json!({"config": config}));
+        let sealed = prompt(&tools, &host(json!({"id": 1})));
+
+        let malformed = answered(host(json!("SENTINEL")), &sealed, accept());
+        assert_eq!(
+            refusal(admit(&tools, &malformed, ConfirmationChannel::Mrtr)),
+            "invalid_arguments: config: must be a JSON object"
+        );
+
+        let confirmed = answered(host(json!({"id": 1})), &sealed, accept());
+        assert!(runs(&admit(&tools, &confirmed, ConfirmationChannel::Mrtr)));
+    }
+
     #[test]
     fn an_undeclared_key_fails_before_decoding_and_any_prompt() {
         let request = call("radarr_delete_movie", json!({"id": "x", "SENTINEL": 1}));

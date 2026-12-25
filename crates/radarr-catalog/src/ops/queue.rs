@@ -11,6 +11,7 @@ use crate::cli::{NoArgs as CliNoArgs, PageArgs};
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
 use crate::mcp::{Full, NoArgs as McpNoArgs, PageNumber, PageSize, Shown, paging};
+use crate::operation::needs_ids;
 #[cfg(feature = "mcp")]
 use crate::views::QueueItemSummary;
 use crate::{Items, Operation, Policy, Receipt, Spec, views};
@@ -226,9 +227,13 @@ impl Operation for Delete {
         "Remove downloads from the queue by id, deleting them from the download client unless remove_from_client is false; blocklist keeps the releases from being grabbed again.",
     );
 
+    fn check(remove: &RemoveQueueItems) -> radarr_core::Result<()> {
+        needs_ids(&remove.ids, "queue item to remove")
+    }
+
     async fn call(client: &RadarrClient, remove: RemoveQueueItems) -> radarr_core::Result<Receipt> {
+        Self::check(&remove)?;
         match remove.ids.as_slice() {
-            [] => return Err(no_ids("remove")),
             [id] => client.queue().delete(*id, remove.removal).await?,
             _ => {
                 client
@@ -283,9 +288,13 @@ impl Operation for Grab {
         "Send pending or delayed queue items to the download client now, by id.",
     );
 
+    fn check(ids: &Vec<QueueItemId>) -> radarr_core::Result<()> {
+        needs_ids(ids, "queue item to grab")
+    }
+
     async fn call(client: &RadarrClient, ids: Vec<QueueItemId>) -> radarr_core::Result<Receipt> {
+        Self::check(&ids)?;
         match ids.as_slice() {
-            [] => return Err(no_ids("grab")),
             [id] => client.queue().grab(*id).await?,
             _ => client.queue().bulk_grab(ids.clone()).await?,
         }
@@ -299,10 +308,3 @@ mcp!(
     |args| Ok((args.ids, ())),
     |output, _shape: ()| output,
 );
-
-fn no_ids(verb: &str) -> radarr_core::Error {
-    radarr_core::Error::InvalidInput {
-        field: "ids",
-        message: format!("name at least one queue item to {verb}"),
-    }
-}

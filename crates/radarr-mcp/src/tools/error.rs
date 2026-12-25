@@ -28,18 +28,6 @@ impl ToolError {
         Self(render(error))
     }
 
-    /// The tool error for a failed operation. A body that does not decode is
-    /// an argument error: it names what serde expected, never the submitted
-    /// value.
-    pub(crate) fn from_failure(failure: &Failure) -> Self {
-        match failure {
-            Failure::Core(error) => Self::new(error),
-            Failure::Serialize(error) => {
-                Self(format!("invalid_arguments: {failure}: {}", reason(error)))
-            }
-        }
-    }
-
     /// The tool error result carrying this message.
     pub(crate) fn into_result(self) -> CallToolResult {
         CallToolResult::error(vec![ContentBlock::text(self.0)])
@@ -64,7 +52,21 @@ impl IntoContents for ToolError {
     }
 }
 
+/// The message refusing arguments an operation cannot use. A body that does
+/// not decode names what serde expected, never the submitted value.
+pub(super) fn refusal(failure: &Failure) -> String {
+    match failure {
+        Failure::Core(error) => render(error),
+        Failure::Serialize { field, source } => {
+            format!("invalid_arguments: {field}: {}", reason(source))
+        }
+    }
+}
+
 fn render(error: &Error) -> String {
+    if let Error::InvalidInput { field, message } = error {
+        return format!("invalid_arguments: {field}: {message}");
+    }
     if let Error::PartialBulkDelete {
         deleted_ids,
         source,
@@ -144,6 +146,7 @@ fn cap(message: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
+    use radarr_catalog::Failure;
     use radarr_core::testing::Canned;
     use radarr_core::{Error, Method};
     use rmcp::handler::server::tool::IntoCallToolResult;
@@ -152,7 +155,7 @@ mod tests {
 
     use crate::tools::test_support::Radarr;
 
-    use super::ToolError;
+    use super::{ToolError, refusal};
 
     /// The error the client returns when Radarr answers `status` with `body`.
     async fn api_error(status: u16, body: impl Into<String>) -> Error {
@@ -319,24 +322,28 @@ mod tests {
     }
 
     #[test]
-    fn a_body_that_does_not_decode_names_the_expectation_but_not_the_value() {
-        let Err(cause) = serde_json::from_value::<u32>(json!("SENTINEL")) else {
+    fn a_body_that_does_not_decode_names_the_field_and_the_expectation_but_not_the_value() {
+        let Err(source) = serde_json::from_value::<u32>(json!("SENTINEL")) else {
             panic!("a string is not a u32");
         };
-        let message = ToolError::from_failure(&radarr_catalog::Failure::from(cause)).to_string();
         assert_eq!(
-            message,
-            "invalid_arguments: the JSON body does not have the expected shape: \
-             invalid type; expected u32"
+            refusal(&Failure::Serialize {
+                field: "config",
+                source
+            }),
+            "invalid_arguments: config: invalid type; expected u32"
         );
-        let core = radarr_catalog::Failure::from(Error::NotFound {
-            kind: "Tag",
-            id: "5".into(),
-        });
-        assert_eq!(
-            ToolError::from_failure(&core).to_string(),
-            "not_found: Tag 5 not found."
-        );
+    }
+
+    #[test]
+    fn input_the_client_refuses_reads_like_any_other_argument_error() {
+        let error = Error::InvalidInput {
+            field: "ids",
+            message: "needs at least one id".to_owned(),
+        };
+        let expected = "invalid_arguments: ids: needs at least one id";
+        assert_eq!(rendered(&error), expected);
+        assert_eq!(refusal(&error.into()), expected);
     }
 
     #[test]

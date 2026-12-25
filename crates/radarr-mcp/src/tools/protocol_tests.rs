@@ -200,19 +200,39 @@ fn sample(schema: &Value, defs: &Value) -> Value {
     }
 }
 
-/// Every tool runs its own body: called with arguments its schema accepts
-/// against a Radarr that answers every request, it returns content and never
-/// an argument error.
+/// Arguments tool `name` accepts: a sample of its input `schema`, or, for a
+/// tool that needs more than its schema says, the least it accepts.
+fn accepted(name: &str, schema: &Value) -> Value {
+    match name {
+        "radarr_bulk_create_exclusions"
+        | "radarr_bulk_edit_movie_files"
+        | "radarr_bulk_update_quality_definitions" => json!({"resource": [{"id": 1}]}),
+        "radarr_bulk_edit_providers" => json!({"kind": "indexer", "ids": [1], "priority": 1}),
+        "radarr_commit_manual_import" => json!({
+            "files": [{"path": "/downloads/x.mkv", "movie": {"id": 1}}],
+            "import_mode": "auto",
+        }),
+        "radarr_create_import_list_movies" | "radarr_import_movies" => json!({"movies": [{}]}),
+        "radarr_get_log_file" => json!({"filename": "radarr.txt"}),
+        "radarr_reprocess_manual_import" => json!({"files": [{}]}),
+        "radarr_set_config" => json!({"section": "naming", "config": {"id": 1}}),
+        "radarr_set_host_config" => json!({"config": {"id": 1}}),
+        _ => sample(schema, &schema["$defs"]),
+    }
+}
+
+/// Every tool runs its own body: called with arguments it accepts against a
+/// Radarr that answers every request, it returns content and never an
+/// argument error.
 #[tokio::test]
-async fn every_tool_runs_its_body_with_schema_sample_arguments() {
+async fn every_tool_runs_its_body_with_accepted_arguments() {
     let server = Radarr::new();
     server.fallback(Canned::json(&json!([])));
     let mut client = connect(&server, false, false).await;
     let mut failures = Vec::new();
     for tool in client.list().await {
         let name = tool["name"].as_str().expect("a tool name");
-        let schema = &tool["inputSchema"];
-        let arguments = sample(schema, &schema["$defs"]);
+        let arguments = accepted(name, &tool["inputSchema"]);
         let response = client.call(name, &arguments).await;
         let result = &response["result"];
         let text = result["content"][0]["text"].as_str().unwrap_or_default();
