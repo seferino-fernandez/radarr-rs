@@ -71,7 +71,8 @@ fn render(error: &Error) -> String {
     } = error
     {
         return format!(
-            "bulk delete failed after deleting ids {deleted_ids:?}: {}",
+            "bulk delete failed after deleting ids {:?}: {}",
+            deleted_ids.iter().map(|id| id.get()).collect::<Vec<_>>(),
             render(source)
         );
     }
@@ -269,7 +270,7 @@ mod tests {
     #[tokio::test]
     async fn a_partial_bulk_delete_names_the_deleted_ids_and_renders_its_cause() {
         let error = Error::PartialBulkDelete {
-            deleted_ids: vec![101, 102],
+            deleted_ids: vec![101.try_into().unwrap(), 102.try_into().unwrap()],
             source: Box::new(api_error(500, json!({"message": "boom"}).to_string()).await),
         };
         assert_eq!(

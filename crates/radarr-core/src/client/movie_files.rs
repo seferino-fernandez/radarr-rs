@@ -221,7 +221,7 @@ impl MovieFiles<'_> {
                 Err(source) if index == 0 => return Err(source),
                 Err(source) => {
                     return Err(Error::PartialBulkDelete {
-                        deleted_ids: deleted_ids.into_iter().map(i32::from).collect(),
+                        deleted_ids,
                         source: Box::new(source),
                     });
                 }

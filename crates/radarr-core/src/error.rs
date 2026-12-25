@@ -12,6 +12,8 @@ use std::time::Duration;
 use serde_json::error::Category;
 use thiserror::Error;
 
+use crate::models::MovieFileId;
+
 /// Retry-after used for a 429 whose `Retry-After` header is missing or is
 /// neither delta-seconds nor an HTTP date.
 pub(crate) const DEFAULT_RETRY_AFTER_SECS: u64 = 60;
@@ -441,10 +443,13 @@ pub enum Error {
     MissingApiKey,
 
     /// A bulk delete sent in several requests failed after some of them succeeded.
-    #[error("bulk delete failed after deleting ids {deleted_ids:?}")]
+    #[error(
+        "bulk delete failed after deleting ids {:?}",
+        deleted_ids.iter().map(|id| id.get()).collect::<Vec<_>>()
+    )]
     PartialBulkDelete {
         /// Ids whose delete requests already succeeded, in send order.
-        deleted_ids: Vec<i32>,
+        deleted_ids: Vec<MovieFileId>,
         /// The error from the request that failed.
         #[source]
         source: Box<Error>,
@@ -599,6 +604,11 @@ mod tests {
 
     use super::{ConfigError, DeserializationError, Error, TimeoutKind, cause_name};
     use crate::client::error_body::body_error;
+    use crate::models::MovieFileId;
+
+    fn ids(raw: &[i32]) -> Vec<MovieFileId> {
+        raw.iter().map(|&id| id.try_into().unwrap()).collect()
+    }
 
     /// The [`Error::Api`] the transport builds for `status` and `body`.
     fn api_error(status: u16, body: &str) -> Error {
@@ -803,7 +813,7 @@ mod tests {
     #[test]
     fn a_partial_bulk_delete_is_as_unknown_as_the_request_that_failed() {
         let partial = |source| Error::PartialBulkDelete {
-            deleted_ids: vec![1],
+            deleted_ids: ids(&[1]),
             source: Box::new(source),
         };
         let kind = TimeoutKind::Request;
@@ -861,7 +871,7 @@ mod tests {
     #[test]
     fn partial_bulk_delete_names_the_deleted_ids_and_leaves_the_cause_to_source() {
         let err = Error::PartialBulkDelete {
-            deleted_ids: vec![1, 2],
+            deleted_ids: ids(&[1, 2]),
             source: Box::new(api_error(500, "boom")),
         };
         assert_eq!(
@@ -876,7 +886,7 @@ mod tests {
     #[test]
     fn partial_bulk_delete_is_not_a_not_found_even_when_the_cause_is() {
         let err = Error::PartialBulkDelete {
-            deleted_ids: vec![1],
+            deleted_ids: ids(&[1]),
             source: Box::new(api_error(404, "")),
         };
         assert!(!err.is_not_found());
