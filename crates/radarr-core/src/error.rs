@@ -466,6 +466,17 @@ pub enum Error {
         /// The fields, in the order named by the message.
         keys: Vec<String>,
     },
+
+    /// Radarr answered, but without the one item that was asked for, such as
+    /// the newest log file when it has none.
+    ///
+    /// The methods of this crate return an empty answer as it is; this is for
+    /// callers that need one item from it.
+    #[error("{message}")]
+    Unmatched {
+        /// What was asked for and is missing.
+        message: String,
+    },
 }
 
 const _: () = {
@@ -523,7 +534,8 @@ impl Error {
             | Self::Config(_)
             | Self::Io(_)
             | Self::MissingApiKey
-            | Self::Refused { .. } => false,
+            | Self::Refused { .. }
+            | Self::Unmatched { .. } => false,
         }
     }
 
@@ -554,7 +566,8 @@ impl Error {
             | Self::Config(_)
             | Self::MissingApiKey
             | Self::PartialBulkDelete { .. }
-            | Self::Refused { .. } => Cow::Owned(self.to_string()),
+            | Self::Refused { .. }
+            | Self::Unmatched { .. } => Cow::Owned(self.to_string()),
         }
     }
 }
@@ -834,6 +847,16 @@ mod tests {
             decode.public_message(),
             "could not decode the response from /api/v3/tag"
         );
+    }
+
+    #[test]
+    fn an_answer_without_the_item_asked_for_shows_its_message_and_has_a_known_outcome() {
+        let err = Error::Unmatched {
+            message: "Radarr has no log files to read".into(),
+        };
+        assert_eq!(err.public_message(), "Radarr has no log files to read");
+        assert!(!err.outcome_unknown());
+        assert!(!err.is_not_found());
     }
 
     #[test]
