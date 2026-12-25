@@ -84,7 +84,7 @@ impl Confirmations {
         let sealed = self
             .codec
             .seal_json_with(&state, &options)
-            .map_err(|_error| UNAVAILABLE.to_owned())?;
+            .map_err(|error| unavailable(&error))?;
         let input_requests = BTreeMap::from([(CONFIRM_KEY.to_owned(), elicitation)]);
         Ok(InputRequiredResult::new(Some(input_requests), Some(sealed)))
     }
@@ -148,6 +148,14 @@ pub(super) fn confirmation_message(
     )
 }
 
+/// Logs why a confirmation cannot be asked and returns the tool-error message
+/// for it. The `error` comes from building the form or sealing its state, and
+/// neither holds an argument.
+fn unavailable(error: &dyn std::fmt::Display) -> String {
+    tracing::warn!(%error, "cannot ask for a confirmation");
+    UNAVAILABLE.to_owned()
+}
+
 /// Builds the form-elicitation parameters asking the user to confirm the call
 /// `message` describes.
 fn form_params(message: String) -> Result<ElicitRequestParams, String> {
@@ -158,7 +166,7 @@ fn form_params(message: String) -> Result<ElicitRequestParams, String> {
                 .description("Run the tool call the message shows.")
         })
         .build()
-        .map_err(|_error| UNAVAILABLE.to_owned())?;
+        .map_err(|error| unavailable(&error))?;
     Ok(ElicitRequestParams::FormElicitationParams {
         meta: None,
         message,
@@ -603,6 +611,16 @@ radarr_run_command {"name":"Backup\n\nradarr_ping {}"}"#
         assert!(consumed.consume(id(1)));
         assert!(!consumed.consume(id(1)));
         assert!(consumed.consume(id(2)));
+    }
+
+    #[tokio::test]
+    async fn a_confirmation_that_cannot_be_asked_is_logged_with_its_cause() {
+        let (message, log) = logged(async { unavailable(&"no form") }).await;
+        assert!(
+            message.starts_with("confirmation_unavailable:"),
+            "{message}"
+        );
+        assert!(log.contains("WARN") && log.contains("no form"), "{log}");
     }
 
     #[tokio::test]

@@ -46,7 +46,7 @@ pub(crate) struct Entry {
     /// Decodes its arguments, runs the operation's own checks and builds the
     /// call.
     pub(crate) prepare: Prepare,
-    /// The tool that lists what this tool reads or changes.
+    /// The tool that lists or shows what this tool reads or changes.
     pub(crate) list_tool: Option<&'static str>,
 }
 
@@ -214,10 +214,25 @@ fn noun(name: &str) -> Option<&str> {
     Some(entries.unwrap_or(noun))
 }
 
-/// The list tool for the noun of tool `name`, when one is registered:
+/// The changes whose name does not lead to the tool that shows their result,
+/// and that tool.
+const SHOWN_BY: [(&str, &str); 4] = [
+    // Its movies are in the library; radarr_list_import_list_movies shows what
+    // the import lists hold.
+    ("radarr_create_import_list_movies", "radarr_list_movies"),
+    ("radarr_set_config", "radarr_get_config"),
+    ("radarr_set_host_config", "radarr_get_config"),
+    ("radarr_set_movie_monitored", "radarr_list_movies"),
+];
+
+/// The tool that lists or shows what tool `name` reads or changes: the one
+/// [`SHOWN_BY`] names, else the list tool for its noun, when one is registered.
 /// `radarr_get_movie_file` lists with `radarr_list_movie_files`,
 /// `radarr_delete_delay_profile` with `radarr_list_delay_profiles`.
 fn list_tool(name: &str, names: &[&'static str]) -> Option<&'static str> {
+    if let Some((_, shown_by)) = SHOWN_BY.iter().find(|(change, _)| *change == name) {
+        return Some(shown_by);
+    }
     let noun = noun(name)?;
     let candidates = [
         format!("radarr_list_{noun}s"),
@@ -233,7 +248,7 @@ fn list_tool(name: &str, names: &[&'static str]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Catalog, list_tool};
+    use super::{Catalog, SHOWN_BY, list_tool};
 
     #[test]
     fn declared_keys_follow_the_input_schema() {
@@ -261,6 +276,15 @@ mod tests {
             Some("radarr_list_providers")
         );
         assert_eq!(catalog.entries["radarr_ping_server"].list_tool, None);
+    }
+
+    #[test]
+    fn every_tool_named_by_hand_is_registered() {
+        let catalog = Catalog::new();
+        for (change, shown_by) in SHOWN_BY {
+            assert!(!catalog.entries[change].read_only, "{change}");
+            assert!(catalog.entries[shown_by].read_only, "{shown_by}");
+        }
     }
 
     #[test]
