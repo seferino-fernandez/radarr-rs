@@ -4,14 +4,16 @@
 use std::borrow::Cow;
 use std::future::Future;
 
-use radarr_core::RadarrClient;
 use radarr_core::client::Paging;
+use radarr_core::models::Page;
+use radarr_core::{RadarrClient, Received};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::listing::{map, whole};
 use crate::operation::{refused, to_json};
-use crate::{Failure, Operation};
+use crate::{Failure, Listing, Operation};
 
 /// An operation the `radarr-mcp` server exposes as a tool.
 pub trait McpOperation: Operation {
@@ -186,19 +188,19 @@ pub fn paging(page: PageNumber, page_size: PageSize) -> Paging {
 pub enum Shown<S, T> {
     /// The compact view.
     Compact(S),
-    /// The whole resource.
-    Full(T),
+    /// The whole resource, as Radarr sent it.
+    Full(Received<T>),
 }
 
 impl<S: From<T>, T> Shown<S, T> {
     /// Returns the compact view of `resource`, or `resource` itself when
     /// `verbose`.
     #[must_use]
-    pub fn of(resource: T, verbose: bool) -> Self {
+    pub fn of(resource: Received<T>, verbose: bool) -> Self {
         if verbose {
             Self::Full(resource)
         } else {
-            Self::Compact(S::from(resource))
+            Self::Compact(S::from(resource.into_inner()))
         }
     }
 }
@@ -221,10 +223,10 @@ impl<S: JsonSchema, T> JsonSchema for Shown<S, T> {
     }
 }
 
-/// A whole Radarr resource, advertised as an open object.
+/// A whole Radarr resource as Radarr sent it, advertised as an open object.
 #[derive(Clone, Debug, Serialize)]
 #[serde(transparent)]
-pub struct Full<T>(pub T);
+pub struct Full<T>(pub Received<T>);
 
 impl<T> JsonSchema for Full<T> {
     fn schema_name() -> Cow<'static, str> {
@@ -238,8 +240,96 @@ impl<T> JsonSchema for Full<T> {
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "object",
-            "description": "The whole Radarr resource, without its null fields and 0 ids."
+            "description": "The whole Radarr resource, as Radarr sent it."
         })
+    }
+}
+
+/// The result of a tool that pages: Radarr's page object, holding compact
+/// views, or the records as Radarr sent them when the caller asked for
+/// `verbose` output.
+///
+/// A list read whole is one page of everything, so `records` is always there.
+/// The advertised schema is that of a page of `S`.
+#[derive(Clone, Debug, Serialize)]
+#[serde(untagged)]
+pub enum ShownPage<S, T> {
+    /// A page of compact views.
+    Compact(Page<S>),
+    /// The page as Radarr sent it.
+    Full(Listing<T>),
+}
+
+impl<S, T> ShownPage<S, T> {
+    /// Returns every record of `listing` whole.
+    #[must_use]
+    pub fn full(listing: impl Into<Listing<T>>) -> Self {
+        Self::Full(match listing.into() {
+            Listing::Whole(records) => Listing::Cut(everything(records)),
+            page @ (Listing::Page(_) | Listing::Cut(_)) => page,
+        })
+    }
+
+    /// Returns the compact views of `listing`'s records, or the records
+    /// themselves when `verbose`.
+    #[must_use]
+    pub fn of(listing: impl Into<Listing<T>>, verbose: bool) -> Self
+    where
+        S: From<T>,
+    {
+        if verbose {
+            return Self::full(listing);
+        }
+        let compact = |record: Received<T>| S::from(record.into_inner());
+        Self::Compact(match listing.into() {
+            Listing::Whole(records) => map(everything(records), compact),
+            Listing::Page(page) => map(page.into_inner(), S::from),
+            Listing::Cut(page) => map(page, compact),
+        })
+    }
+}
+
+/// A page holding a whole list.
+fn everything<R>(records: Vec<R>) -> Page<R> {
+    let total = records.len();
+    whole(records, total)
+}
+
+/// What [`ShownPage`] advertises.
+#[derive(JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[expect(dead_code, reason = "only its schema is used")]
+struct PageSchema<S> {
+    /// 1-based page number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page: Option<i32>,
+    /// Records per page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page_size: Option<i32>,
+    /// Field the records are sorted by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sort_key: Option<String>,
+    /// Direction the records are sorted in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sort_direction: Option<String>,
+    /// Records across every page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    total_records: Option<i32>,
+    /// The records on this page.
+    records: Vec<S>,
+}
+
+impl<S: JsonSchema, T> JsonSchema for ShownPage<S, T> {
+    fn schema_name() -> Cow<'static, str> {
+        PageSchema::<S>::schema_name()
+    }
+
+    fn schema_id() -> Cow<'static, str> {
+        PageSchema::<S>::schema_id()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        PageSchema::<S>::json_schema(generator)
     }
 }
 
@@ -289,7 +379,10 @@ mod tests {
     use radarr_core::models::TagResource;
     use serde_json::json;
 
-    use super::{Full, NoArgs, PageNumber, PageSize, Shown, decode_object, decode_objects, paging};
+    use super::{
+        Full, Listing, NoArgs, Page, PageNumber, PageSize, Received, Shown, ShownPage,
+        decode_object, decode_objects, paging,
+    };
     use crate::Failure;
 
     #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -359,17 +452,54 @@ mod tests {
 
     #[test]
     fn shown_is_compact_unless_verbose() {
-        let tag: TagResource = serde_json::from_value(json!({ "id": 1, "label": "a" })).unwrap();
+        let sent = r#"{"label":"a","color":null,"id":0}"#;
+        let tag: Received<TagResource> = serde_json::from_str(sent).unwrap();
         let compact = Shown::<Label, _>::of(tag.clone(), false);
         assert_eq!(
             serde_json::to_value(compact).unwrap(),
             json!({ "label": "a" })
         );
-        let full = Shown::<Label, _>::of(tag, true);
+        let full = Shown::<Label, _>::of(tag.clone(), true);
+        assert_eq!(serde_json::to_string(&full).unwrap(), sent);
+        assert_eq!(serde_json::to_string(&Full(tag)).unwrap(), sent);
+    }
+
+    #[test]
+    fn a_shown_page_is_radarrs_page_object_with_compact_records_unless_verbose() {
+        let sent = r#"{"records":[{"label":"a","id":0}],"page":1,"sortKey":null,"new":{}}"#;
+        let page: Received<Page<TagResource>> = serde_json::from_str(sent).unwrap();
+        let compact = ShownPage::<Label, _>::of(page.clone(), false);
         assert_eq!(
-            serde_json::to_value(full).unwrap(),
-            json!({ "id": 1, "label": "a" })
+            serde_json::to_value(compact).unwrap(),
+            json!({ "page": 1, "records": [{ "label": "a" }], "new": {} })
         );
+        let full = ShownPage::<Label, _>::of(page, true);
+        assert_eq!(serde_json::to_string(&full).unwrap(), sent);
+    }
+
+    #[test]
+    fn a_whole_list_is_shown_as_one_page_of_everything() {
+        let tags: Vec<Received<TagResource>> =
+            serde_json::from_str(r#"[{"label":"a","id":0},{"label":"b","id":2}]"#).unwrap();
+        let whole = Listing::Whole(tags);
+        let compact = ShownPage::<Label, _>::of(whole.clone(), false);
+        assert_eq!(
+            serde_json::to_value(compact).unwrap(),
+            json!({ "totalRecords": 2, "records": [{ "label": "a" }, { "label": "b" }] })
+        );
+        let full = ShownPage::<Label, _>::of(whole, true);
+        assert_eq!(
+            serde_json::to_string(&full).unwrap(),
+            r#"{"totalRecords":2,"records":[{"label":"a","id":0},{"label":"b","id":2}]}"#
+        );
+    }
+
+    #[test]
+    fn a_shown_page_advertises_a_page_of_the_compact_schema() {
+        type Page = ShownPage<Label, TagResource>;
+        let schema = serde_json::to_value(schemars::schema_for!(Page)).unwrap();
+        assert_eq!(schema["required"], json!(["records"]));
+        assert_eq!(schema["properties"]["records"]["type"], "array");
     }
 
     #[test]

@@ -8,8 +8,9 @@
 use std::sync::Arc;
 
 use rmcp::model::JsonObject;
-use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
+use schemars::transform::RecursiveTransform;
+use schemars::{JsonSchema, Schema};
 use serde_json::{Map, Value};
 
 /// The draft 2020-12 schema of what serde emits for `T`, without a root
@@ -18,16 +19,25 @@ use serde_json::{Map, Value};
 /// rmcp's own output schema describes what `T` accepts when decoded, which
 /// differs from what a tool returns wherever serialization differs, such as
 /// optional fields that are omitted rather than sent as `null`. Output
-/// schemas stay open: a `verbose` result carries the whole resource, more
-/// fields than the compact view the schema describes.
+/// schemas stay open and their ids may be 0: a `verbose` result carries the
+/// whole resource as Radarr sent it, which has more fields than the compact
+/// view the schema describes and a 0 where an id is not set.
 pub(super) fn output_schema<T: JsonSchema>() -> Arc<JsonObject> {
     let mut schema = SchemaSettings::draft2020_12()
         .for_serialize()
+        .with_transform(RecursiveTransform(allow_zero))
         .into_generator()
         .into_root_schema_for::<T>();
     let object = schema.ensure_object();
     object.remove("title");
     Arc::new(std::mem::take(object))
+}
+
+/// Removes the lower bound an id has.
+fn allow_zero(schema: &mut Schema) {
+    if schema.get("minimum") == Some(&Value::from(1)) {
+        schema.remove("minimum");
+    }
 }
 
 /// Recursively sets `additionalProperties: false` on every object schema node
@@ -265,13 +275,25 @@ mod router_tests {
             .output_schema
             .unwrap();
         assert_eq!(output["type"], "object");
-        let items = &output["properties"]["items"];
-        assert_eq!(items["type"], "array", "{items}");
-        let reference = items["items"]["$ref"].as_str().unwrap();
+        let records = &output["properties"]["records"];
+        assert_eq!(records["type"], "array", "{records}");
+        let reference = records["items"]["$ref"].as_str().unwrap();
         let summary = reference.rsplit('/').next().unwrap();
         let properties = &output["$defs"][summary]["properties"];
         assert!(properties.get("tmdbId").is_some(), "{output:?}");
         assert!(properties.get("images").is_none(), "{output:?}");
+    }
+
+    #[test]
+    fn an_output_schema_allows_the_zero_radarr_sends_for_an_unset_id() {
+        for tool in test_tools().advertised() {
+            let output = serde_json::to_string(&tool.output_schema).unwrap();
+            assert!(
+                !output.contains(r#""minimum":1"#),
+                "{}: {output}",
+                tool.name
+            );
+        }
     }
 
     #[test]
@@ -283,7 +305,7 @@ mod router_tests {
             ("radarr_list_history", "eventType"),
         ] {
             let output = tool_named(&tools, tool).output_schema.unwrap();
-            let reference = output["properties"]["items"]["items"]["$ref"]
+            let reference = output["properties"]["records"]["items"]["$ref"]
                 .as_str()
                 .unwrap();
             let item = reference.rsplit('/').next().unwrap();

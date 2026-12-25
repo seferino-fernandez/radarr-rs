@@ -31,7 +31,7 @@ use super::handle::handle;
 use super::{RadarrClient, require_id};
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 mod sealed {
     /// Seals [`ConfigSection`](super::ConfigSection) to this crate.
@@ -60,7 +60,7 @@ pub trait ConfigSection: sealed::Sealed + Send + Sync + 'static {
         client: &RadarrClient,
         resource: Self::Resource,
         token: sealed::Token,
-    ) -> impl Future<Output = Result<Self::Resource>> + Send + '_;
+    ) -> impl Future<Output = Result<Received<Self::Resource>>> + Send + '_;
 }
 
 macro_rules! config_section {
@@ -79,13 +79,13 @@ macro_rules! config_section {
                 client: &RadarrClient,
                 resource: $resource,
                 _: sealed::Token,
-            ) -> Result<$resource> {
+            ) -> Result<Received<$resource>> {
                 let id = require_id(resource.id, "config resource")?;
                 client
                     .route(Method::PUT, concat!($route, "/{id}"))
                     .segment(id)
                     .json(&resource)
-                    .send()
+                    .receive()
                     .await
             }
         }
@@ -156,8 +156,8 @@ handle! {
 
 impl ServerConfig<'_> {
     /// `GET /api/v3/config/{section}`: returns the section's current resource.
-    pub async fn get<C: ConfigSection>(&self) -> Result<C::Resource> {
-        self.client.route(Method::GET, C::ROUTE).send().await
+    pub async fn get<C: ConfigSection>(&self) -> Result<Received<C::Resource>> {
+        self.client.route(Method::GET, C::ROUTE).receive().await
     }
 
     /// `PUT /api/v3/config/{section}/{id}`: replaces the section with
@@ -167,7 +167,10 @@ impl ServerConfig<'_> {
     ///
     /// Returns [`Error::InvalidInput`] before any request when the body has
     /// no id.
-    pub async fn set<C: ConfigSection>(&self, resource: C::Resource) -> Result<C::Resource> {
+    pub async fn set<C: ConfigSection>(
+        &self,
+        resource: C::Resource,
+    ) -> Result<Received<C::Resource>> {
         C::put(self.client, resource, sealed::Token).await
     }
 
@@ -181,7 +184,7 @@ impl ServerConfig<'_> {
     pub async fn naming_examples(
         &self,
         query: NamingExamplesQuery,
-    ) -> Result<models::NamingExampleResource> {
+    ) -> Result<Received<models::NamingExampleResource>> {
         self.client
             .route(Method::GET, "/api/v3/config/naming/examples")
             .query_opt("renameMovies", query.rename_movies)
@@ -191,7 +194,7 @@ impl ServerConfig<'_> {
             .query_opt("movieFolderFormat", query.movie_folder_format)
             .query_opt("id", query.id)
             .query_opt("resourceName", query.resource_name)
-            .send()
+            .receive()
             .await
     }
 }

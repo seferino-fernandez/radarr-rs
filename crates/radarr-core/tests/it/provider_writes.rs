@@ -227,7 +227,7 @@ macro_rules! provider_write_tests {
 
                 let client = common::client(&server);
                 let fetched = client.providers::<$kind>().get(common::id(5)).await.unwrap();
-                let updated = client.providers::<$kind>().update(fetched, radarr_core::providers::ForceSave::No).await.unwrap();
+                let updated = client.providers::<$kind>().update(fetched.into_inner(), radarr_core::providers::ForceSave::No).await.unwrap();
                 common::assert_decoded_except(&updated, &updated_provider_json($secret_name, $privacy), &["futureSetting"]);
                 common::assert_query(&server, "GET", concat!("/api/v3/", $path, "/5"), &[]);
                 common::assert_query(&server, "PUT", concat!("/api/v3/", $path, "/5"), &[]);
@@ -432,7 +432,7 @@ async fn update_keeps_unknown_top_level_fields() {
         .unwrap();
     let updated = client
         .providers::<DownloadClient>()
-        .update(fetched, radarr_core::providers::ForceSave::No)
+        .update(fetched.into_inner(), radarr_core::providers::ForceSave::No)
         .await
         .unwrap();
     common::assert_decoded_except(

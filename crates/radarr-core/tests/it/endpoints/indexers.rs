@@ -38,7 +38,7 @@ async fn indexer_get_stays_faithful_to_raw_secret() {
         .await
         .unwrap();
     common::assert_decoded(&indexer, &common::fixture("indexer/raw_secret"));
-    let fields = indexer.fields.unwrap();
+    let fields = indexer.into_inner().fields.unwrap();
     assert_eq!(fields[0].value, Some(serde_json::json!("secret")));
     common::assert_query(&server, "GET", "/api/v3/indexer/1", &[]);
 }
@@ -93,10 +93,7 @@ async fn indexer_test_valid_returns_ok() {
         .await
         .unwrap();
     assert!(result.is_valid);
-    assert_eq!(
-        result.validation_failures,
-        [] as [radarr_core::client::ProviderValidationFailure; 0]
-    );
+    assert!(result.validation_failures.is_empty(), "{result:?}");
     assert_eq!(
         result,
         radarr_core::client::ProviderTestResult {
@@ -143,26 +140,23 @@ async fn indexer_test_invalid_parses_validation_failures() {
         "Unable to connect"
     );
     assert_eq!(
-        result,
-        radarr_core::client::ProviderTestResult {
-            is_valid: false,
-            validation_failures: vec![
-                radarr_core::client::ProviderValidationFailure {
-                    property_name: "url".to_string(),
-                    error_message: "Check URL".to_string(),
-                    severity: "warning".to_string(),
-                    is_warning: true,
-                    extra: radarr_core::models::UnknownFields::default(),
-                },
-                radarr_core::client::ProviderValidationFailure {
-                    property_name: "apiKey".to_string(),
-                    error_message: "Unable to connect".to_string(),
-                    severity: "error".to_string(),
-                    is_warning: false,
-                    extra: radarr_core::models::UnknownFields::default(),
-                }
-            ]
-        }
+        common::values(result.validation_failures),
+        vec![
+            radarr_core::client::ProviderValidationFailure {
+                property_name: "url".to_string(),
+                error_message: "Check URL".to_string(),
+                severity: "warning".to_string(),
+                is_warning: true,
+                extra: radarr_core::models::UnknownFields::default(),
+            },
+            radarr_core::client::ProviderValidationFailure {
+                property_name: "apiKey".to_string(),
+                error_message: "Unable to connect".to_string(),
+                severity: "error".to_string(),
+                is_warning: false,
+                extra: radarr_core::models::UnknownFields::default(),
+            }
+        ]
     );
     common::assert_query(&server, "GET", "/api/v3/indexer/2", &[]);
     common::assert_query(&server, "POST", "/api/v3/indexer/test", &[]);
@@ -199,7 +193,7 @@ async fn indexer_testall_backfills_names_from_indexer_list() {
     assert_eq!(results[1].name, ""); // id not in the list stays blank
 
     assert_eq!(
-        results,
+        common::values(results),
         vec![
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(4),

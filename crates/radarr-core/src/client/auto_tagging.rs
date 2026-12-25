@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::Resources;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 /// Auto-tagging rule operations, from
 /// [`RadarrClient::auto_tagging`](super::RadarrClient::auto_tagging).
@@ -29,10 +29,10 @@ impl AutoTagging<'_> {
     ///
     /// Fields this crate doesn't type are kept in each template's and each
     /// field's `extra`.
-    pub async fn schema(&self) -> Result<Vec<models::AutoTaggingSpecificationSchema>> {
+    pub async fn schema(&self) -> Result<Vec<Received<models::AutoTaggingSpecificationSchema>>> {
         self.client
             .route(Method::GET, "/api/v3/autotagging/schema")
-            .send()
+            .receive_list()
             .await
     }
 }

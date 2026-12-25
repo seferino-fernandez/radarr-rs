@@ -5,15 +5,21 @@
 //! matches its schema. A field that is not a copy (`qualityName`,
 //! `movieCount`) has a name the resource does not use.
 
+#[cfg(feature = "mcp")]
+use std::borrow::Cow;
+
 use jiff::Timestamp;
+use radarr_core::Received;
 use radarr_core::client::{ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure};
 use radarr_core::models::{
     self, BlocklistId, DownloadProtocol, HistoryId, IndexerId, MovieFileId, MovieHistoryEventType,
-    MovieId, MovieStatusType, QualityProfileId, QueueItemId, QueueStatus, TmdbId, UnknownFields,
+    MovieId, MovieStatusType, QualityProfileId, QueueItemId, QueueStatus, TmdbId,
 };
 use radarr_core::providers::ProviderResource;
 use serde::Serialize;
+use serde_json::Value;
 
+use crate::operation::to_json;
 use crate::view::{Column, View};
 
 /// A provider or provider template in a list.
@@ -46,34 +52,40 @@ impl<R: ProviderResource> From<R> for ProviderSummary {
     }
 }
 
-/// One provider setting that failed Radarr's validation.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct ValidationFailure {
-    /// The setting that failed.
-    pub property_name: String,
-    /// Why it failed.
-    pub error_message: String,
-    /// `error`, `warning` or `info`; empty when Radarr sends none.
-    pub severity: String,
-    /// Whether Radarr treats the failure as a warning only.
-    pub is_warning: bool,
-    /// Every other field Radarr sent, such as `infoLink` or
-    /// `detailedDescription`.
-    #[serde(flatten)]
-    pub extra: UnknownFields,
-}
+/// One provider setting that failed validation, as Radarr sent it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct ValidationFailure(pub Received<ProviderValidationFailure>);
 
-impl From<ProviderValidationFailure> for ValidationFailure {
-    fn from(failure: ProviderValidationFailure) -> Self {
-        Self {
-            property_name: failure.property_name,
-            error_message: failure.error_message,
-            severity: failure.severity,
-            is_warning: failure.is_warning,
-            extra: failure.extra,
-        }
+#[cfg(feature = "mcp")]
+impl schemars::JsonSchema for ValidationFailure {
+    fn schema_name() -> Cow<'static, str> {
+        "ValidationFailure".into()
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "object",
+            "description": "One provider setting that failed validation, as Radarr sent it.",
+            "properties": {
+                "propertyName": {
+                    "type": ["string", "null"],
+                    "description": "The setting that failed."
+                },
+                "errorMessage": {
+                    "type": ["string", "null"],
+                    "description": "Why it failed."
+                },
+                "severity": {
+                    "type": ["string", "null"],
+                    "description": "`error`, `warning` or `info`."
+                },
+                "isWarning": {
+                    "type": ["boolean", "null"],
+                    "description": "Whether the failure is only a warning."
+                }
+            }
+        })
     }
 }
 
@@ -95,43 +107,59 @@ impl From<ProviderTestResult> for ProviderTest {
             validation_failures: result
                 .validation_failures
                 .into_iter()
-                .map(Into::into)
+                .map(ValidationFailure)
                 .collect(),
         }
     }
 }
 
-/// The result of testing one provider among all of its kind.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct ProviderTestOutcome {
-    /// Provider id.
-    pub id: i32,
-    /// Provider name; empty when Radarr reports an id it no longer lists.
-    pub name: String,
-    /// Whether the provider passed.
-    pub is_valid: bool,
-    /// What failed; empty when the provider passed.
-    pub validation_failures: Vec<ValidationFailure>,
-    /// Every other field Radarr sent.
-    #[serde(flatten)]
-    pub extra: UnknownFields,
+/// The result of testing one provider among all of its kind: what Radarr
+/// sent, with the provider's name when Radarr left it out and it is known.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct ProviderTestOutcome(Value);
+
+impl ProviderTestOutcome {
+    /// Completes the JSON of `result` with its name.
+    pub(crate) fn new<I>(result: &Received<ProviderTestAllResult<I>>) -> radarr_core::Result<Self> {
+        let mut json = to_json("test_all_providers", result)?;
+        if !result.name.is_empty()
+            && let Some(fields) = json.as_object_mut()
+        {
+            fields.insert("name".to_owned(), result.name.as_str().into());
+        }
+        Ok(Self(json))
+    }
 }
 
-impl<I: Into<i32>> From<ProviderTestAllResult<I>> for ProviderTestOutcome {
-    fn from(result: ProviderTestAllResult<I>) -> Self {
-        Self {
-            id: result.id.into(),
-            name: result.name,
-            is_valid: result.is_valid,
-            validation_failures: result
-                .validation_failures
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-            extra: result.extra,
-        }
+#[cfg(feature = "mcp")]
+impl schemars::JsonSchema for ProviderTestOutcome {
+    fn schema_name() -> Cow<'static, str> {
+        "ProviderTestOutcome".into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "object",
+            "description": "The result of testing one provider, as Radarr sent it.",
+            "properties": {
+                "id": { "type": "integer", "description": "Provider id." },
+                "name": {
+                    "type": ["string", "null"],
+                    "description": "Provider name, when it is known."
+                },
+                "isValid": {
+                    "type": "boolean",
+                    "description": "Whether the provider passed."
+                },
+                "validationFailures": {
+                    "type": ["array", "null"],
+                    "items": generator.subschema_for::<ValidationFailure>(),
+                    "description": "What failed."
+                }
+            },
+            "required": ["id", "isValid"]
+        })
     }
 }
 
@@ -524,8 +552,7 @@ pub const MOVIES: View = View::Columns {
 };
 
 /// One page of movies.
-pub const MOVIE_PAGE: View = View::Nested {
-    key: "items",
+pub const MOVIE_PAGE: View = View::Page {
     columns: MOVIE_COLUMNS,
 };
 
@@ -638,8 +665,7 @@ pub const COLLECTION: View = View::Fields {
 };
 
 /// One page of the download queue.
-pub const QUEUE_PAGE: View = View::Nested {
-    key: "items",
+pub const QUEUE_PAGE: View = View::Page {
     columns: &[
         col("id", "ID"),
         col("movieId", "Movie ID"),
@@ -662,8 +688,7 @@ pub const QUEUE_STATUS: View = View::Fields {
 };
 
 /// One page of history.
-pub const HISTORY_PAGE: View = View::Nested {
-    key: "items",
+pub const HISTORY_PAGE: View = View::Page {
     columns: &[
         col("id", "ID"),
         col("movieId", "Movie ID"),
@@ -675,8 +700,7 @@ pub const HISTORY_PAGE: View = View::Nested {
 };
 
 /// One page of the blocklist.
-pub const BLOCKLIST_PAGE: View = View::Nested {
-    key: "items",
+pub const BLOCKLIST_PAGE: View = View::Page {
     columns: &[
         col("id", "ID"),
         col("movieId", "Movie ID"),
@@ -1064,8 +1088,7 @@ pub const EXCLUSIONS: View = View::Columns {
 };
 
 /// One page of import-list exclusions.
-pub const EXCLUSION_PAGE: View = View::Nested {
-    key: "items",
+pub const EXCLUSION_PAGE: View = View::Page {
     columns: EXCLUSION_COLUMNS,
 };
 
@@ -1275,8 +1298,7 @@ pub const COMMAND: View = View::Columns {
 };
 
 /// One page of application log entries.
-pub const LOG_PAGE: View = View::Nested {
-    key: "items",
+pub const LOG_PAGE: View = View::Page {
     columns: &[
         col("time", "Time"),
         col("level", "Level"),

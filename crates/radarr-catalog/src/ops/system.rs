@@ -1,10 +1,10 @@
 //! Server status, health, scheduled tasks, updates and the Radarr process.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{
     ApiInfoResource, DiskSpaceResource, HealthResource, SystemResource, SystemRestartResource,
     SystemShutdownResource, TaskId, TaskResource, UpdateResource,
 };
+use radarr_core::{RadarrClient, Received};
 use serde::Serialize;
 
 #[cfg(feature = "mcp")]
@@ -45,7 +45,7 @@ pub struct Status;
 
 impl Operation for Status {
     type Params = ();
-    type Output = SystemResource;
+    type Output = Received<SystemResource>;
     const SPEC: Spec = Spec::new(
         "get_system_status",
         "Get system status",
@@ -60,7 +60,7 @@ impl Operation for Status {
         "Get Radarr's version, OS, runtime, database and start time.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<SystemResource> {
+    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Received<SystemResource>> {
         client.system().status().await
     }
 }
@@ -78,7 +78,7 @@ pub struct Health;
 
 impl Operation for Health {
     type Params = ();
-    type Output = Vec<HealthResource>;
+    type Output = Vec<Received<HealthResource>>;
     const SPEC: Spec = Spec::new(
         "list_health_checks",
         "List health checks",
@@ -92,7 +92,10 @@ impl Operation for Health {
         "List Radarr's active health-check warnings and errors, each with its source and a wiki link.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<HealthResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<HealthResource>>> {
         client.system().health().await
     }
 }
@@ -123,7 +126,7 @@ pub struct DiskSpace;
 
 impl Operation for DiskSpace {
     type Params = ();
-    type Output = Vec<DiskSpaceResource>;
+    type Output = Vec<Received<DiskSpaceResource>>;
     const SPEC: Spec = Spec::new(
         "list_disk_space",
         "List disk space",
@@ -137,7 +140,10 @@ impl Operation for DiskSpace {
         "List free and total bytes per mount on the Radarr host.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<DiskSpaceResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<DiskSpaceResource>>> {
         client.system().disk_space().await
     }
 }
@@ -220,7 +226,7 @@ pub struct ApiInfo;
 
 impl Operation for ApiInfo {
     type Params = ();
-    type Output = ApiInfoResource;
+    type Output = Received<ApiInfoResource>;
     const SPEC: Spec = Spec::new(
         "get_api_info",
         "Get API info",
@@ -234,7 +240,7 @@ impl Operation for ApiInfo {
         "Get the current and deprecated Radarr API versions.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<ApiInfoResource> {
+    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Received<ApiInfoResource>> {
         client.system().api_info().await
     }
 }
@@ -252,7 +258,7 @@ pub struct Tasks;
 
 impl Operation for Tasks {
     type Params = ();
-    type Output = Vec<TaskResource>;
+    type Output = Vec<Received<TaskResource>>;
     const SPEC: Spec = Spec::new(
         "list_tasks",
         "List tasks",
@@ -266,7 +272,10 @@ impl Operation for Tasks {
         "List Radarr's scheduled tasks with their interval, last run, next run and last duration.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<TaskResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<TaskResource>>> {
         client.system().tasks().await
     }
 }
@@ -284,7 +293,7 @@ pub struct Task;
 
 impl Operation for Task {
     type Params = TaskId;
-    type Output = TaskResource;
+    type Output = Received<TaskResource>;
     const SPEC: Spec = Spec::new(
         "get_task",
         "Get task",
@@ -295,7 +304,10 @@ impl Operation for Task {
     .cli(GROUP, "task")
     .mcp("radarr_get_task", "Get one scheduled task by id.");
 
-    async fn call(client: &RadarrClient, id: TaskId) -> radarr_core::Result<TaskResource> {
+    async fn call(
+        client: &RadarrClient,
+        id: TaskId,
+    ) -> radarr_core::Result<Received<TaskResource>> {
         client.system().task(id).await
     }
 }
@@ -313,7 +325,7 @@ pub struct Restart;
 
 impl Operation for Restart {
     type Params = ();
-    type Output = SystemRestartResource;
+    type Output = Received<SystemRestartResource>;
     const SPEC: Spec = Spec::new(
         "restart_server",
         "Restart server",
@@ -327,7 +339,10 @@ impl Operation for Restart {
         "Restart Radarr. It answers before restarting and is unreachable for a while; call radarr_ping_server until it answers again.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<SystemRestartResource> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Received<SystemRestartResource>> {
         client.system().restart().await
     }
 }
@@ -345,7 +360,7 @@ pub struct Shutdown;
 
 impl Operation for Shutdown {
     type Params = ();
-    type Output = SystemShutdownResource;
+    type Output = Received<SystemShutdownResource>;
     const SPEC: Spec = Spec::new(
         "shutdown_server",
         "Shut down server",
@@ -359,7 +374,10 @@ impl Operation for Shutdown {
         "Shut Radarr down. It answers before stopping and stays down until someone starts it again.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<SystemShutdownResource> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Received<SystemShutdownResource>> {
         client.system().shutdown().await
     }
 }
@@ -377,7 +395,7 @@ pub struct Updates;
 
 impl Operation for Updates {
     type Params = ();
-    type Output = Vec<UpdateResource>;
+    type Output = Vec<Received<UpdateResource>>;
     const SPEC: Spec = Spec::new(
         "list_updates",
         "List updates",
@@ -391,7 +409,10 @@ impl Operation for Updates {
         "List Radarr releases newer and older than the installed one, with their changes and whether each is installable.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<UpdateResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<UpdateResource>>> {
         client.system().updates().await
     }
 }

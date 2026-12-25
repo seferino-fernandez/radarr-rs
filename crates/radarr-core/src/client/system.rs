@@ -6,7 +6,7 @@ use reqwest::Method;
 use super::handle::handle;
 #[cfg(doc)]
 use crate::{Error, RadarrClient};
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// System operations, from [`RadarrClient::system`](super::RadarrClient::system).
@@ -25,42 +25,42 @@ handle! {
 impl System<'_> {
     /// `GET /api/v3/system/status`: returns the server version, OS and runtime
     /// details.
-    pub async fn status(&self) -> Result<models::SystemResource> {
+    pub async fn status(&self) -> Result<Received<models::SystemResource>> {
         self.client
             .route(Method::GET, "/api/v3/system/status")
-            .send()
+            .receive()
             .await
     }
 
     /// `GET /api/v3/health`: lists the active health-check warnings.
-    pub async fn health(&self) -> Result<Vec<models::HealthResource>> {
+    pub async fn health(&self) -> Result<Vec<Received<models::HealthResource>>> {
         self.client
             .route(Method::GET, "/api/v3/health")
-            .send()
+            .receive_list()
             .await
     }
 
     /// `GET /api/v3/diskspace`: reports free and total space per mounted root.
-    pub async fn disk_space(&self) -> Result<Vec<models::DiskSpaceResource>> {
+    pub async fn disk_space(&self) -> Result<Vec<Received<models::DiskSpaceResource>>> {
         self.client
             .route(Method::GET, "/api/v3/diskspace")
-            .send()
+            .receive_list()
             .await
     }
 
     /// `GET /api/v3/update`: lists the available application updates.
-    pub async fn updates(&self) -> Result<Vec<models::UpdateResource>> {
+    pub async fn updates(&self) -> Result<Vec<Received<models::UpdateResource>>> {
         self.client
             .route(Method::GET, "/api/v3/update")
-            .send()
+            .receive_list()
             .await
     }
 
     /// `GET /api/v3/system/task`: lists the scheduled tasks.
-    pub async fn tasks(&self) -> Result<Vec<models::TaskResource>> {
+    pub async fn tasks(&self) -> Result<Vec<Received<models::TaskResource>>> {
         self.client
             .route(Method::GET, "/api/v3/system/task")
-            .send()
+            .receive_list()
             .await
     }
 
@@ -69,12 +69,12 @@ impl System<'_> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn task(&self, id: models::TaskId) -> Result<models::TaskResource> {
+    pub async fn task(&self, id: models::TaskId) -> Result<Received<models::TaskResource>> {
         self.client
             .route(Method::GET, "/api/v3/system/task/{id}")
             .segment(id)
             .not_found("Task", id)
-            .send()
+            .receive()
             .await
     }
 
@@ -82,27 +82,27 @@ impl System<'_> {
     ///
     /// Radarr schedules the restart and answers first; this method does not
     /// wait for Radarr to come back.
-    pub async fn restart(&self) -> Result<models::SystemRestartResource> {
+    pub async fn restart(&self) -> Result<Received<models::SystemRestartResource>> {
         self.client
             .route(Method::POST, "/api/v3/system/restart")
-            .send()
+            .receive()
             .await
     }
 
     /// `POST /api/v3/system/shutdown`: shuts Radarr down.
     ///
     /// Radarr schedules the shutdown and answers first.
-    pub async fn shutdown(&self) -> Result<models::SystemShutdownResource> {
+    pub async fn shutdown(&self) -> Result<Received<models::SystemShutdownResource>> {
         self.client
             .route(Method::POST, "/api/v3/system/shutdown")
-            .send()
+            .receive()
             .await
     }
 
     /// `GET /ping`: checks that Radarr is up; the server requires no API key
     /// for it.
-    pub async fn ping(&self) -> Result<models::PingResource> {
-        self.client.route(Method::GET, "/ping").send().await
+    pub async fn ping(&self) -> Result<Received<models::PingResource>> {
+        self.client.route(Method::GET, "/ping").receive().await
     }
 
     /// `GET /ping`: checks that Radarr is up, tolerating a non-JSON body.
@@ -135,7 +135,7 @@ impl System<'_> {
     }
 
     /// `GET /api`: returns the API's current and deprecated versions.
-    pub async fn api_info(&self) -> Result<models::ApiInfoResource> {
-        self.client.route(Method::GET, "/api").send().await
+    pub async fn api_info(&self) -> Result<Received<models::ApiInfoResource>> {
+        self.client.route(Method::GET, "/api").receive().await
     }
 }

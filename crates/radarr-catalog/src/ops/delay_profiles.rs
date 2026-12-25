@@ -1,8 +1,8 @@
 //! Delay profiles: how long Radarr waits for a better release per protocol,
 //! in priority order.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{DelayProfileId, DelayProfileResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -80,7 +80,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<DelayProfileResource>;
+    type Output = Vec<Received<DelayProfileResource>>;
     const SPEC: Spec = Spec::new(
         "list_delay_profiles",
         "List delay profiles",
@@ -94,7 +94,10 @@ impl Operation for List {
         "List delay profiles (per-protocol grab delays) in priority order.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<DelayProfileResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<DelayProfileResource>>> {
         client.delay_profiles().list().await
     }
 }
@@ -112,7 +115,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = DelayProfileId;
-    type Output = DelayProfileResource;
+    type Output = Received<DelayProfileResource>;
     const SPEC: Spec = Spec::new(
         "get_delay_profile",
         "Get delay profile",
@@ -126,7 +129,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: DelayProfileId,
-    ) -> radarr_core::Result<DelayProfileResource> {
+    ) -> radarr_core::Result<Received<DelayProfileResource>> {
         client.delay_profiles().get(id).await
     }
 }
@@ -144,7 +147,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = DelayProfileResource;
-    type Output = DelayProfileResource;
+    type Output = Received<DelayProfileResource>;
     const SPEC: Spec = Spec::new(
         "create_delay_profile",
         "Create delay profile",
@@ -161,7 +164,7 @@ impl Operation for Create {
     async fn call(
         client: &RadarrClient,
         profile: DelayProfileResource,
-    ) -> radarr_core::Result<DelayProfileResource> {
+    ) -> radarr_core::Result<Received<DelayProfileResource>> {
         client.delay_profiles().create(profile).await
     }
 }
@@ -181,7 +184,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (DelayProfileId, DelayProfileResource);
-    type Output = DelayProfileResource;
+    type Output = Received<DelayProfileResource>;
     const SPEC: Spec = Spec::new(
         "update_delay_profile",
         "Update delay profile",
@@ -198,7 +201,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, profile): (DelayProfileId, DelayProfileResource),
-    ) -> radarr_core::Result<DelayProfileResource> {
+    ) -> radarr_core::Result<Received<DelayProfileResource>> {
         client.delay_profiles().update(id, profile).await
     }
 }
@@ -256,7 +259,7 @@ pub struct Reorder;
 
 impl Operation for Reorder {
     type Params = (DelayProfileId, Option<DelayProfileId>);
-    type Output = Vec<DelayProfileResource>;
+    type Output = Vec<Received<DelayProfileResource>>;
     const SPEC: Spec = Spec::new(
         "reorder_delay_profile",
         "Reorder delay profile",
@@ -273,7 +276,7 @@ impl Operation for Reorder {
     async fn call(
         client: &RadarrClient,
         (id, after): (DelayProfileId, Option<DelayProfileId>),
-    ) -> radarr_core::Result<Vec<DelayProfileResource>> {
+    ) -> radarr_core::Result<Vec<Received<DelayProfileResource>>> {
         client.delay_profiles().reorder(id, after).await
     }
 }

@@ -5,26 +5,26 @@ expression: shown
 {
   "id": 7,
   "name": "Nzbgeek (saved)",
+  "implementation": "Newznab",
+  "configContract": "NewznabSettings",
+  "protocol": "usenet",
+  "priority": 25,
+  "enableRss": true,
   "fields": [
     {
       "order": 0,
       "name": "baseUrl",
       "label": "URL",
-      "value": "https://api.nzbgeek.example",
-      "privacy": "normal"
+      "privacy": "normal",
+      "value": "https://api.nzbgeek.example"
     },
     {
       "order": 1,
       "name": "apiKey",
       "label": "API Key",
-      "value": "fixture-secret",
-      "privacy": "apiKey"
+      "privacy": "apiKey",
+      "value": "fixture-secret"
     }
-  ],
-  "implementation": "Newznab",
-  "configContract": "NewznabSettings",
-  "enableRss": true,
-  "protocol": "usenet",
-  "priority": 25
+  ]
 }
 ␄

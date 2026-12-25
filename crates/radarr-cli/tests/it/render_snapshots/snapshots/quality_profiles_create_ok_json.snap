@@ -7,6 +7,13 @@ expression: shown
   "name": "HD-1080p",
   "upgradeAllowed": true,
   "cutoff": 7,
+  "minFormatScore": 0,
+  "cutoffFormatScore": 100,
+  "minUpgradeFormatScore": 5,
+  "language": {
+    "id": 1,
+    "name": "English"
+  },
   "items": [
     {
       "id": 7,
@@ -17,19 +24,12 @@ expression: shown
       "allowed": true
     }
   ],
-  "minFormatScore": 0,
-  "cutoffFormatScore": 100,
-  "minUpgradeFormatScore": 5,
   "formatItems": [
     {
       "format": 3,
       "name": "HEVC",
       "score": 50
     }
-  ],
-  "language": {
-    "id": 1,
-    "name": "English"
-  }
+  ]
 }
 ␄

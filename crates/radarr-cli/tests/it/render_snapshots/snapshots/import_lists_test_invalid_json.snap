@@ -8,8 +8,7 @@ expression: shown
     {
       "propertyName": "ApiKey",
       "errorMessage": "Invalid API key",
-      "severity": "error",
-      "isWarning": false
+      "severity": "error"
     },
     {
       "propertyName": "",

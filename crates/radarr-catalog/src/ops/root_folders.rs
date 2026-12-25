@@ -1,7 +1,7 @@
 //! Root folders: where movie folders live on the Radarr host.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{RootFolderId, RootFolderResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -36,7 +36,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<RootFolderResource>;
+    type Output = Vec<Received<RootFolderResource>>;
     const SPEC: Spec = Spec::new(
         "list_root_folders",
         "List root folders",
@@ -50,7 +50,10 @@ impl Operation for List {
         "List root folders with their free space and unmapped folders; a movie is added under one of these paths.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<RootFolderResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<RootFolderResource>>> {
         client.root_folders().list().await
     }
 }
@@ -68,7 +71,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = RootFolderId;
-    type Output = RootFolderResource;
+    type Output = Received<RootFolderResource>;
     const SPEC: Spec = Spec::new(
         "get_root_folder",
         "Get root folder",
@@ -82,7 +85,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: RootFolderId,
-    ) -> radarr_core::Result<RootFolderResource> {
+    ) -> radarr_core::Result<Received<RootFolderResource>> {
         client.root_folders().get(id).await
     }
 }
@@ -100,7 +103,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = String;
-    type Output = RootFolderResource;
+    type Output = Received<RootFolderResource>;
     const SPEC: Spec = Spec::new(
         "create_root_folder",
         "Create root folder",
@@ -114,7 +117,10 @@ impl Operation for Create {
         "Register a folder path on the Radarr host as a root folder and return it with its id.",
     );
 
-    async fn call(client: &RadarrClient, path: String) -> radarr_core::Result<RootFolderResource> {
+    async fn call(
+        client: &RadarrClient,
+        path: String,
+    ) -> radarr_core::Result<Received<RootFolderResource>> {
         client
             .root_folders()
             .create(RootFolderResource {

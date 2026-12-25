@@ -123,7 +123,7 @@ macro_rules! kind_tests {
                 );
                 assert_eq!(
                     output,
-                    json!([{ "id": 1, "name": "a", "isValid": true, "validationFailures": [] }])
+                    json!([{ "id": 1, "isValid": true, "name": "a" }])
                 );
             }
         }
@@ -313,6 +313,28 @@ async fn testing_every_provider_keeps_every_field_radarr_sends() {
     let output = TestAll::<Indexer>::handle(&client, ()).await.unwrap();
 
     assert_eq!(serde_json::to_value(output).unwrap(), results);
+}
+
+#[tokio::test]
+async fn testing_every_provider_adds_only_a_name_it_knows() {
+    let (server, client) = common::start();
+    let results = json!([
+        { "id": 2, "isValid": true, "validationFailures": [] },
+        { "id": 3, "name": null, "isValid": true, "validationFailures": null },
+    ]);
+    common::ok(&server, "POST", "/api/v3/indexer/testall", &results);
+    common::ok(
+        &server,
+        "GET",
+        "/api/v3/indexer",
+        &json!([{ "id": 2, "name": "listed" }]),
+    );
+
+    let output = TestAll::<Indexer>::handle(&client, ()).await.unwrap();
+
+    let mut expected = results;
+    expected[0]["name"] = json!("listed");
+    assert_eq!(output, expected);
 }
 
 #[tokio::test]

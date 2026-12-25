@@ -5,9 +5,9 @@ expression: shown
 [
   {
     "id": 1,
-    "sourceType": "tmdb",
     "movieMetadataId": 7,
-    "title": "Duna: Parte Dos"
+    "title": "Duna: Parte Dos",
+    "sourceType": "tmdb"
   }
 ]
 ␄

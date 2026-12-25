@@ -5,7 +5,9 @@
 pub mod cli;
 mod failure;
 mod group;
+#[cfg(feature = "mcp")]
 mod items;
+mod listing;
 mod macros;
 #[cfg(feature = "mcp")]
 pub mod mcp;
@@ -21,7 +23,9 @@ mod visit;
 
 pub use failure::Failure;
 pub use group::{GROUPS, Group};
+#[cfg(feature = "mcp")]
 pub use items::Items;
+pub use listing::Listing;
 pub use operation::Operation;
 pub use policy::Policy;
 pub use question::question;

@@ -4,7 +4,7 @@ use reqwest::Method;
 
 use super::Resources;
 use super::handle::bool_flag;
-use crate::{Error, Result, models};
+use crate::{Error, Received, Result, models};
 
 /// Custom format operations, from
 /// [`RadarrClient::custom_formats`](super::RadarrClient::custom_formats).
@@ -51,10 +51,10 @@ fn require_ids(ids: &[models::CustomFormatId]) -> Result<()> {
 impl CustomFormats<'_> {
     /// `GET /api/v3/customformat/schema`: lists the custom-format
     /// specification templates.
-    pub async fn schema(&self) -> Result<serde_json::Value> {
+    pub async fn schema(&self) -> Result<Vec<Received<serde_json::Value>>> {
         self.client
             .route(Method::GET, "/api/v3/customformat/schema")
-            .send()
+            .receive_list()
             .await
     }
 
@@ -69,7 +69,7 @@ impl CustomFormats<'_> {
         &self,
         ids: Vec<models::CustomFormatId>,
         include_when_renaming: IncludeWhenRenaming,
-    ) -> Result<Vec<models::CustomFormatResource>> {
+    ) -> Result<Vec<Received<models::CustomFormatResource>>> {
         require_ids(&ids)?;
         self.client
             .route(Method::PUT, "/api/v3/customformat/bulk")
@@ -78,7 +78,7 @@ impl CustomFormats<'_> {
                 include_custom_format_when_renaming: Some(include_when_renaming.into()),
                 ..Default::default()
             })
-            .send()
+            .receive_list()
             .await
     }
 

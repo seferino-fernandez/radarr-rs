@@ -5,14 +5,18 @@ use std::collections::HashMap;
 use std::hash::Hash;
 
 use reqwest::Method;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use super::RadarrClient;
 use super::error_body::{body_error, reply_error};
-use crate::Result;
+use super::received::receive_list;
 use crate::models::UnknownFields;
+use crate::{Received, Result};
 
 /// Describes one provider field that failed server-side validation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(from = "WireValidationFailure")]
 pub struct ProviderValidationFailure {
     /// The provider field that failed validation.
     pub property_name: String,
@@ -40,7 +44,7 @@ pub struct ProviderTestResult {
     /// Whether the provider configuration is valid.
     pub is_valid: bool,
     /// Validation failures (empty when `is_valid` is `true`).
-    pub validation_failures: Vec<ProviderValidationFailure>,
+    pub validation_failures: Vec<Received<ProviderValidationFailure>>,
 }
 
 /// Reports one provider's result within a test-all operation.
@@ -48,7 +52,11 @@ pub struct ProviderTestResult {
 /// Radarr sends no provider name in `testall` responses; the client fills
 /// `name` from the matching provider list, leaving it empty for unknown ids and
 /// when that list cannot be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(
+    from = "WireTestAllResult<I>",
+    bound(deserialize = "I: Deserialize<'de>")
+)]
 pub struct ProviderTestAllResult<I> {
     /// The provider's id.
     pub id: I,
@@ -63,7 +71,7 @@ pub struct ProviderTestAllResult<I> {
 }
 
 /// Wire shape of a single validation failure entry.
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct WireValidationFailure {
     #[serde(default)]
@@ -79,18 +87,18 @@ struct WireValidationFailure {
 }
 
 /// Wire shape of one entry in a `testall` response array.
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct WireTestAllResult {
+struct WireTestAllResult<I> {
     // `id` and `isValid` are required so a 400 carrying some other array (such
     // as bare validation failures) is not mistaken for a results array.
-    id: i32,
+    id: I,
     #[serde(default)]
     name: Option<String>,
     is_valid: bool,
     /// Radarr may send `null` here; it parses as no failures.
     #[serde(default)]
-    validation_failures: Option<Vec<WireValidationFailure>>,
+    validation_failures: Option<Vec<ProviderValidationFailure>>,
     #[serde(flatten)]
     extra: UnknownFields,
 }
@@ -108,6 +116,18 @@ impl From<WireValidationFailure> for ProviderValidationFailure {
                     .and_then(serde_json::Value::as_bool)
                     .unwrap_or_default()
             }),
+            extra: wire.extra,
+        }
+    }
+}
+
+impl<I> From<WireTestAllResult<I>> for ProviderTestAllResult<I> {
+    fn from(wire: WireTestAllResult<I>) -> Self {
+        Self {
+            id: wire.id,
+            name: wire.name.unwrap_or_default(),
+            is_valid: wire.is_valid,
+            validation_failures: wire.validation_failures.unwrap_or_default(),
             extra: wire.extra,
         }
     }
@@ -138,12 +158,12 @@ pub(crate) async fn test(
         return Err(reply_error(response).await);
     }
     let body = response.bytes().await?;
-    let Ok(wire) = serde_json::from_slice::<Vec<WireValidationFailure>>(&body) else {
+    let Ok(validation_failures) = receive_list(&body, route) else {
         return Err(body_error(status, &body));
     };
     Ok(ProviderTestResult {
         is_valid: false,
-        validation_failures: wire.into_iter().map(Into::into).collect(),
+        validation_failures,
     })
 }
 
@@ -156,9 +176,9 @@ pub(crate) async fn test(
 pub(crate) async fn test_all<I>(
     client: &RadarrClient,
     route: &'static str,
-) -> Result<Vec<ProviderTestAllResult<I>>>
+) -> Result<Vec<Received<ProviderTestAllResult<I>>>>
 where
-    I: TryFrom<i32, Error = crate::Error>,
+    I: DeserializeOwned,
 {
     let request = client.route(Method::POST, route);
     let response = request.send_unchecked().await?;
@@ -167,66 +187,44 @@ where
         return Err(reply_error(response).await);
     }
     let body = response.bytes().await?;
-    let wire: Vec<WireTestAllResult> = if status.is_success() {
-        super::transport::decode(&body, route)?
-    } else if let Ok(wire) = serde_json::from_slice(&body) {
-        wire
+    let results = receive_list(&body, route);
+    if status.is_success() {
+        results
     } else {
-        return Err(body_error(status, &body));
-    };
-    wire.into_iter()
-        .map(|w| {
-            Ok(ProviderTestAllResult {
-                id: I::try_from(w.id)?,
-                name: w.name.unwrap_or_default(),
-                is_valid: w.is_valid,
-                validation_failures: w
-                    .validation_failures
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(Into::into)
-                    .collect(),
-                extra: w.extra,
-            })
-        })
-        .collect()
+        results.map_err(|_not_results| body_error(status, &body))
+    }
 }
 
-/// Fills blank `name`s in `results` from a `id -> name` map; non-blank names and
-/// unknown ids are left untouched.
+/// Fills blank `name`s in `results` from a `id -> name` map; non-blank names,
+/// unknown ids and the received JSON are left untouched.
 pub(crate) fn fill_names<I: Eq + Hash>(
-    results: &mut [ProviderTestAllResult<I>],
+    results: &mut [Received<ProviderTestAllResult<I>>],
     names: &HashMap<I, String>,
 ) {
     for r in results.iter_mut().filter(|r| r.name.is_empty()) {
         if let Some(name) = names.get(&r.id) {
-            r.name.clone_from(name);
+            r.value_mut().name.clone_from(name);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ProviderTestAllResult, fill_names};
-    use crate::models::UnknownFields;
     use std::collections::HashMap;
 
-    fn result(id: u8, name: &str) -> ProviderTestAllResult<u8> {
-        ProviderTestAllResult {
-            id,
-            name: name.to_string(),
-            is_valid: true,
-            validation_failures: Vec::new(),
-            extra: UnknownFields::default(),
-        }
-    }
+    use super::{ProviderTestAllResult, fill_names, receive_list};
+    use crate::Received;
 
     #[test]
     fn fills_blank_names_by_id() {
-        let mut results = vec![result(1, ""), result(2, "Already Named"), result(9, "")];
+        let sent = br#"[{"id":1,"isValid":true},{"id":2,"name":"Already Named","isValid":true},
+            {"id":9,"isValid":true}]"#;
+        let mut results: Vec<Received<ProviderTestAllResult<u8>>> =
+            receive_list(sent, "/api/v3/indexer/testall").unwrap();
         let names = HashMap::from([(1, "DrunkenSlug".to_string()), (2, "Other".to_string())]);
         fill_names(&mut results, &names);
         assert_eq!(results[0].name, "DrunkenSlug"); // blank filled
+        assert_eq!(results[0].json(), r#"{"id":1,"isValid":true}"#);
         assert_eq!(results[1].name, "Already Named"); // non-blank untouched
         assert_eq!(results[2].name, ""); // unknown id stays blank
     }

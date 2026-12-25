@@ -271,7 +271,7 @@ body_tests! {
         replies [GET "/api/v3/customformat/{id}" => object()]
         sends ["GET /api/v3/customformat/1"];
     radarr_get_custom_format_schema {}
-        replies [GET "/api/v3/customformat/schema" => object()]
+        replies [GET "/api/v3/customformat/schema" => list()]
         sends ["GET /api/v3/customformat/schema"];
     radarr_get_delay_profile {"id": 1}
         replies [GET "/api/v3/delayprofile/{id}" => object()]

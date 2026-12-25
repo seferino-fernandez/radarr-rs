@@ -7,7 +7,7 @@ expression: result
   "content": [
     {
       "type": "text",
-      "text": "response_too_large: the result is 396 bytes, over the 256-byte limit; narrow the call with a smaller page_size, verbose: false or a filter (tmdb_id)"
+      "text": "response_too_large: the result is 374 bytes, over the 256-byte limit; narrow the call with a smaller page_size, verbose: false or a filter (tmdb_id)"
     }
   ],
   "isError": true

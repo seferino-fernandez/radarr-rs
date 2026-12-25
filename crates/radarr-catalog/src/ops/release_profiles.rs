@@ -1,7 +1,7 @@
 //! Release profiles: terms a release must or must not contain.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{ReleaseProfileId, ReleaseProfileResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -68,7 +68,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<ReleaseProfileResource>;
+    type Output = Vec<Received<ReleaseProfileResource>>;
     const SPEC: Spec = Spec::new(
         "list_release_profiles",
         "List release profiles",
@@ -85,7 +85,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         (): (),
-    ) -> radarr_core::Result<Vec<ReleaseProfileResource>> {
+    ) -> radarr_core::Result<Vec<Received<ReleaseProfileResource>>> {
         client.release_profiles().list().await
     }
 }
@@ -103,7 +103,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = ReleaseProfileId;
-    type Output = ReleaseProfileResource;
+    type Output = Received<ReleaseProfileResource>;
     const SPEC: Spec = Spec::new(
         "get_release_profile",
         "Get release profile",
@@ -120,7 +120,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: ReleaseProfileId,
-    ) -> radarr_core::Result<ReleaseProfileResource> {
+    ) -> radarr_core::Result<Received<ReleaseProfileResource>> {
         client.release_profiles().get(id).await
     }
 }
@@ -138,7 +138,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = ReleaseProfileResource;
-    type Output = ReleaseProfileResource;
+    type Output = Received<ReleaseProfileResource>;
     const SPEC: Spec = Spec::new(
         "create_release_profile",
         "Create release profile",
@@ -155,7 +155,7 @@ impl Operation for Create {
     async fn call(
         client: &RadarrClient,
         profile: ReleaseProfileResource,
-    ) -> radarr_core::Result<ReleaseProfileResource> {
+    ) -> radarr_core::Result<Received<ReleaseProfileResource>> {
         client.release_profiles().create(profile).await
     }
 }
@@ -177,7 +177,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (ReleaseProfileId, ReleaseProfileResource);
-    type Output = ReleaseProfileResource;
+    type Output = Received<ReleaseProfileResource>;
     const SPEC: Spec = Spec::new(
         "update_release_profile",
         "Update release profile",
@@ -194,7 +194,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, profile): (ReleaseProfileId, ReleaseProfileResource),
-    ) -> radarr_core::Result<ReleaseProfileResource> {
+    ) -> radarr_core::Result<Received<ReleaseProfileResource>> {
         client.release_profiles().update(id, profile).await
     }
 }

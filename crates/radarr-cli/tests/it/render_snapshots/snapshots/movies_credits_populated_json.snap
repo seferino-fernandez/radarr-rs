@@ -5,12 +5,13 @@ expression: shown
 [
   {
     "id": 1,
-    "personName": "Denis Villeneuve",
     "movieMetadataId": 7,
+    "personName": "Denis Villeneuve",
+    "type": "crew",
     "department": "Directing",
     "job": "Director",
-    "order": 0,
-    "type": "crew"
+    "character": null,
+    "order": 0
   }
 ]
 ␄

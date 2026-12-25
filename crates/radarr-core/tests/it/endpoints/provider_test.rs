@@ -149,7 +149,7 @@ async fn provider_testall_parses_null_failures_severity_and_is_warning() {
     assert!(!failures[1].is_warning);
 
     assert_eq!(
-        results,
+        common::values(results),
         vec![
             radarr_core::client::ProviderTestAllResult {
                 id: common::id(1),
@@ -202,7 +202,7 @@ async fn provider_testall_results_survive_a_failed_name_lookup() {
         .await
         .unwrap();
     assert_eq!(
-        results,
+        common::values(results),
         [radarr_core::client::ProviderTestAllResult {
             id: common::id(1),
             name: String::new(),

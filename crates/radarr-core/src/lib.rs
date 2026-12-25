@@ -15,7 +15,7 @@ pub mod providers;
 #[cfg(any(test, feature = "test-util"))]
 pub mod testing;
 
-pub use client::{BaseUrl, RadarrClient, RadarrClientBuilder, Request};
+pub use client::{BaseUrl, RadarrClient, RadarrClientBuilder, Received, Request};
 pub use config::Config;
 #[cfg(feature = "config")]
 pub use config::ConfigOverrides;

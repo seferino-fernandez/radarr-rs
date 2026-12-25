@@ -5,7 +5,7 @@ use jiff::tz::Offset;
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Calendar reads, from
@@ -42,7 +42,7 @@ impl Calendar<'_> {
     /// release date in the window.
     ///
     /// No default bounds are added: a `None` bound is left out of the request.
-    pub async fn list(&self, query: CalendarQuery) -> Result<Vec<models::MovieResource>> {
+    pub async fn list(&self, query: CalendarQuery) -> Result<Vec<Received<models::MovieResource>>> {
         self.client
             .route(Method::GET, "/api/v3/calendar")
             .query_opt("start", query.start.map(rfc3339))
@@ -52,7 +52,7 @@ impl Calendar<'_> {
                 "tags",
                 (!query.tags.is_empty()).then(|| query.tags.join(",")),
             )
-            .send()
+            .receive_list()
             .await
     }
 }

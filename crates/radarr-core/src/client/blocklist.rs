@@ -6,7 +6,7 @@ use super::handle::handle;
 use super::{Paging, paged};
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Blocklist operations, from
@@ -49,11 +49,11 @@ impl Blocklist<'_> {
         &self,
         paging: Paging,
         query: BlocklistQuery,
-    ) -> Result<models::Page<models::BlocklistResource>> {
+    ) -> Result<Received<models::Page<models::BlocklistResource>>> {
         paged(self.client.route(Method::GET, "/api/v3/blocklist"), paging)
             .query_each("movieIds", query.movie_ids)
             .query_each("protocols", query.protocols)
-            .send()
+            .receive()
             .await
     }
 
@@ -61,11 +61,11 @@ impl Blocklist<'_> {
     pub async fn for_movie(
         &self,
         movie_id: models::MovieId,
-    ) -> Result<Vec<models::BlocklistResource>> {
+    ) -> Result<Vec<Received<models::BlocklistResource>>> {
         self.client
             .route(Method::GET, "/api/v3/blocklist/movie")
             .query("movieId", movie_id)
-            .send()
+            .receive_list()
             .await
     }
 

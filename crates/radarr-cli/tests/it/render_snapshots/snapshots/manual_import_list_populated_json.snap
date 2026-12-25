@@ -15,7 +15,6 @@ expression: shown
       "title": "Heat",
       "tmdbId": 949
     },
-    "releaseGroup": "GRP",
     "quality": {
       "quality": {
         "id": 7,
@@ -30,6 +29,7 @@ expression: shown
         "isRepack": false
       }
     },
+    "releaseGroup": "GRP",
     "languages": [
       {
         "id": 1,

@@ -5,7 +5,7 @@ use reqwest::Method;
 use super::handle::handle;
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Collection operations, from
@@ -29,11 +29,11 @@ impl Collections<'_> {
     pub async fn list(
         &self,
         tmdb_id: Option<models::TmdbId>,
-    ) -> Result<Vec<models::CollectionResource>> {
+    ) -> Result<Vec<Received<models::CollectionResource>>> {
         self.client
             .route(Method::GET, "/api/v3/collection")
             .query_opt("tmdbId", tmdb_id)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -42,12 +42,15 @@ impl Collections<'_> {
     /// # Errors
     ///
     /// Returns [`Error::NotFound`] for an unknown id.
-    pub async fn get(&self, id: models::CollectionId) -> Result<models::CollectionResource> {
+    pub async fn get(
+        &self,
+        id: models::CollectionId,
+    ) -> Result<Received<models::CollectionResource>> {
         self.client
             .route(Method::GET, "/api/v3/collection/{id}")
             .segment(id)
             .not_found("Collection", id)
-            .send()
+            .receive()
             .await
     }
 
@@ -62,14 +65,14 @@ impl Collections<'_> {
         &self,
         id: models::CollectionId,
         mut collection: models::CollectionResource,
-    ) -> Result<models::CollectionResource> {
+    ) -> Result<Received<models::CollectionResource>> {
         collection.id = Some(id);
         self.client
             .route(Method::PUT, "/api/v3/collection/{id}")
             .segment(id)
             .not_found("Collection", id)
             .json(&collection)
-            .send()
+            .receive()
             .await
     }
 
@@ -80,11 +83,11 @@ impl Collections<'_> {
     pub async fn bulk_edit(
         &self,
         update: models::CollectionUpdateResource,
-    ) -> Result<Vec<models::CollectionResource>> {
+    ) -> Result<Vec<Received<models::CollectionResource>>> {
         self.client
             .route(Method::PUT, "/api/v3/collection")
             .json(&update)
-            .send()
+            .receive_list()
             .await
     }
 }

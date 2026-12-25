@@ -3,7 +3,10 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "items": [
+  "page": 1,
+  "pageSize": 20,
+  "totalRecords": 1,
+  "records": [
     {
       "id": 2,
       "movieId": 7,
@@ -12,29 +15,37 @@ expression: shown
         "title": "Dune: Part Two",
         "originalTitle": "Dune: Part Two",
         "sortTitle": "dune part two",
+        "year": 2024,
         "status": "released",
         "overview": "Paul Atreides joins the Fremen on Arrakis.",
-        "inCinemas": "2024-02-27T00:00:00Z",
-        "digitalRelease": "2024-04-16T00:00:00Z",
-        "year": 2024,
+        "monitored": true,
+        "hasFile": false,
+        "tmdbId": 693134,
+        "imdbId": "tt15239678",
+        "runtime": 167,
         "path": "/movies/Dune Part Two (2024)",
         "qualityProfileId": 4,
-        "hasFile": false,
-        "monitored": true,
         "minimumAvailability": "released",
-        "runtime": 167,
-        "imdbId": "tt15239678",
-        "tmdbId": 693134,
-        "genres": [
-          "Science Fiction",
-          "Adventure"
-        ],
+        "added": "2024-03-01T10:20:30Z",
+        "inCinemas": "2024-02-27T00:00:00Z",
+        "physicalRelease": null,
+        "digitalRelease": "2024-04-16T00:00:00Z",
         "tags": [
           2,
           5
         ],
-        "added": "2024-03-01T10:20:30Z"
+        "genres": [
+          "Science Fiction",
+          "Adventure"
+        ]
       },
+      "title": "Dune.Part.Two.2024.1080p",
+      "status": "downloading",
+      "protocol": "torrent",
+      "size": 8589934592.0,
+      "sizeleft": 2147483648.0,
+      "timeleft": "00:12:34",
+      "estimatedCompletionTime": "2024-05-01T12:42:34Z",
       "quality": {
         "quality": {
           "id": 7,
@@ -49,10 +60,9 @@ expression: shown
           "isRepack": false
         }
       },
-      "size": 8589934592.0,
-      "title": "Dune.Part.Two.2024.1080p",
-      "estimatedCompletionTime": "2024-05-01T12:42:34Z",
-      "status": "downloading",
+      "downloadClient": "qBittorrent",
+      "indexer": "Cinema Tracker",
+      "downloadId": "ABC123",
       "trackedDownloadStatus": "warning",
       "trackedDownloadState": "downloading",
       "statusMessages": [
@@ -62,18 +72,8 @@ expression: shown
             "Waiting for download to finish"
           ]
         }
-      ],
-      "downloadId": "ABC123",
-      "protocol": "torrent",
-      "downloadClient": "qBittorrent",
-      "indexer": "Cinema Tracker",
-      "sizeleft": 2147483648.0,
-      "timeleft": "00:12:34"
+      ]
     }
-  ],
-  "count": 1,
-  "page": 1,
-  "page_size": 20,
-  "total_records": 1
+  ]
 }
 ␄

@@ -5,22 +5,21 @@ expression: shown
 [
   {
     "id": 5,
-    "name": "Fifth provider",
     "isValid": false,
     "validationFailures": [
       {
         "propertyName": "Host",
         "errorMessage": "Unable to connect",
-        "severity": "error",
-        "isWarning": false
+        "severity": "error"
       }
-    ]
+    ],
+    "name": "Fifth provider"
   },
   {
     "id": 2,
-    "name": "Second provider",
     "isValid": true,
-    "validationFailures": []
+    "validationFailures": [],
+    "name": "Second provider"
   }
 ]
 ␄

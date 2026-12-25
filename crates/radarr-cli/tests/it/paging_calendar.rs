@@ -151,7 +151,7 @@ impl WholeList {
         let run = self.run("json", &[], &items);
         assert_eq!(
             serde_json::from_str::<Value>(run.success()).map_err(|error| error.to_string()),
-            Ok(json!({"items": items, "count": 51}))
+            Ok(json!(items))
         );
         assert_eq!(run.err, "");
     }
@@ -161,17 +161,17 @@ impl WholeList {
         for (flags, expected, note) in [
             (
                 vec!["--page-size", "2"],
-                json!({"items": first_page, "count": 2, "page": 1, "page_size": 2, "total_records": 3}),
+                json!({"page": 1, "pageSize": 2, "totalRecords": 3, "records": first_page}),
                 MORE_MOVIES,
             ),
             (
                 vec!["--page", "2"],
-                json!({"items": [], "count": 0, "page": 2, "page_size": 50, "total_records": 3}),
+                json!({"page": 2, "pageSize": 50, "totalRecords": 3, "records": []}),
                 "",
             ),
             (
                 vec!["--page", "2", "--page-size", "2"],
-                json!({"items": second_page, "count": 1, "page": 2, "page_size": 2, "total_records": 3}),
+                json!({"page": 2, "pageSize": 2, "totalRecords": 3, "records": second_page}),
                 "",
             ),
         ] {

@@ -69,6 +69,7 @@ pub(crate) const fn formats(view: View) -> Formats {
         View::JsonOnly => Formats::JSON_ONLY,
         View::Text { .. } => Formats::NO_CSV,
         View::Columns { .. }
+        | View::Page { .. }
         | View::Nested { .. }
         | View::Fields { .. }
         | View::AllFields

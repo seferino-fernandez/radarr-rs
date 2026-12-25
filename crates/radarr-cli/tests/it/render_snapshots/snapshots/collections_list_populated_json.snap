@@ -7,18 +7,18 @@ expression: shown
     "id": 6,
     "title": "Dune Collection",
     "tmdbId": 726871,
-    "overview": "The films based on Frank Herbert's Dune.",
     "monitored": true,
-    "rootFolderPath": "/movies",
     "qualityProfileId": 4,
-    "searchOnAdd": false,
+    "rootFolderPath": "/movies",
     "minimumAvailability": "released",
+    "searchOnAdd": false,
+    "overview": "The films based on Frank Herbert's Dune.",
     "movies": [
       {
         "tmdbId": 693134,
         "title": "Dune: Part Two",
-        "runtime": 167,
         "year": 2024,
+        "runtime": 167,
         "isExisting": true,
         "isExcluded": false
       }

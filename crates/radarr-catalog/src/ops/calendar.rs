@@ -3,9 +3,9 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use radarr_core::RadarrClient;
 use radarr_core::client::CalendarQuery;
 use radarr_core::models::MovieResource;
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -101,7 +101,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = CalendarQuery;
-    type Output = Vec<MovieResource>;
+    type Output = Vec<Received<MovieResource>>;
     const SPEC: Spec = Spec::new(
         "list_calendar",
         "List calendar",
@@ -118,7 +118,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         query: CalendarQuery,
-    ) -> radarr_core::Result<Vec<MovieResource>> {
+    ) -> radarr_core::Result<Vec<Received<MovieResource>>> {
         client.calendar().list(query).await
     }
 }

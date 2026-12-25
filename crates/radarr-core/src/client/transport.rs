@@ -10,6 +10,7 @@
 
 use std::fmt;
 use std::marker::PhantomData;
+use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -27,6 +28,7 @@ use url::Url;
 
 use super::base_url::BaseUrl;
 use super::error_body::reply_error;
+use super::received::{Received, receive, receive_list, receive_range};
 use super::reply::Reply;
 use super::request_spec::RequestSpec;
 use crate::Result;
@@ -438,14 +440,30 @@ impl Request<'_> {
         decode(&body, endpoint)
     }
 
-    /// [`send`](Self::send), with `seed` deciding what to decode from the body.
-    pub(crate) async fn send_seed<S, T>(self, seed: S) -> Result<T>
-    where
-        S: for<'de> DeserializeSeed<'de, Value = T>,
-    {
+    /// [`send`](Self::send), keeping the JSON beside the decoded value.
+    pub(crate) async fn receive<T: DeserializeOwned>(self) -> Result<Received<T>> {
         let endpoint = self.spec.route();
         let body = self.send_for_body().await?;
-        decode_seed(&body, endpoint, seed)
+        receive(&body, endpoint)
+    }
+
+    /// [`receive`](Self::receive) for a JSON array, each item keeping its own
+    /// JSON.
+    pub(crate) async fn receive_list<T: DeserializeOwned>(self) -> Result<Vec<Received<T>>> {
+        let endpoint = self.spec.route();
+        let body = self.send_for_body().await?;
+        receive_list(&body, endpoint)
+    }
+
+    /// The items at the positions in `range` of a JSON array, and the length
+    /// of the whole array.
+    pub(crate) async fn receive_range<T: DeserializeOwned>(
+        self,
+        range: Range<usize>,
+    ) -> Result<(Vec<Received<T>>, usize)> {
+        let endpoint = self.spec.route();
+        let body = self.send_for_body().await?;
+        receive_range(&body, endpoint, range)
     }
 
     /// Sends the request and ignores any response body.
@@ -617,7 +635,7 @@ pub(crate) fn decode<T: DeserializeOwned>(body: &[u8], endpoint: &'static str) -
 }
 
 /// [`decode`], with `seed` deciding what to decode.
-fn decode_seed<'de, S: DeserializeSeed<'de>>(
+pub(super) fn decode_seed<'de, S: DeserializeSeed<'de>>(
     body: &'de [u8],
     endpoint: &'static str,
     seed: S,

@@ -3,14 +3,16 @@
 
 use std::marker::PhantomData;
 
-use radarr_core::RadarrClient;
 use radarr_core::providers::{ForceSave, ProviderId, ProviderResource};
+use radarr_core::{RadarrClient, Received};
 
 use super::{BulkCatalogueKind, CatalogueKind, ProviderEdit};
+#[cfg(feature = "mcp")]
+use crate::Items;
 use crate::operation::needs_ids;
 use crate::question::{named, quoted};
 use crate::views::{ProviderTest, ProviderTestOutcome};
-use crate::{Items, Operation, Policy, Receipt, Spec, views};
+use crate::{Operation, Policy, Receipt, Spec, views};
 
 macro_rules! operations {
     ($($(#[$doc:meta])* $name:ident;)+) => {$(
@@ -46,31 +48,37 @@ operations! {
 
 impl<K: CatalogueKind> Operation for List<K> {
     type Params = ();
-    type Output = Vec<K::Resource>;
+    type Output = Vec<Received<K::Resource>>;
     const SPEC: Spec = K::VERBS
         .list
         .spec(K::GROUP, "list", Policy::READ, views::PROVIDERS);
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<K::Resource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<K::Resource>>> {
         client.providers::<K>().list().await
     }
 }
 
 impl<K: CatalogueKind> Operation for Get<K> {
     type Params = ProviderId<K>;
-    type Output = K::Resource;
+    type Output = Received<K::Resource>;
     const SPEC: Spec = K::VERBS
         .get
         .spec(K::GROUP, "get", Policy::READ, views::PROVIDER);
 
-    async fn call(client: &RadarrClient, id: ProviderId<K>) -> radarr_core::Result<K::Resource> {
+    async fn call(
+        client: &RadarrClient,
+        id: ProviderId<K>,
+    ) -> radarr_core::Result<Received<K::Resource>> {
         client.providers::<K>().get(id).await
     }
 }
 
 impl<K: CatalogueKind> Operation for Schema<K> {
     type Params = Option<String>;
-    type Output = Templates<K::Resource>;
+    type Output = Templates<Received<K::Resource>>;
     const SPEC: Spec =
         K::VERBS
             .schema
@@ -79,7 +87,7 @@ impl<K: CatalogueKind> Operation for Schema<K> {
     async fn call(
         client: &RadarrClient,
         implementation: Option<String>,
-    ) -> radarr_core::Result<Templates<K::Resource>> {
+    ) -> radarr_core::Result<Templates<Received<K::Resource>>> {
         let templates = client.providers::<K>().schema().await?;
         let Some(wanted) = implementation else {
             return Ok(Templates::All(templates));
@@ -89,7 +97,7 @@ impl<K: CatalogueKind> Operation for Schema<K> {
                 .implementation()
                 .is_some_and(|name| name.eq_ignore_ascii_case(&wanted))
         });
-        let message = match <[K::Resource; 1]>::try_from(matching) {
+        let message = match <[Received<K::Resource>; 1]>::try_from(matching) {
             Ok([template]) => return Ok(Templates::One(template)),
             Err(none) if none.is_empty() => format!(
                 "no {} implementation is named {}; the known ones are {}",
@@ -120,6 +128,7 @@ pub enum Templates<R> {
     One(R),
 }
 
+#[cfg(feature = "mcp")]
 impl<R> From<Templates<R>> for Items<R> {
     fn from(templates: Templates<R>) -> Self {
         match templates {
@@ -130,17 +139,17 @@ impl<R> From<Templates<R>> for Items<R> {
 }
 
 /// The implementation names of `templates`, separated by commas.
-fn implementations<R: ProviderResource>(templates: &[R]) -> String {
+fn implementations<R: ProviderResource>(templates: &[Received<R>]) -> String {
     let names: Vec<&str> = templates
         .iter()
-        .filter_map(ProviderResource::implementation)
+        .filter_map(|template| template.implementation())
         .collect();
     names.join(", ")
 }
 
 impl<K: CatalogueKind> Operation for Create<K> {
     type Params = (K::Resource, ForceSave);
-    type Output = K::Resource;
+    type Output = Received<K::Resource>;
     const SPEC: Spec =
         K::VERBS
             .create
@@ -149,14 +158,14 @@ impl<K: CatalogueKind> Operation for Create<K> {
     async fn call(
         client: &RadarrClient,
         (provider, force): (K::Resource, ForceSave),
-    ) -> radarr_core::Result<K::Resource> {
+    ) -> radarr_core::Result<Received<K::Resource>> {
         client.providers::<K>().create(provider, force).await
     }
 }
 
 impl<K: CatalogueKind> Operation for Update<K> {
     type Params = (ProviderId<K>, K::Resource, ForceSave);
-    type Output = K::Resource;
+    type Output = Received<K::Resource>;
     const SPEC: Spec =
         K::VERBS
             .update
@@ -165,7 +174,7 @@ impl<K: CatalogueKind> Operation for Update<K> {
     async fn call(
         client: &RadarrClient,
         (id, mut provider, force): (ProviderId<K>, K::Resource, ForceSave),
-    ) -> radarr_core::Result<K::Resource> {
+    ) -> radarr_core::Result<Received<K::Resource>> {
         provider.set_id(Some(id));
         client.providers::<K>().update(provider, force).await
     }
@@ -215,13 +224,13 @@ impl<K: CatalogueKind> Operation for TestAll<K> {
 
     async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<ProviderTestOutcome>> {
         let results = client.providers::<K>().test_all().await?;
-        Ok(results.into_iter().map(Into::into).collect())
+        results.iter().map(ProviderTestOutcome::new).collect()
     }
 }
 
 impl<K: BulkCatalogueKind> Operation for BulkEdit<K> {
     type Params = ProviderEdit;
-    type Output = Vec<K::Resource>;
+    type Output = Vec<Received<K::Resource>>;
     const SPEC: Spec = K::BULK_VERBS.bulk_edit.spec(
         K::GROUP,
         "bulk-edit",
@@ -236,7 +245,7 @@ impl<K: BulkCatalogueKind> Operation for BulkEdit<K> {
     async fn call(
         client: &RadarrClient,
         edit: ProviderEdit,
-    ) -> radarr_core::Result<Vec<K::Resource>> {
+    ) -> radarr_core::Result<Vec<Received<K::Resource>>> {
         let body = K::bulk_edit(edit)?;
         client.providers::<K>().bulk_edit(body).await
     }

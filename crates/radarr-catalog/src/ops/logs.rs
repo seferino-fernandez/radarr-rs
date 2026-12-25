@@ -1,18 +1,20 @@
 //! Application log entries and the application and update log files.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::{LogQuery, Paging};
 #[cfg(any(feature = "cli", feature = "mcp"))]
 use radarr_core::models::LogLevel;
-use radarr_core::models::{LogFileResource, LogResource};
+use radarr_core::models::{LogFileResource, LogResource, Page};
+use radarr_core::{RadarrClient, Received};
 
+#[cfg(feature = "mcp")]
+use crate::Items;
 #[cfg(feature = "cli")]
 use crate::cli::PageArgs;
 use crate::macros::{args, cli, mcp};
 #[cfg(feature = "mcp")]
-use crate::mcp::{Full, PageNumber, PageSize, paging};
+use crate::mcp::{Full, PageNumber, PageSize, ShownPage, paging};
 use crate::views::LogFileContent;
-use crate::{Items, Operation, Policy, Spec, views};
+use crate::{Operation, Policy, Spec, views};
 
 const GROUP: &str = "logs";
 
@@ -110,7 +112,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ListLogs;
-    type Output = Items<LogResource>;
+    type Output = Received<Page<LogResource>>;
     const SPEC: Spec = Spec::new(
         "list_logs",
         "List logs",
@@ -127,9 +129,8 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         params: ListLogs,
-    ) -> radarr_core::Result<Items<LogResource>> {
-        let page = client.logs().list(params.paging, params.query).await?;
-        Ok(Items::from_page(page))
+    ) -> radarr_core::Result<Received<Page<LogResource>>> {
+        client.logs().list(params.paging, params.query).await
     }
 }
 
@@ -138,7 +139,7 @@ cli!(List, CliListLogsArgs, |args| Ok(ListLogs {
     paging: args.page.paging(),
 }));
 mcp!(
-    List, McpListLogsArgs => Items<Full<LogResource>>,
+    List, McpListLogsArgs => ShownPage<Full<LogResource>, LogResource>,
     |args| Ok((
         ListLogs {
             query: LogQuery { level: args.level },
@@ -146,7 +147,7 @@ mcp!(
         },
         (),
     )),
-    |output, _shape: ()| output.map(Full),
+    |output, _shape: ()| ShownPage::full(output),
 );
 
 /// Lists the application or update log files.
@@ -155,7 +156,7 @@ pub struct Files;
 
 impl Operation for Files {
     type Params = LogSource;
-    type Output = Vec<LogFileResource>;
+    type Output = Vec<Received<LogFileResource>>;
     const SPEC: Spec = Spec::new(
         "list_log_files",
         "List log files",
@@ -172,7 +173,7 @@ impl Operation for Files {
     async fn call(
         client: &RadarrClient,
         source: LogSource,
-    ) -> radarr_core::Result<Vec<LogFileResource>> {
+    ) -> radarr_core::Result<Vec<Received<LogFileResource>>> {
         match source {
             LogSource::App => client.logs().files().await,
             LogSource::Update => client.logs().update_files().await,

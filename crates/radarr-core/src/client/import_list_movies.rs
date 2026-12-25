@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Import-list discovery, from
@@ -37,13 +37,13 @@ impl ImportListMovies<'_> {
     pub async fn list(
         &self,
         query: ImportListMoviesQuery,
-    ) -> Result<Vec<models::ImportListMoviesResource>> {
+    ) -> Result<Vec<Received<models::ImportListMoviesResource>>> {
         self.client
             .route(Method::GET, "/api/v3/importlist/movie")
             .query("includeRecommendations", query.recommendations)
             .query("includeTrending", query.trending)
             .query("includePopular", query.popular)
-            .send()
+            .receive_list()
             .await
     }
 
@@ -54,11 +54,11 @@ impl ImportListMovies<'_> {
     pub async fn create(
         &self,
         movies: Vec<models::MovieResource>,
-    ) -> Result<Vec<models::MovieResource>> {
+    ) -> Result<Vec<Received<models::MovieResource>>> {
         self.client
             .route(Method::POST, "/api/v3/importlist/movie")
             .json(&movies)
-            .send()
+            .receive_list()
             .await
     }
 }

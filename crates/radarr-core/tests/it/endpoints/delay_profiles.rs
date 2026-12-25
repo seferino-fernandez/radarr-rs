@@ -143,7 +143,7 @@ async fn delay_profile_reorder_without_after_omits_query() {
         .reorder(common::id(2), None)
         .await
         .unwrap();
-    assert_eq!(reordered, [] as [models::DelayProfileResource; 0]);
+    assert!(reordered.is_empty(), "{reordered:?}");
     common::assert_query(&server, "PUT", "/api/v3/delayprofile/reorder/2", &[]);
 }
 

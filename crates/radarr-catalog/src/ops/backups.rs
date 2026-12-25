@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{BackupId, BackupResource, BackupRestoreResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -41,7 +41,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<BackupResource>;
+    type Output = Vec<Received<BackupResource>>;
     const SPEC: Spec = Spec::new(
         "list_backups",
         "List backups",
@@ -55,7 +55,10 @@ impl Operation for List {
         "List the scheduled, manual and update backups Radarr keeps, with the ids radarr_restore_backup takes.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<BackupResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<BackupResource>>> {
         client.backups().list().await
     }
 }
@@ -111,7 +114,7 @@ pub struct Restore;
 
 impl Operation for Restore {
     type Params = BackupId;
-    type Output = BackupRestoreResource;
+    type Output = Received<BackupRestoreResource>;
     const SPEC: Spec = Spec::new(
         "restore_backup",
         "Restore backup",
@@ -135,7 +138,7 @@ impl Operation for Restore {
     async fn call(
         client: &RadarrClient,
         id: BackupId,
-    ) -> radarr_core::Result<BackupRestoreResource> {
+    ) -> radarr_core::Result<Received<BackupRestoreResource>> {
         client.backups().restore(id).await
     }
 }
@@ -153,7 +156,7 @@ pub struct RestoreArchive;
 
 impl Operation for RestoreArchive {
     type Params = PathBuf;
-    type Output = BackupRestoreResource;
+    type Output = Received<BackupRestoreResource>;
     const SPEC: Spec = Spec::new(
         "restore_backup_archive",
         "Restore backup archive",
@@ -189,7 +192,7 @@ impl Operation for RestoreArchive {
     async fn call(
         client: &RadarrClient,
         path: PathBuf,
-    ) -> radarr_core::Result<BackupRestoreResource> {
+    ) -> radarr_core::Result<Received<BackupRestoreResource>> {
         Self::check(&path)?;
         let file_name = archive_name(&path)?;
         let archive = tokio::fs::File::open(&path)

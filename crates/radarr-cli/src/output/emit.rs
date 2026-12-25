@@ -301,7 +301,7 @@ mod tests {
 
     fn paged_outcome() -> Outcome {
         Outcome::view(
-            json!({"items": [1], "count": 1, "page": 2, "page_size": 2, "total_records": 5}),
+            json!({"page": 2, "pageSize": 2, "totalRecords": 5, "records": [1]}),
             View::JsonOnly,
         )
         .note("hint".to_owned())

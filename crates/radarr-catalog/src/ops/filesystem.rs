@@ -1,8 +1,8 @@
 //! The Radarr host's filesystem.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::BrowseQuery;
 use radarr_core::models::{FileSystemMediaFileResource, FileSystemResult, FileSystemTypeResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -57,7 +57,7 @@ pub struct Browse;
 
 impl Operation for Browse {
     type Params = BrowseQuery;
-    type Output = FileSystemResult;
+    type Output = Received<FileSystemResult>;
     const SPEC: Spec = Spec::new(
         "browse_filesystem",
         "Browse filesystem",
@@ -74,7 +74,7 @@ impl Operation for Browse {
     async fn call(
         client: &RadarrClient,
         query: BrowseQuery,
-    ) -> radarr_core::Result<FileSystemResult> {
+    ) -> radarr_core::Result<Received<FileSystemResult>> {
         client.filesystem().browse(query).await
     }
 }
@@ -92,7 +92,7 @@ pub struct Type;
 
 impl Operation for Type {
     type Params = String;
-    type Output = FileSystemTypeResource;
+    type Output = Received<FileSystemTypeResource>;
     const SPEC: Spec = Spec::new(
         "get_filesystem_type",
         "Get filesystem type",
@@ -109,7 +109,7 @@ impl Operation for Type {
     async fn call(
         client: &RadarrClient,
         path: String,
-    ) -> radarr_core::Result<FileSystemTypeResource> {
+    ) -> radarr_core::Result<Received<FileSystemTypeResource>> {
         client.filesystem().kind(&path).await
     }
 }
@@ -127,7 +127,7 @@ pub struct MediaFiles;
 
 impl Operation for MediaFiles {
     type Params = String;
-    type Output = Vec<FileSystemMediaFileResource>;
+    type Output = Vec<Received<FileSystemMediaFileResource>>;
     const SPEC: Spec = Spec::new(
         "list_filesystem_media_files",
         "List filesystem media files",
@@ -144,7 +144,7 @@ impl Operation for MediaFiles {
     async fn call(
         client: &RadarrClient,
         path: String,
-    ) -> radarr_core::Result<Vec<FileSystemMediaFileResource>> {
+    ) -> radarr_core::Result<Vec<Received<FileSystemMediaFileResource>>> {
         client.filesystem().media_files(&path).await
     }
 }

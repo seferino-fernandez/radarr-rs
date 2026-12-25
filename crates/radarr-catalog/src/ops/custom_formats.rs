@@ -1,8 +1,8 @@
 //! Custom formats: the release conditions that quality profiles score.
 
-use radarr_core::RadarrClient;
 use radarr_core::client::IncludeWhenRenaming;
 use radarr_core::models::{CustomFormatId, CustomFormatResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -94,7 +94,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<CustomFormatResource>;
+    type Output = Vec<Received<CustomFormatResource>>;
     const SPEC: Spec = Spec::new(
         "list_custom_formats",
         "List custom formats",
@@ -108,7 +108,10 @@ impl Operation for List {
         "List every custom format: the release conditions quality profiles score.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<CustomFormatResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<CustomFormatResource>>> {
         client.custom_formats().list().await
     }
 }
@@ -126,7 +129,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = CustomFormatId;
-    type Output = CustomFormatResource;
+    type Output = Received<CustomFormatResource>;
     const SPEC: Spec = Spec::new(
         "get_custom_format",
         "Get custom format",
@@ -143,7 +146,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: CustomFormatId,
-    ) -> radarr_core::Result<CustomFormatResource> {
+    ) -> radarr_core::Result<Received<CustomFormatResource>> {
         client.custom_formats().get(id).await
     }
 }
@@ -161,7 +164,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = CustomFormatResource;
-    type Output = CustomFormatResource;
+    type Output = Received<CustomFormatResource>;
     const SPEC: Spec = Spec::new(
         "create_custom_format",
         "Create custom format",
@@ -178,7 +181,7 @@ impl Operation for Create {
     async fn call(
         client: &RadarrClient,
         format: CustomFormatResource,
-    ) -> radarr_core::Result<CustomFormatResource> {
+    ) -> radarr_core::Result<Received<CustomFormatResource>> {
         client.custom_formats().create(format).await
     }
 }
@@ -198,7 +201,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (CustomFormatId, CustomFormatResource);
-    type Output = CustomFormatResource;
+    type Output = Received<CustomFormatResource>;
     const SPEC: Spec = Spec::new(
         "update_custom_format",
         "Update custom format",
@@ -215,7 +218,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, format): (CustomFormatId, CustomFormatResource),
-    ) -> radarr_core::Result<CustomFormatResource> {
+    ) -> radarr_core::Result<Received<CustomFormatResource>> {
         client.custom_formats().update(id, format).await
     }
 }
@@ -273,7 +276,7 @@ pub struct Schema;
 
 impl Operation for Schema {
     type Params = ();
-    type Output = serde_json::Value;
+    type Output = Vec<Received<serde_json::Value>>;
     const SPEC: Spec = Spec::new(
         "get_custom_format_schema",
         "Get custom format schema",
@@ -287,7 +290,10 @@ impl Operation for Schema {
         "List the specification templates a custom format is built from.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<serde_json::Value> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<serde_json::Value>>> {
         client.custom_formats().schema().await
     }
 }
@@ -296,14 +302,7 @@ cli!(Schema, CliNoArgs, |_args| Ok(()));
 mcp!(
     Schema, McpNoArgs => Items<Full<serde_json::Value>>,
     |_args| Ok(((), ())),
-    |output, _shape: ()| {
-        let templates = if let serde_json::Value::Array(templates) = output {
-            templates
-        } else {
-            vec![output]
-        };
-        Items::from(templates).map(Full)
-    },
+    |output, _shape: ()| Items::from(output).map(Full),
 );
 
 /// Sets whether several custom formats appear in renamed files.
@@ -312,7 +311,7 @@ pub struct BulkEdit;
 
 impl Operation for BulkEdit {
     type Params = (Vec<CustomFormatId>, IncludeWhenRenaming);
-    type Output = Vec<CustomFormatResource>;
+    type Output = Vec<Received<CustomFormatResource>>;
     const SPEC: Spec = Spec::new(
         "bulk_edit_custom_formats",
         "Bulk edit custom formats",
@@ -335,7 +334,7 @@ impl Operation for BulkEdit {
     async fn call(
         client: &RadarrClient,
         (ids, include): (Vec<CustomFormatId>, IncludeWhenRenaming),
-    ) -> radarr_core::Result<Vec<CustomFormatResource>> {
+    ) -> radarr_core::Result<Vec<Received<CustomFormatResource>>> {
         client.custom_formats().bulk_edit(ids, include).await
     }
 }

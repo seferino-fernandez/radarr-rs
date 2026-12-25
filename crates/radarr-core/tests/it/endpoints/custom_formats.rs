@@ -138,6 +138,6 @@ async fn custom_format_schema_parses_body() {
     );
 
     let schema = client.custom_formats().schema().await.unwrap();
-    assert_eq!(schema, fixture);
+    assert_eq!(serde_json::to_value(schema).unwrap(), fixture);
     common::assert_query(&server, "GET", "/api/v3/customformat/schema", &[]);
 }

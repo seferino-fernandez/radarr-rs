@@ -5,7 +5,7 @@ use reqwest::Method;
 use super::handle::handle;
 #[cfg(doc)]
 use crate::Error;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Quality definition operations, from
@@ -29,10 +29,10 @@ handle! {
 
 impl QualityDefinitions<'_> {
     /// `GET /api/v3/qualitydefinition`: lists every quality definition.
-    pub async fn list(&self) -> Result<Vec<models::QualityDefinitionResource>> {
+    pub async fn list(&self) -> Result<Vec<Received<models::QualityDefinitionResource>>> {
         self.client
             .route(Method::GET, "/api/v3/qualitydefinition")
-            .send()
+            .receive_list()
             .await
     }
 
@@ -44,21 +44,21 @@ impl QualityDefinitions<'_> {
     pub async fn get(
         &self,
         id: models::QualityDefinitionId,
-    ) -> Result<models::QualityDefinitionResource> {
+    ) -> Result<Received<models::QualityDefinitionResource>> {
         self.client
             .route(Method::GET, "/api/v3/qualitydefinition/{id}")
             .segment(id)
             .not_found("Quality definition", id)
-            .send()
+            .receive()
             .await
     }
 
     /// `GET /api/v3/qualitydefinition/limits`: returns the valid minimum and
     /// maximum definition sizes.
-    pub async fn limits(&self) -> Result<models::QualityDefinitionLimitsResource> {
+    pub async fn limits(&self) -> Result<Received<models::QualityDefinitionLimitsResource>> {
         self.client
             .route(Method::GET, "/api/v3/qualitydefinition/limits")
-            .send()
+            .receive()
             .await
     }
 
@@ -74,14 +74,14 @@ impl QualityDefinitions<'_> {
         &self,
         id: models::QualityDefinitionId,
         mut definition: models::QualityDefinitionResource,
-    ) -> Result<models::QualityDefinitionResource> {
+    ) -> Result<Received<models::QualityDefinitionResource>> {
         definition.id = Some(id);
         self.client
             .route(Method::PUT, "/api/v3/qualitydefinition/{id}")
             .segment(id)
             .not_found("Quality definition", id)
             .json(&definition)
-            .send()
+            .receive()
             .await
     }
 
@@ -93,11 +93,11 @@ impl QualityDefinitions<'_> {
     pub async fn bulk_update(
         &self,
         definitions: Vec<models::QualityDefinitionResource>,
-    ) -> Result<Vec<models::QualityDefinitionResource>> {
+    ) -> Result<Vec<Received<models::QualityDefinitionResource>>> {
         self.client
             .route(Method::PUT, "/api/v3/qualitydefinition/update")
             .json(&definitions)
-            .send()
+            .receive_list()
             .await
     }
 }

@@ -477,8 +477,7 @@ fn download_clients_test_all_json_matches_mcp_shape() {
                 {
                     "propertyName": "Host",
                     "errorMessage": "Unable to connect to qBittorrent",
-                    "severity": "error",
-                    "isWarning": false
+                    "severity": "error"
                 }
             ]}
         ])
@@ -507,7 +506,7 @@ fn indexers_test_csv_prints_one_row_per_failure() {
         .stderr("radarr: the indexer failed its test\n")
         .stdout(
             "propertyName,errorMessage,severity,isWarning\n\
-             ApiKey,Invalid API Key,error,false\n",
+             ApiKey,Invalid API Key,error,\n",
         );
     server.verify();
 }
@@ -574,7 +573,7 @@ fn indexers_test_json_prints_invalid_result_with_failure() {
         .stdout(
             "{\n  \"isValid\": false,\n  \"validationFailures\": [\n    {\n      \
              \"propertyName\": \"ApiKey\",\n      \"errorMessage\": \"Invalid API Key\",\n      \
-             \"severity\": \"error\",\n      \"isWarning\": false\n    }\n  ]\n}\n",
+             \"severity\": \"error\"\n    }\n  ]\n}\n",
         );
     server.verify();
 }

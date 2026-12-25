@@ -292,7 +292,11 @@ async fn unknown_enum_value_round_trips_through_host_config_set() {
         cfg.proxy_type,
         Some(models::ProxyType::Other("someFutureProxy".to_string()))
     );
-    let updated = client.config().set::<config::Host>(cfg).await.unwrap();
+    let updated = client
+        .config()
+        .set::<config::Host>(cfg.into_inner())
+        .await
+        .unwrap();
     assert_eq!(
         updated.proxy_type,
         Some(models::ProxyType::Other("someFutureProxy".to_string()))
@@ -428,7 +432,11 @@ async fn host_config_read_then_set_sends_every_secret_back() {
     );
     let client = common::client(&server);
     let cfg = client.config().get::<config::Host>().await.unwrap();
-    client.config().set::<config::Host>(cfg).await.unwrap();
+    client
+        .config()
+        .set::<config::Host>(cfg.into_inner())
+        .await
+        .unwrap();
     common::assert_body(
         &server,
         &Method::PUT,

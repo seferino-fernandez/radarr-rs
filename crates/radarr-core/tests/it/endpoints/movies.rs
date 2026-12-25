@@ -100,7 +100,7 @@ async fn a_movie_read_and_written_back_keeps_every_value() {
     let movie = client.movies().get(common::id(7)).await.unwrap();
     client
         .movies()
-        .update(common::id(7), movie, MoveFiles::No)
+        .update(common::id(7), movie.into_inner(), MoveFiles::No)
         .await
         .unwrap();
     let sent = common::sent_to(&server, &Method::PUT, "/api/v3/movie/7");
@@ -161,7 +161,7 @@ async fn movie_get_types_statistics_movie_file_qualities() {
 
     let movie = client.movies().get(common::id(1)).await.unwrap();
     common::assert_decoded(&movie, &fixture);
-    let statistics = movie.statistics.unwrap();
+    let statistics = movie.into_inner().statistics.unwrap();
     let qualities = statistics.movie_file_qualities.as_deref().unwrap();
     assert_eq!(qualities.len(), 1);
     assert_eq!(qualities[0].name, Some("Bluray-1080p".to_string()));

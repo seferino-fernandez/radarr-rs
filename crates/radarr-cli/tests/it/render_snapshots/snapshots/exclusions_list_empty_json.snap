@@ -3,10 +3,9 @@ source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
 {
-  "items": [],
-  "count": 0,
   "page": 1,
-  "page_size": 20,
-  "total_records": 0
+  "pageSize": 20,
+  "totalRecords": 0,
+  "records": []
 }
 ␄

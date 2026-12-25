@@ -23,7 +23,7 @@ async fn exclusions_paged_parses_records() {
     };
     let page = client.exclusions().page(paging).await.unwrap();
     common::assert_decoded(&page, &reply);
-    let records = page.records;
+    let records = page.into_inner().records;
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].tmdb_id, Some(common::id(514_599)));
     common::assert_query(

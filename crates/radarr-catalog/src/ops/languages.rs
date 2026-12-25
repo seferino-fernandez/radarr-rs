@@ -1,7 +1,7 @@
 //! The languages Radarr recognizes.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::LanguageResource;
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -18,7 +18,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<LanguageResource>;
+    type Output = Vec<Received<LanguageResource>>;
     const SPEC: Spec = Spec::new(
         "list_languages",
         "List languages",
@@ -32,7 +32,10 @@ impl Operation for List {
         "List the languages Radarr recognizes; their ids appear in quality-profile, custom-format and movie-file JSON.",
     );
 
-    async fn call(client: &RadarrClient, (): ()) -> radarr_core::Result<Vec<LanguageResource>> {
+    async fn call(
+        client: &RadarrClient,
+        (): (),
+    ) -> radarr_core::Result<Vec<Received<LanguageResource>>> {
         client.languages().list().await
     }
 }

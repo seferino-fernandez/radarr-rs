@@ -9,22 +9,22 @@ expression: shown
         "order": 0,
         "name": "authUser",
         "label": "Auth User",
-        "value": "visible-auth-user",
-        "privacy": "normal"
+        "privacy": "normal",
+        "value": "visible-auth-user"
       },
       {
         "order": 1,
         "name": "accessToken",
         "label": "Access Token",
-        "value": "fixture-secret",
-        "privacy": "apiKey"
+        "privacy": "apiKey",
+        "value": "fixture-secret"
       }
     ],
+    "qualityProfileId": 4,
     "implementation": "TraktPopularImport",
     "configContract": "TraktPopularSettings",
     "enabled": false,
-    "enableAuto": true,
-    "qualityProfileId": 4
+    "enableAuto": true
   }
 ]
 ␄

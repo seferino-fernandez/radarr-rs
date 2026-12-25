@@ -1,8 +1,8 @@
 //! Remote path mappings: how a download client's paths read on the Radarr
 //! host.
 
-use radarr_core::RadarrClient;
 use radarr_core::models::{RemotePathMappingId, RemotePathMappingResource};
+use radarr_core::{RadarrClient, Received};
 
 #[cfg(feature = "mcp")]
 use crate::Items;
@@ -72,7 +72,7 @@ pub struct List;
 
 impl Operation for List {
     type Params = ();
-    type Output = Vec<RemotePathMappingResource>;
+    type Output = Vec<Received<RemotePathMappingResource>>;
     const SPEC: Spec = Spec::new(
         "list_remote_path_mappings",
         "List remote path mappings",
@@ -89,7 +89,7 @@ impl Operation for List {
     async fn call(
         client: &RadarrClient,
         (): (),
-    ) -> radarr_core::Result<Vec<RemotePathMappingResource>> {
+    ) -> radarr_core::Result<Vec<Received<RemotePathMappingResource>>> {
         client.remote_path_mappings().list().await
     }
 }
@@ -107,7 +107,7 @@ pub struct Get;
 
 impl Operation for Get {
     type Params = RemotePathMappingId;
-    type Output = RemotePathMappingResource;
+    type Output = Received<RemotePathMappingResource>;
     const SPEC: Spec = Spec::new(
         "get_remote_path_mapping",
         "Get remote path mapping",
@@ -124,7 +124,7 @@ impl Operation for Get {
     async fn call(
         client: &RadarrClient,
         id: RemotePathMappingId,
-    ) -> radarr_core::Result<RemotePathMappingResource> {
+    ) -> radarr_core::Result<Received<RemotePathMappingResource>> {
         client.remote_path_mappings().get(id).await
     }
 }
@@ -142,7 +142,7 @@ pub struct Create;
 
 impl Operation for Create {
     type Params = RemotePathMappingResource;
-    type Output = RemotePathMappingResource;
+    type Output = Received<RemotePathMappingResource>;
     const SPEC: Spec = Spec::new(
         "create_remote_path_mapping",
         "Create remote path mapping",
@@ -159,7 +159,7 @@ impl Operation for Create {
     async fn call(
         client: &RadarrClient,
         mapping: RemotePathMappingResource,
-    ) -> radarr_core::Result<RemotePathMappingResource> {
+    ) -> radarr_core::Result<Received<RemotePathMappingResource>> {
         client.remote_path_mappings().create(mapping).await
     }
 }
@@ -181,7 +181,7 @@ pub struct Update;
 
 impl Operation for Update {
     type Params = (RemotePathMappingId, RemotePathMappingResource);
-    type Output = RemotePathMappingResource;
+    type Output = Received<RemotePathMappingResource>;
     const SPEC: Spec = Spec::new(
         "update_remote_path_mapping",
         "Update remote path mapping",
@@ -198,7 +198,7 @@ impl Operation for Update {
     async fn call(
         client: &RadarrClient,
         (id, mapping): (RemotePathMappingId, RemotePathMappingResource),
-    ) -> radarr_core::Result<RemotePathMappingResource> {
+    ) -> radarr_core::Result<Received<RemotePathMappingResource>> {
         client.remote_path_mappings().update(id, mapping).await
     }
 }

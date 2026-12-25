@@ -2,34 +2,31 @@
 source: crates/radarr-cli/tests/it/render_snapshots/harness.rs
 expression: shown
 ---
-{
-  "items": [
-    {
-      "id": 31,
-      "movieId": 7,
-      "sourceTitle": "Dune.Part.Two.2024.1080p",
+[
+  {
+    "id": 31,
+    "movieId": 7,
+    "sourceTitle": "Dune.Part.Two.2024.1080p",
+    "date": "2024-05-01T12:30:00Z",
+    "eventType": "downloadFolderImported",
+    "downloadId": "ABC123",
+    "quality": {
       "quality": {
-        "quality": {
-          "id": 7,
-          "name": "Bluray-1080p",
-          "source": "bluray",
-          "resolution": 1080,
-          "modifier": "none"
-        },
-        "revision": {
-          "version": 1,
-          "real": 0,
-          "isRepack": false
-        }
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080,
+        "modifier": "none"
       },
-      "date": "2024-05-01T12:30:00Z",
-      "downloadId": "ABC123",
-      "eventType": "downloadFolderImported",
-      "data": {
-        "importedPath": "/movies/Dune Part Two (2024)/Dune.mkv"
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
       }
+    },
+    "data": {
+      "importedPath": "/movies/Dune Part Two (2024)/Dune.mkv"
     }
-  ],
-  "count": 1
-}
+  }
+]
 ␄

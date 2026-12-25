@@ -3,7 +3,7 @@
 use reqwest::Method;
 
 use super::handle::handle;
-use crate::{Result, models};
+use crate::{Received, Result, models};
 
 handle! {
     /// Host filesystem reads, from
@@ -35,7 +35,7 @@ pub struct BrowseQuery {
 
 impl Filesystem<'_> {
     /// `GET /api/v3/filesystem`: browses host directories and optionally files.
-    pub async fn browse(&self, query: BrowseQuery) -> Result<models::FileSystemResult> {
+    pub async fn browse(&self, query: BrowseQuery) -> Result<Received<models::FileSystemResult>> {
         self.client
             .route(Method::GET, "/api/v3/filesystem")
             .query_opt("path", query.path)
@@ -44,16 +44,16 @@ impl Filesystem<'_> {
                 "allowFoldersWithoutTrailingSlashes",
                 query.allow_folders_without_trailing_slashes,
             )
-            .send()
+            .receive()
             .await
     }
 
     /// `GET /api/v3/filesystem/type`: identifies a host path's kind.
-    pub async fn kind(&self, path: &str) -> Result<models::FileSystemTypeResource> {
+    pub async fn kind(&self, path: &str) -> Result<Received<models::FileSystemTypeResource>> {
         self.client
             .route(Method::GET, "/api/v3/filesystem/type")
             .query("path", path)
-            .send()
+            .receive()
             .await
     }
 
@@ -61,11 +61,11 @@ impl Filesystem<'_> {
     pub async fn media_files(
         &self,
         path: &str,
-    ) -> Result<Vec<models::FileSystemMediaFileResource>> {
+    ) -> Result<Vec<Received<models::FileSystemMediaFileResource>>> {
         self.client
             .route(Method::GET, "/api/v3/filesystem/mediafiles")
             .query("path", path)
-            .send()
+            .receive_list()
             .await
     }
 }
