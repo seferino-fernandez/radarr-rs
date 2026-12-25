@@ -271,8 +271,8 @@ manual imports.
 Every tool has a title, a closed input schema (`additionalProperties: false`)
 and an output schema. Paged lists take `page` (from 1) and `page_size` (1 to 100,
 default 25). Tools with a `verbose` argument return compact summaries unless it
-is true; other lists return whole records. Tool results are capped to a
-configurable byte budget. The [`radarr-mcp` README](crates/radarr-mcp/README.md#tools)
+is true, and `radarr_bulk_edit_providers` always does; other lists return whole
+records. Tool results are capped to a configurable byte budget. The [`radarr-mcp` README](crates/radarr-mcp/README.md#tools)
 lists every tool.
 
 Register it with your client as a stdio server. For Claude Desktop
@@ -380,7 +380,8 @@ terminal and `NO_COLOR` is unset or empty.
 At these levels `radarr` logs `radarr_core` and `radarr_cli` events, and
 `radarr-mcp` those of `radarr_core`, `radarr_mcp` and `rmcp`. Setting
 `RUST_LOG` overrides all of this (e.g.
-`RUST_LOG=radarr_core=trace,reqwest=debug`); a blank value is ignored. Only
+`RUST_LOG=radarr_core=trace,reqwest=debug`); a blank value is ignored, and so is
+one that does not parse, with a warning. Only
 `RUST_LOG` can set the MCP protocol library, `rmcp`, to trace, which logs whole
 requests and results, secrets included.
 

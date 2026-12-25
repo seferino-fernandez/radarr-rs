@@ -6,17 +6,25 @@ use tracing::level_filters::LevelFilter;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::MakeWriter;
 
-/// The filter a server logs through, the configured level it ignored, and
-/// whether its log lines carry ANSI colour.
+/// The filter a server logs through, the settings it ignored, and whether its
+/// log lines carry ANSI colour.
 pub(crate) struct Logging {
     filter: EnvFilter,
-    invalid: Option<String>,
+    ignored: Ignored,
     ansi: bool,
 }
 
+/// The log settings that cannot be used, to warn about once logging works.
+pub(crate) struct Ignored {
+    /// Why `RUST_LOG` does not parse.
+    rust_log: Option<String>,
+    /// The configured level, when it is not one.
+    level: Option<String>,
+}
+
 impl Logging {
-    /// The filter for `rust_log` (the `RUST_LOG` value) unless it is blank,
-    /// else the `-v`/`-q` level `explicit`, else the `configured` level,
+    /// The filter for `rust_log` (the `RUST_LOG` value) unless it is blank or
+    /// does not parse, else the `-v`/`-q` level `explicit`, else the `configured` level,
     /// else `info`.
     ///
     /// A level keeps `rmcp` at `debug` or quieter: its trace events hold whole
@@ -28,17 +36,25 @@ impl Logging {
     ) -> Self {
         let (level, invalid) = default_level(explicit, configured);
         let rmcp_level = level.min(LevelFilter::DEBUG);
-        let filter = rust_log
+        let (parsed, unparsable) = match rust_log
             .filter(|directives| !directives.trim().is_empty())
-            .and_then(|directives| EnvFilter::try_new(directives).ok())
-            .unwrap_or_else(|| {
-                EnvFilter::new(format!(
-                    "radarr_core={level},radarr_mcp={level},rmcp={rmcp_level}"
-                ))
-            });
+            .map(EnvFilter::try_new)
+        {
+            Some(Ok(filter)) => (Some(filter), None),
+            Some(Err(error)) => (None, Some(error.to_string())),
+            None => (None, None),
+        };
+        let filter = parsed.unwrap_or_else(|| {
+            EnvFilter::new(format!(
+                "radarr_core={level},radarr_mcp={level},rmcp={rmcp_level}"
+            ))
+        });
         Self {
             filter,
-            invalid: invalid.map(str::to_owned),
+            ignored: Ignored {
+                rust_log: unparsable,
+                level: invalid.map(str::to_owned),
+            },
             ansi: false,
         }
     }
@@ -53,8 +69,8 @@ impl Logging {
     }
 
     /// A subscriber writing every event the filter passes to `writer`, and
-    /// the invalid configured level to report once it is installed.
-    pub(crate) fn subscriber<W>(self, writer: W) -> (impl Subscriber + Send + Sync, Option<String>)
+    /// the ignored settings to report once it is installed.
+    pub(crate) fn subscriber<W>(self, writer: W) -> (impl Subscriber + Send + Sync, Ignored)
     where
         W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,
     {
@@ -63,18 +79,17 @@ impl Logging {
             .with_ansi(self.ansi)
             .with_env_filter(self.filter)
             .finish();
-        (subscriber, self.invalid)
+        (subscriber, self.ignored)
     }
 }
 
-/// Logs the start of a server, after warning about an `invalid` configured
-/// level.
-pub(crate) fn announce(invalid: Option<&str>, read_only: bool) {
-    if let Some(invalid) = invalid {
-        tracing::warn!(
-            level = invalid,
-            "invalid log.level in the configuration; using info"
-        );
+/// Logs the start of a server, after warning about each `ignored` setting.
+pub(crate) fn announce(ignored: &Ignored, read_only: bool) {
+    if let Some(error) = &ignored.rust_log {
+        tracing::warn!(%error, "RUST_LOG does not parse; ignoring it");
+    }
+    if let Some(level) = &ignored.level {
+        tracing::warn!(level, "invalid log.level in the configuration; using info");
     }
     tracing::info!(read_only, "radarr-mcp starting");
 }
@@ -142,7 +157,7 @@ mod tests {
     fn only_rust_log_lets_rmcp_trace_whole_messages() {
         let traced = |rust_log| {
             let logging = Logging::new(rust_log, Some(LevelFilter::TRACE), None);
-            let (subscriber, _invalid) = logging.subscriber(std::io::sink);
+            let (subscriber, _ignored) = logging.subscriber(std::io::sink);
             tracing::subscriber::with_default(subscriber, || {
                 (
                     enabled!(target: "radarr_mcp", Level::TRACE),
@@ -158,7 +173,7 @@ mod tests {
     #[test]
     fn a_level_below_debug_applies_to_rmcp_too() {
         let logging = Logging::new(None, Some(LevelFilter::WARN), None);
-        let (subscriber, _invalid) = logging.subscriber(std::io::sink);
+        let (subscriber, _ignored) = logging.subscriber(std::io::sink);
         tracing::subscriber::with_default(subscriber, || {
             assert!(enabled!(target: "rmcp::service", Level::WARN));
             assert!(!enabled!(target: "rmcp::service", Level::INFO));
@@ -166,9 +181,12 @@ mod tests {
     }
 
     #[test]
-    fn an_unparsable_rust_log_falls_back_to_the_levels() {
+    fn an_unparsable_rust_log_warns_and_falls_back_to_the_levels() {
         let log = startup_log(Logging::new(Some("=[bad"), None, Some("info")), false);
+        assert!(log.contains("WARN") && log.contains("RUST_LOG"), "{log}");
         assert!(log.contains("radarr-mcp starting"), "{log}");
+        let valid = startup_log(Logging::new(Some("info"), None, None), false);
+        assert!(!valid.contains("RUST_LOG"), "{valid}");
     }
 
     #[test]
