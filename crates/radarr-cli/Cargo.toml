@@ -49,6 +49,7 @@ assert_cmd.workspace = true
 insta.workspace = true
 predicates.workspace = true
 radarr-core = { workspace = true, features = ["test-util"] }
+tempfile.workspace = true
 tokio.workspace = true
 
 [lints]

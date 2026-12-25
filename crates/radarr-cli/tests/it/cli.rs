@@ -768,12 +768,13 @@ fn completions_generates_nushell_script() {
 
 #[test]
 fn man_generates_pages() {
-    let dir = std::env::temp_dir().join(format!("radarr-man-test-{}", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let pages = dir.path().join("man");
     radarr()
-        .args(["man", dir.to_str().unwrap()])
+        .args(["man", pages.to_str().unwrap()])
         .assert()
         .success();
-    assert!(dir.join("radarr.1").exists());
+    assert!(pages.join("radarr.1").exists());
 }
 
 #[test]

@@ -79,10 +79,8 @@ fn backups_restore_by_id_prints_the_card_and_hints_restart_on_stderr() {
 fn backups_restore_file_sends_the_multipart_upload() {
     let (base_url, received) = one_shot_server(&json!({"restartRequired": true}));
 
-    let dir =
-        std::env::temp_dir().join(format!("radarr-cli-restore-upload-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let archive = dir.join("radarr_backup.zip");
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("radarr_backup.zip");
     std::fs::write(&archive, b"PK\x03\x04synthetic-archive").unwrap();
 
     let run = run_against(
@@ -96,7 +94,6 @@ fn backups_restore_file_sends_the_multipart_upload() {
             archive.to_str().unwrap(),
         ],
     );
-    std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(run.success(), "restartRequired\ntrue\n");
     assert!(
         run.err.contains("run `radarr system restart`"),
