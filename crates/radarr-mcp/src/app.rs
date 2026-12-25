@@ -1,6 +1,7 @@
 //! Process startup: completions, man pages, config, logging and the client,
 //! then serving over stdio.
 
+use std::error::Error as _;
 use std::ffi::OsString;
 use std::fmt::Display;
 use std::io::{self, IsTerminal, Write};
@@ -55,7 +56,7 @@ impl Server {
     /// Logs to the process's stderr, then serves over stdio until the client
     /// disconnects.
     fn serve(self) -> ExitCode {
-        let (subscriber, invalid) = self
+        let (subscriber, ignored) = self
             .logging
             .coloured(
                 io::stderr().is_terminal(),
@@ -65,7 +66,7 @@ impl Server {
         if let Err(error) = tracing::subscriber::set_global_default(subscriber) {
             return fail(&mut io::stderr(), error);
         }
-        announce(invalid.as_deref(), self.read_only);
+        announce(&ignored, self.read_only);
         match stdio::serve(self.tools) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => fail(&mut io::stderr(), error),
@@ -111,7 +112,7 @@ pub(crate) fn start(
 
     let mut config = match ServerConfig::load_with_env(args.config_overrides(), env) {
         Ok(config) => config,
-        Err(error) => return Startup::Exit(fail(err, error.public_message())),
+        Err(error) => return Startup::Exit(fail(err, with_reason(&error))),
     };
     let logging = Logging::new(
         env.get("RUST_LOG").as_deref(),
@@ -150,6 +151,16 @@ fn clap_exit(error: &clap::Error, out: &mut dyn Write, err: &mut dyn Write) -> E
     // A closed stderr leaves nothing to report the failure on.
     let _unreported = err.write_all(text.as_bytes());
     u8::try_from(error.exit_code()).map_or(ExitCode::FAILURE, ExitCode::from)
+}
+
+/// The public message of a configuration `error` and, for a file that cannot
+/// be read, the reason.
+fn with_reason(error: &radarr_core::Error) -> String {
+    let message = error.public_message();
+    match error.source() {
+        Some(reason) => format!("{message}: {reason}"),
+        None => message.into_owned(),
+    }
 }
 
 /// Reports on `err`, on one line, why the server cannot run, and fails.
@@ -336,15 +347,37 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_config_file_prints_one_line_naming_it_and_exits_1() {
-        let path = "/nonexistent/radarr-mcp-config.toml";
-        let env = MapEnv::new().with("RADARR_API_KEY", "test-key");
-        let failed = exit(&["--config", path], &env);
-        assert_eq!(failed.code, ExitCode::FAILURE);
-        assert_eq!(
-            failed.err,
-            format!("radarr-mcp: cannot read the config file {path}\n")
-        );
+    fn an_unreadable_file_prints_one_line_naming_it_and_the_reason_and_exits_1() {
+        let missing = "/nonexistent/radarr-mcp-file";
+        let directory = tempfile::tempdir().unwrap();
+        let directory = directory.path().to_str().unwrap();
+        let config = empty_config();
+        let key = MapEnv::new().with("RADARR_API_KEY", "test-key");
+        let key_file = MapEnv::new().with("RADARR_API_KEY_FILE", missing);
+        for (config, env, expected) in [
+            (missing, &key, format!("the config file {missing}: No such")),
+            (
+                directory,
+                &key,
+                format!("the config file {directory}: Is a directory"),
+            ),
+            (
+                path_of(&config),
+                &key_file,
+                format!("RADARR_API_KEY_FILE {missing}: No such"),
+            ),
+        ] {
+            let failed = exit(&["--config", config], env);
+            assert_eq!(failed.code, ExitCode::FAILURE);
+            assert_eq!(failed.err.lines().count(), 1, "{}", failed.err);
+            assert!(
+                failed
+                    .err
+                    .starts_with(&format!("radarr-mcp: cannot read {expected}")),
+                "{}",
+                failed.err
+            );
+        }
     }
 
     /// The server `args` and `env` configure.

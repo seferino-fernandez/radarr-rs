@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use clap_verbosity_flag::Verbosity;
 use radarr_core::env::Env;
+use tracing_subscriber::EnvFilter;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -67,9 +68,9 @@ impl Write for Kept {
 }
 
 /// Installs the subscriber on this thread until the returned guard drops,
-/// warning on `err` when the configured level is invalid. A `RUST_LOG` in
-/// `env` that is not blank overrides the resolved level, and a non-empty
-/// `NO_COLOR` turns colour off.
+/// warning on `err` when the configured level is invalid or `RUST_LOG` does not
+/// parse. A `RUST_LOG` in `env` that parses and is not blank overrides the
+/// resolved level, and a non-empty `NO_COLOR` turns colour off.
 #[must_use = "the subscriber is uninstalled when the guard drops"]
 pub(crate) fn init(
     err: &mut dyn Write,
@@ -89,8 +90,18 @@ pub(crate) fn init(
     let filter = env
         .get("RUST_LOG")
         .filter(|directives| !directives.trim().is_empty())
-        .and_then(|directives| tracing_subscriber::EnvFilter::try_new(directives).ok())
-        .unwrap_or_else(|| tracing_subscriber::EnvFilter::new(directives(level)));
+        .and_then(|directives| {
+            EnvFilter::try_new(directives)
+                .inspect_err(|error| {
+                    // Nothing is left to report to when stderr itself cannot be written.
+                    let _unreported = writeln!(
+                        err,
+                        "radarr: warning: RUST_LOG does not parse; ignoring it: {error}"
+                    );
+                })
+                .ok()
+        })
+        .unwrap_or_else(|| EnvFilter::new(directives(level)));
     let (writer, is_terminal) = sink.writer();
     tracing_subscriber::fmt()
         .with_env_filter(filter)

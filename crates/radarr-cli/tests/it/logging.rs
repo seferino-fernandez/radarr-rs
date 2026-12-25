@@ -72,6 +72,19 @@ fn a_blank_rust_log_leaves_the_resolved_level_in_place() {
 }
 
 #[test]
+fn an_unparsable_rust_log_warns_once_and_leaves_the_resolved_level_in_place() {
+    let err = stderr(keyed().env("RUST_LOG", "=[bad").args(["-vvv", "status"]));
+
+    assert_eq!(
+        err.matches("radarr: warning: RUST_LOG does not parse")
+            .count(),
+        1,
+        "{err}"
+    );
+    assert!(err.contains("request failed"), "{err}");
+}
+
+#[test]
 fn an_invalid_configured_level_warns_once_and_logs_errors_only() {
     let err = stderr(keyed().env("RADARR_LOG_LEVEL", "loud").arg("status"));
 

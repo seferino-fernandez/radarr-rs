@@ -36,8 +36,8 @@ impl MakeWriter<'_> for Captured {
 /// What a server logging through `logging` writes when it starts.
 pub(crate) fn startup_log(logging: Logging, read_only: bool) -> String {
     let captured = Captured::default();
-    let (subscriber, invalid) = logging.subscriber(captured.clone());
-    tracing::subscriber::with_default(subscriber, || announce(invalid.as_deref(), read_only));
+    let (subscriber, ignored) = logging.subscriber(captured.clone());
+    tracing::subscriber::with_default(subscriber, || announce(&ignored, read_only));
     let bytes = captured.0.lock().unwrap_or_else(PoisonError::into_inner);
     String::from_utf8_lossy(&bytes).into_owned()
 }
