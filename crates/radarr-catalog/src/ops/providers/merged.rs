@@ -282,7 +282,7 @@ merged!(
     )
     .mcp(
         "radarr_bulk_edit_providers",
-        "Change settings or tags of many indexers, download clients or import lists by id; give only the settings of that kind, omitted settings stay as they are.",
+        "Change settings or tags of many indexers, download clients or import lists by id; give only the settings of that kind, omitted settings stay as they are. Returns them as compact summaries.",
     ),
 );
 

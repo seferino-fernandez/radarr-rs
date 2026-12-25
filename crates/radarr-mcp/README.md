@@ -123,9 +123,9 @@ Use `radarr_browse_filesystem` to find a path on the Radarr host before adding a
 
 Every tool comes from the shared operation catalogue. Titles are sentence case,
 annotations come from each operation's safety policy, and every tool advertises
-an output schema. Lists return compact summaries unless called with
-`verbose: true`, and paged lists take `page` (from 1) and `page_size` (1 to 100,
-default 25).
+an output schema. Tools with a `verbose` argument return compact summaries unless
+it is true; other lists return whole records. Paged lists take `page` (from 1)
+and `page_size` (1 to 100, default 25).
 
 ### Movies
 

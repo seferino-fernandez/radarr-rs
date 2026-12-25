@@ -81,9 +81,9 @@ what a call will do from its parameters.
 - `mcp`: each operation's `mcp::McpOperation` face: closed JSON parameters
   with validated ids, `page` and `page_size` (25 by default, at most 100) on
   paged lists, and a tool result with an output schema. Lists are
-  `Items { items, count, page, page_size, total_records }` of compact views
-  (`views::MovieSummary` and the like) unless the caller passes
-  `verbose: true`.
+  `Items { items, count, page, page_size, total_records }`. Operations with a
+  `verbose` argument return compact views (`views::MovieSummary` and the like)
+  unless it is true; other lists hold whole records.
 
 Without either feature the crate depends on neither clap nor schemars.
 

@@ -269,10 +269,11 @@ Radarr host before adding a root folder, mapping a remote path, or listing
 manual imports.
 
 Every tool has a title, a closed input schema (`additionalProperties: false`)
-and an output schema. Lists are paged (`page` from 1, `page_size` 1 to 100,
-default 25) and return compact summaries unless called with `verbose: true`,
-and tool results are capped to a configurable byte budget. The
-[`radarr-mcp` README](crates/radarr-mcp/README.md#tools) lists every tool.
+and an output schema. Paged lists take `page` (from 1) and `page_size` (1 to 100,
+default 25). Tools with a `verbose` argument return compact summaries unless it
+is true; other lists return whole records. Tool results are capped to a
+configurable byte budget. The [`radarr-mcp` README](crates/radarr-mcp/README.md#tools)
+lists every tool.
 
 Register it with your client as a stdio server. For Claude Desktop
 (`claude_desktop_config.json`) or a project's `.mcp.json`:
